@@ -128,9 +128,7 @@ pub struct AgentInfo {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub acp_args: Vec<String>,
     /// Registry lifecycle state. Omitted while Active so the common wire
-    /// shape is unchanged; the dashboard mirrors the shape in
-    /// `web/src/lib/types.ts` (`AgentLifecycleInfo`) and renders a
-    /// deprecated badge in the wizard picker and switch-agent modal.
+    /// shape is unchanged.
     #[serde(skip_serializing_if = "crate::agents::AgentLifecycle::is_active")]
     pub lifecycle: crate::agents::AgentLifecycle,
     /// Command that installs the ACP adapter, when it is missing and known.
@@ -1317,15 +1315,12 @@ pub async fn get_settings_resolved(
 pub struct ThemePatch {
     #[serde(default)]
     pub name: Option<String>,
-    /// The dashboard's own theme; empty goes back to following `name`.
-    #[serde(default)]
-    pub web_name: Option<String>,
     #[serde(default)]
     pub color_mode: Option<crate::session::config::ColorMode>,
 }
 
-/// `PATCH /api/theme` sets the global theme names and/or color mode and returns
-/// the theme the dashboard now paints, freshly resolved.
+/// `PATCH /api/theme` sets the global theme name and/or color mode and returns
+/// the resolved theme.
 ///
 /// The theme is a global preference (see `config::resolve_theme_name`): it
 /// lives in the global config, never a profile. This is a dedicated, non-elevated write (like the tip-seen flag)
@@ -1347,7 +1342,7 @@ pub async fn update_theme(
     };
     // Reject an unknown name so a typo cannot silently repaint to `default`.
     // Empty is allowed and clears back to the default builtin.
-    for name in [&patch.name, &patch.web_name].into_iter().flatten() {
+    if let Some(name) = &patch.name {
         if !name.is_empty()
             && !crate::tui::styles::available_themes()
                 .iter()
@@ -1367,9 +1362,6 @@ pub async fn update_theme(
     if let Some(name) = &patch.name {
         leaves.insert("name".into(), name.clone().into());
     }
-    if let Some(web_name) = &patch.web_name {
-        leaves.insert("web_name".into(), web_name.clone().into());
-    }
     if patch.color_mode.is_some() {
         leaves.insert("color_mode".into(), true.into());
     }
@@ -1382,18 +1374,11 @@ pub async fn update_theme(
         if kept.get("name").is_none() {
             patch.name = None;
         }
-        if kept.get("web_name").is_none() {
-            patch.web_name = None;
-        }
         if kept.get("color_mode").is_none() {
             patch.color_mode = None;
         }
     }
-    let (name, web_name, mode) = (
-        patch.name.clone(),
-        patch.web_name.clone(),
-        patch.color_mode.clone(),
-    );
+    let (name, mode) = (patch.name.clone(), patch.color_mode.clone());
     let result = tokio::task::spawn_blocking(move || {
         // `update_config` re-loads via `Config::load()`, so a corrupt
         // config.toml errors out instead of being replaced with defaults.
@@ -1401,13 +1386,10 @@ pub async fn update_theme(
             if let Some(name) = patch.name {
                 config.theme.name = name;
             }
-            if let Some(web_name) = patch.web_name {
-                config.theme.web_name = web_name;
-            }
             if let Some(mode) = patch.color_mode {
                 config.theme.color_mode = mode;
             }
-            config.effective_web_theme_name()
+            config.effective_theme_name()
         })?;
         Ok::<_, anyhow::Error>(crate::tui::styles::resolve_theme(&theme_name))
     })
@@ -1420,7 +1402,7 @@ pub async fn update_theme(
     match result {
         Ok(Ok(resolved)) => match serde_json::to_value(&resolved) {
             Ok(val) => {
-                tracing::info!(target: "http.api.system", ?name, ?web_name, ?mode, "theme set");
+                tracing::info!(target: "http.api.system", ?name, ?mode, "theme set");
                 (StatusCode::OK, Json(val)).into_response()
             }
             Err(e) => {
@@ -1477,7 +1459,7 @@ pub struct TipsResponse {
 /// Returns the web-surface tips and whether tips are enabled, composed from the
 /// shared `crate::tips` catalog plus `app_state.tips_seen` and
 /// `session.show_tips`. A read projection, so it stays a plain GET behind the
-/// token wall like [`get_web_ui_state`]; the TUI-only tips never appear here.
+/// token wall; the TUI-only tips never appear here.
 pub async fn get_tips(State(state): State<Arc<AppState>>) -> impl IntoResponse {
     let host = state.plugin_host.clone();
     let result = tokio::task::spawn_blocking(move || {
@@ -1710,104 +1692,6 @@ pub async fn dismiss_update(
     }
 }
 
-/// Return the web dashboard's server-side UI-state blob (`app_state.web_ui_state`):
-/// a flat map of the frontend's localStorage keys to their opaque string values.
-/// Single-tenant, so this is the one user's synced prefs. GET is unauthenticated
-/// beyond the normal token wall (it grants no capability and exposes only UI
-/// preferences).
-pub async fn get_web_ui_state(State(_state): State<Arc<AppState>>) -> impl IntoResponse {
-    let result = tokio::task::spawn_blocking(|| {
-        let config = crate::session::Config::load()?;
-        Ok::<_, anyhow::Error>(config.app_state.web_ui_state)
-    })
-    .await;
-    match result {
-        Ok(Ok(map)) => (StatusCode::OK, Json(serde_json::json!(map))).into_response(),
-        // Best-effort: an unreadable config yields an empty blob, so the
-        // dashboard falls back to its localStorage cache.
-        _ => (StatusCode::OK, Json(serde_json::json!({}))).into_response(),
-    }
-}
-
-/// Merge a partial update into `app_state.web_ui_state`. The body is a flat JSON
-/// object keyed by the frontend's localStorage keys: a string value sets the
-/// key, `null` deletes it. Mirrors [`mark_volume_ignores_globs_acknowledged`]'s
-/// exemptions (off the elevation wall, still blocked by `read_only`), and uses
-/// `Config::load()` to avoid clobbering a corrupt config. Non-string, non-null
-/// values are ignored since localStorage values are always strings.
-pub async fn patch_web_ui_state(
-    State(state): State<Arc<AppState>>,
-    body: Result<
-        Json<serde_json::Map<String, serde_json::Value>>,
-        axum::extract::rejection::JsonRejection,
-    >,
-) -> impl IntoResponse {
-    if state.read_only {
-        return super::read_only_response();
-    }
-    let Json(patch) = match body {
-        Ok(b) => b,
-        Err(rej) => return rej.into_response(),
-    };
-
-    // Reject anything that is not a string (set) or null (delete), so a client
-    // regression surfaces instead of silently dropping part of the sync.
-    let invalid: Vec<&String> = patch
-        .iter()
-        .filter(|(_, v)| !v.is_string() && !v.is_null())
-        .map(|(k, _)| k)
-        .collect();
-    if !invalid.is_empty() {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({
-                "error": "invalid_value_type",
-                "message": "web UI state values must be string or null",
-                "keys": invalid,
-            })),
-        )
-            .into_response();
-    }
-
-    let result = tokio::task::spawn_blocking(move || {
-        crate::session::update_app_state(|state| {
-            for (key, value) in patch {
-                match value {
-                    serde_json::Value::Null => {
-                        state.web_ui_state.remove(&key);
-                    }
-                    serde_json::Value::String(s) => {
-                        state.web_ui_state.insert(key, s);
-                    }
-                    // Already rejected above; kept exhaustive.
-                    _ => {}
-                }
-            }
-        })
-    })
-    .await;
-
-    match result {
-        Ok(Ok(())) => (StatusCode::OK, Json(serde_json::json!({"ok": true}))).into_response(),
-        Ok(Err(e)) => {
-            tracing::warn!(target: "http.api.system", "Persisting web UI state failed: {}", e);
-            api_error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "save_failed",
-                "Failed to persist UI state",
-            )
-        }
-        Err(e) => {
-            tracing::error!(target: "http.api.system", "Persisting web UI state panicked: {}", e);
-            api_error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "internal",
-                "Internal server error",
-            )
-        }
-    }
-}
-
 /// Records that the user has acknowledged glob `volume_ignores` snapshot
 /// expansion (#2045), so the new-session wizard's confirm modal is shown once
 /// and never again. A single-purpose write, so the flag never widens
@@ -1911,7 +1795,7 @@ pub async fn get_resolved_theme(
     Json(resolved)
 }
 
-/// `GET /api/theme/current` returns the resolved theme the dashboard paints.
+/// `GET /api/theme/current` returns the resolved global theme.
 /// Theme is a global preference, not profile-merged, so this reads the global
 /// config. Sync work runs in `spawn_blocking`.
 pub async fn get_current_theme(
@@ -1919,7 +1803,7 @@ pub async fn get_current_theme(
 ) -> Json<crate::tui::styles::ResolvedTheme> {
     tracing::debug!(target: "http.api.system", profile = %*state.served_profile(), "GET /api/theme/current");
     let resolved = tokio::task::spawn_blocking(move || {
-        let name = crate::session::Config::load_or_warn().effective_web_theme_name();
+        let name = crate::session::Config::load_or_warn().effective_theme_name();
         crate::tui::styles::resolve_theme(&name)
     })
     .await
@@ -2352,12 +2236,6 @@ pub struct ServerAbout {
     /// UI renders a DEV badge from it so concurrent debug (8081) and release
     /// (8080) instances are distinguishable, PWA installs included.
     pub build_flavor: &'static str,
-    /// Content-hashed entry bundle name (`index-<hash>.js`) of the
-    /// embedded dashboard build. The client compares this against its
-    /// own entry script tag and offers a reload when they differ, so
-    /// installed PWAs (which have no refresh affordance) pick up new
-    /// dashboard code after the binary updates.
-    pub web_build_id: Option<&'static str>,
     /// Read-only runtime state of the daemon's sleep-inhibit reconciler.
     pub sleep_inhibit: SleepInhibitStatus,
     /// This daemon run's id, which the web client sends back as a create's
@@ -2415,7 +2293,6 @@ pub async fn get_about(State(state): State<Arc<AppState>>) -> Json<ServerAbout> 
         } else {
             "release"
         },
-        web_build_id: crate::server::web_build_id(),
         sleep_inhibit,
         create_boot_id: state.create_progress.boot_id().to_string(),
         platform: std::env::consts::OS,
@@ -3020,27 +2897,6 @@ pub async fn update_profile_settings(
         }
         Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
     }
-}
-
-// --- Sounds ---
-
-/// `GET /api/sounds/{event}`: a built-in sound for the dashboard to play. The
-/// bytes are fixed per build, so the browser may cache them.
-pub async fn serve_sound(
-    axum::extract::Path(event): axum::extract::Path<String>,
-) -> axum::response::Response {
-    let Some(event) = crate::sound::SoundEvent::parse(&event) else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    (
-        StatusCode::OK,
-        [
-            (axum::http::header::CONTENT_TYPE, "audio/wav"),
-            (axum::http::header::CACHE_CONTROL, "private, max-age=86400"),
-        ],
-        event.wav(),
-    )
-        .into_response()
 }
 
 // --- One Agent's default model in a profile ---
@@ -3865,20 +3721,6 @@ mod tests {
         assert!(defaults[0].unavailable.is_none());
     }
 
-    #[tokio::test]
-    async fn serve_sound_serves_events_and_refuses_anything_else() {
-        let resp = serve_sound(axum::extract::Path("idle".to_string())).await;
-        assert_eq!(resp.status(), StatusCode::OK);
-        let body = to_bytes(resp.into_body(), 1 << 20).await.unwrap();
-        assert_eq!(&body[..], crate::sound::SoundEvent::Idle.wav());
-
-        for name in ["idle.wav", "../../../etc/passwd", "IDLE "] {
-            let resp = serve_sound(axum::extract::Path(name.to_string())).await;
-            assert_eq!(resp.status(), StatusCode::NOT_FOUND, "{name}");
-            let body = to_bytes(resp.into_body(), 1024).await.unwrap();
-            assert!(body.is_empty(), "{name}: unexpected body bytes");
-        }
-    }
     /// A PATCH whose connection dropped can commit after the client's newer edit of the
     /// same leaf; the stamp makes the server drop it instead of restoring the old value.
     #[tokio::test]
@@ -3999,7 +3841,6 @@ mod tests {
                     headers,
                     Ok(Json(ThemePatch {
                         name,
-                        web_name: None,
                         color_mode: mode,
                     })),
                 )
@@ -4031,34 +3872,6 @@ mod tests {
         let theme = crate::session::Config::load().unwrap().theme;
         assert_eq!(theme.name, name);
         assert_eq!(theme.color_mode, ColorMode::Palette);
-    }
-
-    #[tokio::test]
-    #[serial_test::serial]
-    async fn a_web_theme_paints_the_dashboard_and_leaves_the_terminal_app_alone() {
-        let home = tempfile::TempDir::new().unwrap();
-        let _home = crate::session::test_support::isolate_home(home.path());
-        let state = crate::server::test_support::build_test_app_state(Vec::new());
-        // (PATCH body, the dashboard's theme after it, the terminal app's)
-        for (body, web, terminal) in [
-            (serde_json::json!({"name": "dracula"}), "dracula", "dracula"),
-            (serde_json::json!({"web_name": "light"}), "light", "dracula"),
-            (serde_json::json!({"name": "empire"}), "light", "empire"),
-            (serde_json::json!({"web_name": ""}), "empire", "empire"),
-        ] {
-            let patch = serde_json::from_value(body.clone()).unwrap();
-            let saved = update_theme(State(state.clone()), HeaderMap::new(), Ok(Json(patch)))
-                .await
-                .into_response();
-            assert_eq!(saved.status(), StatusCode::OK, "{body}");
-            let Json(painted) = get_current_theme(State(state.clone())).await;
-            assert_eq!(painted.name, web, "{body}");
-            assert_eq!(
-                crate::session::config::resolve_theme_name(),
-                terminal,
-                "{body}"
-            );
-        }
     }
 
     async fn put_default_model(

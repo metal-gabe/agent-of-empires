@@ -56,11 +56,11 @@ rest from critical to low severity.
 2. Trace the value from source to sink. Name the source, any check or
    sanitizer on the way, and the sink, each as `path:line`.
 3. Decide whether an attacker controls the source. Treat as attacker
-   controlled: HTTP API input when `aoe serve` is reachable (see
-   `docs/guides/web-dashboard.md`), repository files and repo config from a
-   cloned repository (`docs/guides/repo-config.md`), plugin input, and pull
-   request content in workflows triggered by `pull_request_target`. Treat as
-   trusted: the local user's own CLI arguments and their own config.
+   controlled: HTTP API input when `aoe serve` is reachable, repository files
+   and repo config from a cloned repository (`docs/guides/repo-config.md`),
+   plugin input, and pull request content in workflows triggered by
+   `pull_request_target`. Treat as trusted: the local user's own CLI arguments
+   and their own config.
 4. Call it a **true positive** when an attacker-controlled value reaches the
    sink without a check that blocks the attack. Otherwise call it a **false
    positive** and give the `path:line` of the check or the reason the source

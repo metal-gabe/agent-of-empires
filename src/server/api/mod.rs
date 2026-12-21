@@ -6,7 +6,6 @@ use axum::{http::StatusCode, response::Response};
 mod acp;
 mod agent_extensions;
 pub(crate) use acp::{submit_prompt, PromptSubmission, PromptSubmitError, PromptSubmitted};
-mod client_log;
 mod file_provenance;
 mod git;
 mod groups;
@@ -28,7 +27,6 @@ mod scheduled_prompts;
 pub(crate) mod sessions;
 mod setup;
 mod skills;
-mod speech;
 mod suggestions;
 #[cfg(test)]
 pub(crate) mod suggestions_tests;
@@ -52,7 +50,6 @@ pub use queue::{queue_clear, queue_edit, queue_enqueue, queue_list, queue_remove
 pub(crate) use scheduled_prompts::{scheduled_prompts_list, scheduled_prompts_update};
 
 pub use agent_extensions::{agent_extension_offer, decide_agent_extension};
-pub use client_log::post_client_log;
 pub use git::{is_git_repo, list_branches, list_worktrees};
 pub use groups::{collapse_group, create_group, delete_group, hide_group, move_group, reorder};
 pub use log_level::{get_log_level, patch_log_level};
@@ -126,15 +123,13 @@ pub use suggestions::{
 };
 pub(crate) use suggestions::{push_agent_suggestion, spawn_auto_start};
 
-pub use speech::{delete_speech, get_speech, get_speech_models, put_speech, transcribe_speech};
 pub use system::{
     browse_filesystem, create_profile, default_profile, delete_profile, dismiss_update,
     docker_status, filesystem_home, get_about, get_agent_default_model, get_current_theme,
     get_profile_settings, get_resolved_theme, get_session_agent_default_model, get_settings,
-    get_settings_resolved, get_settings_schema, get_tips, get_update_status, get_web_ui_state,
-    list_agents, list_groups, list_profiles, list_themes, mark_tip_seen,
-    mark_volume_ignores_globs_acknowledged, patch_web_ui_state, post_dashboard_presence,
-    rename_profile, serve_sound, set_agent_default_model, set_show_tips, system_health,
+    get_settings_resolved, get_settings_schema, get_tips, get_update_status, list_agents,
+    list_groups, list_profiles, list_themes, mark_tip_seen, mark_volume_ignores_globs_acknowledged,
+    post_dashboard_presence, rename_profile, set_agent_default_model, set_show_tips, system_health,
     update_profile_settings, update_settings, update_theme,
 };
 
@@ -668,7 +663,6 @@ mod tests {
                 "dismiss_update",
                 "mark_tip_seen",
                 "mark_volume_ignores_globs_acknowledged",
-                "patch_web_ui_state",
                 "rename_profile",
                 "set_agent_default_model",
                 "set_show_tips",
@@ -777,11 +771,6 @@ mod tests {
             ],
         ),
         (
-            "speech.rs",
-            include_str!("speech.rs"),
-            &["delete_speech", "put_speech", "transcribe_speech"],
-        ),
-        (
             "groups.rs",
             include_str!("groups.rs"),
             &[
@@ -837,12 +826,6 @@ mod tests {
             "/api/plugins/{id}/pages/{page_id}/ticket",
             "api::mint_plugin_page_ticket",
             "Scoped authentication ticket for displaying a plugin page.",
-        ),
-        (
-            "POST",
-            "/api/client-log",
-            "api::post_client_log",
-            "Bounded browser diagnostic relay.",
         ),
         (
             "POST",
@@ -1848,7 +1831,6 @@ mod tests {
             ("POST", "/api/plugins/missing/pages/x/terminal"),
             ("PATCH", "/api/setup"),
             ("POST", "/api/app-state/dismiss-update"),
-            ("PATCH", "/api/app-state/web-ui-state"),
             ("PATCH", "/api/theme"),
             ("POST", "/api/push/subscribe"),
             ("POST", "/api/push/unsubscribe"),
@@ -1886,7 +1868,6 @@ mod tests {
             "/api/suggestions/presets",
             "/api/suggestions/mappings",
             "/api/setup",
-            "/api/app-state/web-ui-state",
             "/api/log-level",
             "/api/sessions/missing/queue",
         ];

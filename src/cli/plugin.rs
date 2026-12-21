@@ -27,7 +27,7 @@ pub enum PluginCommands {
     List,
     /// Show one plugin's manifest details
     Info {
-        /// Plugin id, e.g. `aoe.web`
+        /// Plugin id
         id: String,
     },
     /// Print the path of a plugin worker's most recent log
@@ -255,20 +255,10 @@ fn run_info(id: &str) -> Result<()> {
 }
 
 async fn run_set_enabled(id: &str, enabled: bool) -> Result<()> {
-    let result = async {
-        let endpoint = crate::cli::daemon_start::require_daemon().await?;
-        crate::acp::client::HttpClient::new(endpoint)?
-            .set_plugin_enabled(id, enabled)
-            .await?;
-        Ok::<(), anyhow::Error>(())
-    }
-    .await;
-    if id == "aoe.web" && result.is_err() && crate::acp::client::discovery::discover_env().is_none()
-    {
-        result.map_err(crate::plugin::install::web_toggle_error)?;
-    } else {
-        result?;
-    }
+    let endpoint = crate::cli::daemon_start::require_daemon().await?;
+    crate::acp::client::HttpClient::new(endpoint)?
+        .set_plugin_enabled(id, enabled)
+        .await?;
     println!("{} {id}.", if enabled { "Enabled" } else { "Disabled" });
     Ok(())
 }

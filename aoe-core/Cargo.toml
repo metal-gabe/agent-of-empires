@@ -51,8 +51,6 @@ aoe-daemon-client = { path = "../aoe-daemon-client" }
 serde = { version = "1.0", features = ["derive", "rc"] }
 serde_ignored = "0.1"
 serde_json = { version = "1.0", features = ["float_roundtrip", "preserve_order"] }
-# Only debug builds use it (`cargo xtask gen-live-wire`). Not optional: a feature would compile core twice.
-ts-rs = "12"
 serde-saphyr = "2.1"
 granit-parser = { version = "1.3", features = ["std"] }
 toml = "1.1"
@@ -93,7 +91,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 # HTTP client (for updates)
-reqwest = { version = "0.13", features = ["json", "multipart", "query", "rustls", "stream"], default-features = false }
+reqwest = { version = "0.13", features = ["json", "query", "rustls", "stream"], default-features = false }
 
 # Percent-encode path segments (release tags) for GitHub API URLs.
 percent-encoding = "2"

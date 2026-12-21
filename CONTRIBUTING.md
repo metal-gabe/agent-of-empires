@@ -26,7 +26,7 @@ these guidelines do not guarantee acceptance.
 ## Setup
 
 Install Rust, Git, tmux, and [cargo-nextest](https://nexte.st) (`cargo install
-cargo-nextest --locked`). Node.js and npm are needed only for the web dashboard.
+cargo-nextest --locked`).
 
 ```sh
 git clone https://github.com/YOUR_USERNAME/agent-of-empires.git
@@ -36,8 +36,8 @@ cargo build
 cargo nextest run --workspace
 ```
 
-See [Development](docs/development.md) for local builds, logging, the web dev
-server, and the optional shared build cache.
+See [Development](docs/development.md) for local builds, logging, and the
+optional shared build cache.
 
 ## Changes
 
@@ -85,8 +85,6 @@ cargo fmt --all -- --check
 cargo clippy --workspace
 cargo nextest run --workspace
 ```
-
-Web changes have additional checks in [web/AGENTS.md](web/AGENTS.md).
 
 A skipped macOS check is not coverage. The `macOS gate` job in
 [tests.yml](.github/workflows/tests.yml) runs macOS when a changed file (or

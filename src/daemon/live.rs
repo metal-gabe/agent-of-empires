@@ -1,22 +1,15 @@
 //! Wire contract for a session's live pane stream (`/sessions/{id}/live-ws`).
 //!
-//! The daemon builds these types and the dashboard reads them, so a field
-//! added here either reaches TypeScript or fails the generated-file check:
-//! `cargo xtask gen-live-wire` writes `web/src/lib/generated/liveWire.ts`.
-//! Generation agrees on shape only; `the_wire_is_what_both_clients_parse`
-//! pins the names and values, which is where a meaning change would show.
-//!
+//! `the_wire_is_what_both_clients_parse` pins the names and values.
 //! `server::live_ws` documents the transport. Field names are the wire's:
-//! `altScreen` and `mouseSgr` are camelCase because the dashboard read them
-//! first, while `size_owner` and `is_owner` are snake_case. Neither can be
-//! tidied without breaking a client that is already deployed.
+//! `altScreen` and `mouseSgr` are camelCase, while `size_owner` and `is_owner`
+//! are snake_case. Neither can be tidied without breaking a deployed client.
 
 use serde::{Deserialize, Serialize};
 
 /// Cursor position on the window grid. Clients must not add a composite
 /// origin to it a second time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(debug_assertions, derive(ts_rs::TS))]
 pub struct LiveCursor {
     pub x: u16,
     pub y: u16,
@@ -24,7 +17,6 @@ pub struct LiveCursor {
 
 /// Pane 0's rectangle inside a composited window, `null` for a single pane.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(debug_assertions, derive(ts_rs::TS))]
 pub struct LivePane0 {
     pub cols: u16,
     pub rows: u16,
@@ -34,7 +26,6 @@ pub struct LivePane0 {
 
 /// The pane state every content message carries.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[cfg_attr(debug_assertions, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct LivePaneMeta {
     /// Rows of live screen at the end of `content`; the rest is history.
@@ -58,7 +49,6 @@ pub struct LivePaneMeta {
 
 /// Why a connection is on the capture fallback, when the daemon can say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(debug_assertions, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum LiveTransportReason {
     /// Another process already owns this pane's `pipe-pane`.
@@ -67,7 +57,6 @@ pub enum LiveTransportReason {
 
 /// Which kind of window holds a session's size-owner lock, from its owner id.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(debug_assertions, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum LiveOwnerKind {
     /// A Web dashboard live view (`live-*`).
@@ -91,14 +80,12 @@ impl LiveOwnerKind {
 
 /// Daemon to client.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(debug_assertions, derive(ts_rs::TS))]
 #[serde(tag = "type")]
 pub enum LiveServerMessage {
     /// The whole window: history lines first, then the last `meta.rows` lines
     /// of live screen.
     #[serde(rename = "frame")]
     Frame {
-        #[cfg_attr(debug_assertions, ts(type = "number"))]
         seq: u64,
         content: String,
         #[serde(flatten)]
@@ -108,9 +95,7 @@ pub enum LiveServerMessage {
     /// rows scrolled off the top.
     #[serde(rename = "patch")]
     Patch {
-        #[cfg_attr(debug_assertions, ts(type = "number"))]
         seq: u64,
-        #[cfg_attr(debug_assertions, ts(type = "number"))]
         base: u64,
         shift: usize,
         lines: Vec<(usize, String)>,
@@ -123,7 +108,6 @@ pub enum LiveServerMessage {
     SizeOwner {
         is_owner: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        #[cfg_attr(debug_assertions, ts(optional))]
         owner: Option<LiveOwnerKind>,
     },
     /// The Daemon could not confirm delivery of all bytes in an input frame.
@@ -137,14 +121,12 @@ pub enum LiveServerMessage {
     Transport {
         grid: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        #[cfg_attr(debug_assertions, ts(optional))]
         reason: Option<LiveTransportReason>,
     },
 }
 
 /// Client to daemon. Binary messages are pane input and carry no envelope.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(debug_assertions, derive(ts_rs::TS))]
 #[serde(tag = "type")]
 pub enum LiveClientMessage {
     /// Claim the size lock and set the pane's grid.
@@ -182,31 +164,6 @@ pub enum LiveClientMessage {
         #[serde(default)]
         submit: bool,
     },
-}
-
-/// The dashboard's copy of the wire, in declaration order.
-#[cfg(debug_assertions)]
-pub fn typescript_declarations() -> String {
-    use ts_rs::TS;
-    let cfg = ts_rs::Config::default();
-    let decls = [
-        LiveCursor::decl(&cfg),
-        LivePane0::decl(&cfg),
-        LivePaneMeta::decl(&cfg),
-        LiveTransportReason::decl(&cfg),
-        LiveOwnerKind::decl(&cfg),
-        LiveServerMessage::decl(&cfg),
-        LiveClientMessage::decl(&cfg),
-    ];
-    let mut out = String::from("// Generated by `cargo xtask gen-live-wire`. Do not edit.\n\n");
-    for decl in decls {
-        out.push_str("export ");
-        out.push_str(&decl);
-        out.push_str("\n\n");
-    }
-    out.truncate(out.trim_end().len());
-    out.push('\n');
-    out
 }
 
 #[cfg(test)]

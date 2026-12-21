@@ -1,5 +1,4 @@
-//! Replays `tests/fixtures/acp-events.jsonl`, the stored `Event` rows the web types are also
-//! checked against (`web/src/lib/__tests__/acpEventCorpus.test.ts`).
+//! Replays `tests/fixtures/acp-events.jsonl`, the stored `Event` rows.
 
 use crate::acp::state::Event;
 use serde_json::Value;

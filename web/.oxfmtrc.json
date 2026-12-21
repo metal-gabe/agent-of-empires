@@ -1,6 +1,0 @@
-{
-  "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "printWidth": 120,
-  "sortPackageJson": false,
-  "ignorePatterns": ["dist/", "src/lib/generated/", "coverage/", "node_modules/", "eslint-suppressions.json"]
-}

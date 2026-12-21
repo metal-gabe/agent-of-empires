@@ -182,7 +182,7 @@ If the Changes panel shows a file's header but no diff body, with no error and a
 
 ## Editing settings asks for the passphrase again
 
-Day-to-day flows (prompts, cancels, approvals, mode switches, worker restarts, terminal attach) never re-prompt; editing persisted config does. See [step-up elevation](../guides/web-dashboard.md#security).
+Day-to-day flows (prompts, cancels, approvals, mode switches, worker restarts, terminal attach) never re-prompt; editing persisted config does.
 
 ## Sharing debug logs
 

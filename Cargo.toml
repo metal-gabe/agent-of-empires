@@ -84,7 +84,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 # HTTP client (for updates)
-reqwest = { version = "0.13", features = ["json", "multipart", "query", "rustls", "stream"], default-features = false }
+reqwest = { version = "0.13", features = ["json", "query", "rustls", "stream"], default-features = false }
 
 # Percent-encode path segments (release tags) for GitHub API URLs.
 percent-encoding = "2"
@@ -131,13 +131,8 @@ rusqlite = "0.43"
 
 axum = { version = "0.8", features = ["ws"] }
 tower-http = { version = "0.7", features = ["compression-gzip", "compression-zstd", "fs"] }
-# Embedded dashboard bundle, behind `web`.
-rust-embed = { version = "8", features = ["debug-embed"], optional = true }
 # Content type for the session file-read endpoint.
 mime_guess = "2.0"
-# QR of the dashboard URL (TUI serve dialog, tunnel startup). Behind `web`:
-# scanning it is only useful when there is a dashboard to open.
-qrcode = { version = "0.14", optional = true }
 argon2 = "0.6"
 subtle = "2"
 # Passkey (WebAuthn) sign-in for the web dashboard. Links OpenSSL: vendored by the default
@@ -178,25 +173,11 @@ libc = "0.2"
 nix = { version = "0.32", features = ["signal", "process", "net", "fs", "resource", "dir", "user", "poll", "hostname"] }
 
 [features]
-# The daemon (REST/WS API, auth, Web Push, ACP, structured view) is core: a
-# plain `cargo build` ships it and needs no Node. `web` adds the embedded
-# dashboard bundle, which is what invokes npm; released binaries are built
-# `--features web`, so every distributed binary ships the dashboard.
 default = ["default-plugins", "vendored"]
 # OpenSSL, SQLite and liblzma vendoring for portable builds.
 vendored = ["aoe-core/vendored"]
 # Compatibility flag for default plugin selection.
 default-plugins = []
-# Embedded web dashboard. Builds `web/dist` in build.rs (needs Node and npm),
-# serves it from `src/server/assets.rs`, and registers the `aoe.web` builtin.
-# Without it the daemon still runs and answers `/api/*`; only the dashboard
-# routes are absent.
-web = ["rust-embed", "qrcode"]
-# Deprecated alias for `web`, kept for one release so existing
-# `--features serve` invocations keep building. build.rs warns when it is
-# set, and a CI guard rejects any `cfg(feature = "serve")` so the alias
-# cannot diverge from `web`.
-serve = ["web"]
 
 [dev-dependencies]
 # Turns core's test mode on before the first test (src/lib.rs).

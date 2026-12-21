@@ -1981,41 +1981,11 @@ fn extract_tunnel_url(line: &str) -> Option<String> {
     None
 }
 
-/// Render a QR code to stderr for easy phone scanning.
-#[cfg(not(feature = "web"))]
-pub fn print_qr_code(url: &str) {
+/// Print the URL to stderr.
+pub fn print_open_url(url: &str) {
     eprintln!();
     eprintln!("  Open: {}", url);
     eprintln!();
-}
-
-/// Render a QR code to stderr for easy phone scanning.
-#[cfg(feature = "web")]
-pub fn print_qr_code(url: &str) {
-    use qrcode::QrCode;
-
-    match QrCode::new(url.as_bytes()) {
-        Ok(code) => {
-            let string = code
-                .render::<char>()
-                .quiet_zone(true)
-                .module_dimensions(2, 1)
-                .build();
-            eprintln!();
-            for line in string.lines() {
-                eprintln!("  {}", line);
-            }
-            eprintln!("  ^^ Scan this QR code to connect from your phone.");
-            eprintln!("     (Resize your terminal wider if it looks garbled.)");
-            eprintln!();
-            eprintln!("  Or open: {}", url);
-            eprintln!();
-        }
-        Err(e) => {
-            eprintln!("Could not generate QR code: {}", e);
-            eprintln!("Open this URL: {}", url);
-        }
-    }
 }
 
 /// Check if cloudflared is installed and accessible on PATH.

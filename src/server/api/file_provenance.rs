@@ -21,7 +21,7 @@ use cap_std::fs::{Dir, OpenOptions, OpenOptionsExt};
 use crate::acp::state::Event;
 
 /// Keys under which the various agents stash a file path in a tool call's
-/// `args_preview` JSON. Mirrors `pickStr` in `web/src/components/acp/ToolCards.tsx`.
+/// `args_preview` JSON.
 const PATH_KEYS: [&str; 4] = ["file_path", "path", "filePath", "filename"];
 
 /// Pull a file path out of a tool call's `args_preview` JSON. `None` when the

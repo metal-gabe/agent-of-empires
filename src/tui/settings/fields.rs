@@ -23,7 +23,7 @@ use super::SettingsScope;
 /// Label of the read-only row that opens a page whose notice says where its other settings live.
 const NOTICE_LABEL: &str = "Set elsewhere";
 
-/// A shared Settings page. Its id and label come from the same layout as the web dashboard.
+/// A Settings page. Its id and label come from the settings layout.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SettingsCategory(&'static str);
 
@@ -44,7 +44,6 @@ impl SettingsCategory {
     pub const TRASH: Self = Self("trash");
     pub const TUI_KEYS_AND_LIVE_SEND: Self = Self("tui-keys-and-live-send");
     pub const UPDATES: Self = Self("updates");
-    pub const WEB_TERMINAL: Self = Self("web-terminal");
     pub const WORKTREES: Self = Self("worktrees");
 
     pub(super) fn from_page(page: &crate::session::config::settings_schema::SettingsPage) -> Self {
@@ -60,9 +59,8 @@ impl SettingsCategory {
             .map_or(self.0, |page| page.label)
     }
 
-    fn web_notice(self) -> Option<&'static str> {
-        crate::session::config::settings_schema::settings_page(self.0)
-            .and_then(|page| page.web_notice)
+    fn notice(self) -> Option<&'static str> {
+        crate::session::config::settings_schema::settings_page(self.0).and_then(|page| page.notice)
     }
 }
 
@@ -97,8 +95,6 @@ pub enum FieldKind {
         profile_overridable: bool,
         /// Shown as a "Needs restart" tag after the label.
         restart: bool,
-        /// Shown as a "Web dashboard only" tag after the label.
-        web_only: bool,
     },
     /// Profile-only description (no global counterpart to inherit).
     ProfileDescription,
@@ -176,19 +172,10 @@ impl SettingField {
 
     /// Schema tags shown after the label.
     pub fn tags(&self) -> Vec<&'static str> {
-        let FieldKind::Schema {
-            restart, web_only, ..
-        } = &self.kind
-        else {
-            return Vec::new();
-        };
-        [
-            (*restart, "Needs restart"),
-            (*web_only, "Web dashboard only"),
-        ]
-        .into_iter()
-        .filter_map(|(on, tag)| on.then_some(tag))
-        .collect()
+        match &self.kind {
+            FieldKind::Schema { restart: true, .. } => vec!["Needs restart"],
+            _ => Vec::new(),
+        }
     }
 
     /// Human-readable rendering of the current value (for read-only displays).
@@ -606,10 +593,6 @@ fn custom_value_from_json(id: &str, current: &Value) -> FieldValue {
             FieldValue::Text(text)
         }
         "plugin-notifications" => FieldValue::List(json_to_list(current)),
-        "web-theme" => {
-            let name = current.as_str().filter(|name| !name.is_empty());
-            FieldValue::Text(name.unwrap_or("same as Theme").to_string())
-        }
         // logging-targets expands into per-target rows during build.
         _ => FieldValue::Text(String::new()),
     }
@@ -847,7 +830,7 @@ pub fn build_fields_for_category(
     }
 
     if scope != SettingsScope::Repo {
-        if let Some(notice) = category.web_notice() {
+        if let Some(notice) = category.notice() {
             primary.insert(
                 0,
                 SettingField {
@@ -920,19 +903,6 @@ fn build_schema_row(
         None => json_at(ctx.effective_json, &desc.section, &desc.field),
     };
     let value = value_from_json(&desc.widget, current);
-    let value = if desc.web_only {
-        let display = schema_value_display(&desc.section, &desc.field, &value);
-        FieldValue::ReadOnly(display)
-    } else {
-        value
-    };
-    let mut description = desc.description.clone();
-    if desc.web_only {
-        if !description.is_empty() {
-            description.push(' ');
-        }
-        description.push_str("Set in the Web dashboard.");
-    }
     let has_override = desc.profile_overridable && ctx.has_override(&desc.section, &desc.field);
     let inherited_display = if has_override {
         let base_value = value_from_json(
@@ -955,10 +925,9 @@ fn build_schema_row(
             validation: desc.validation.clone(),
             profile_overridable: desc.profile_overridable,
             restart: desc.restart,
-            web_only: desc.web_only,
         },
         label: desc.label.clone(),
-        description,
+        description: desc.description.clone(),
         value,
         category,
         has_override,
@@ -1645,23 +1614,6 @@ mod tests {
     }
     #[test]
     fn web_only_fields_are_read_only_and_browser_managed_pages_explain_why() {
-        for (category, ident) in [
-            (SettingsCategory::LAYOUT, "web.auto_open_diff_pane"),
-            (SettingsCategory::WEB_TERMINAL, "web.mobile_key_bar"),
-        ] {
-            let rows = build(category, SettingsScope::Global, &ProfileConfig::default());
-            let field = field(&rows, ident);
-            assert!(matches!(field.value, FieldValue::ReadOnly(_)), "{ident}");
-            assert!(field.description.ends_with("Set in the Web dashboard."));
-            assert!(field.tags().contains(&"Web dashboard only"));
-
-            let mut global = Config::default();
-            let before = serde_json::to_value(&global).unwrap();
-            let mut profile = ProfileConfig::default();
-            apply_field_to_config(field, SettingsScope::Global, &mut global, &mut profile);
-            assert_eq!(serde_json::to_value(&global).unwrap(), before, "{ident}");
-        }
-
         let skills = build(
             SettingsCategory::SKILLS,
             SettingsScope::Global,

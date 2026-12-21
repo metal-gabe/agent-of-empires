@@ -132,7 +132,6 @@ pub const DEFAULT_TARGET_ROOTS: &[&str] = &[
     "git",
     "migrations",
     "plugin",
-    "web",
     // `log` carries filter-swap audit events (`log.runtime`).
     "log",
     "cli",
@@ -181,7 +180,6 @@ pub const KNOWN_SUB_TARGETS: &[&str] = &[
     "containers.runtime",
     "git.command",
     "git.worktree",
-    "web.client",
     "log.runtime",
     "migrations.v036",
     "migrations.v037",

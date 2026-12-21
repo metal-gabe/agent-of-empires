@@ -77,8 +77,6 @@ pub enum PaletteAction {
         plugin_id: String,
         url: String,
     },
-    /// Open the running web dashboard in the browser.
-    OpenWebDashboard,
     /// The query matched an Age of Empires cheat code; toast its message.
     Cheat(String),
 }

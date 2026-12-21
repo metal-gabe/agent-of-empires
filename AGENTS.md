@@ -15,8 +15,7 @@
 ## Commands
 
 ```sh
-cargo build                         # TUI + daemon, no Node needed
-cargo build --features web          # web dashboard, requires Node and npm
+cargo build                         # TUI + daemon
 cargo build --profile dev-release   # optimized local build without LTO
 cargo nextest run --workspace       # needs cargo-nextest, as CI does
 cargo fmt --all
@@ -28,12 +27,10 @@ Debug builds use an isolated app directory, tmux socket and `aoe_dev_` session
 prefix, with `aoe serve` on port 8081. Release and `dev-release` builds use the
 installed app's namespace and port 8080. `AOE_TMUX_SOCKET` overrides the socket.
 
-For web commands and tests, read `web/AGENTS.md`.
-
 Stay on one feature set per worktree. Each distinct combination of features is a
 separate build hash, so cargo keeps a full extra copy of the root crate in `target/`
-for every one you run: plain `cargo nextest run` and `cargo nextest run --features web` cost
-roughly twice the disk of either alone. Pick the narrowest set that covers your
+for every one you run: two feature sets cost roughly twice the disk of either
+alone. Pick the narrowest set that covers your
 change rather than running several to be thorough. `--all-targets` links all
 twenty-odd test binaries separately; keep it for a pre-push check, not routine
 iteration. To test only core, use the plain command with a test filter, not
@@ -139,8 +136,7 @@ those environments. Test code is more than half of the Rust code, and every
 
 ### E2E tests
 
-Run `cargo test --test e2e`; add `web` for dashboard
-coverage. New e2e tests use `#[parallel]`. Reserve `#[serial]` for tests
+Run `cargo test --test e2e`. New e2e tests use `#[parallel]`. Reserve `#[serial]` for tests
 that mutate process-global state. The harness already isolates HOME,
 tmux sockets, and session names. Tests auto-skip unavailable external tools.
 
@@ -152,10 +148,7 @@ for the harness API.
 Follow [CONTRIBUTING.md](CONTRIBUTING.md) for branches, titles and the PR
 template, and [MAINTAINERS.md](MAINTAINERS.md) for review and merge rules.
 
-- Before review, run the checks in [CONTRIBUTING.md](CONTRIBUTING.md), adding
-  `--features web` to Clippy and tests when relevant.
-- For `web/` changes also run its format, lint, type, and applicable test checks
-  from `web/AGENTS.md`.
+- Before review, run the checks in [CONTRIBUTING.md](CONTRIBUTING.md).
 - Push once per round of fixes, not after each small change: every push to a
   PR restarts its CI run.
 - Update the documentation a change makes materially wrong or incomplete in the
@@ -181,8 +174,7 @@ template, and [MAINTAINERS.md](MAINTAINERS.md) for review and merge rules.
   contradicts an agreed migration plan is a blocking finding even when it is
   locally correct; name the issue or ADR it conflicts with.
 
-Codecov shows the patch coverage of web changes without failing on it, and fails
-a project drop beyond its threshold. Do not add a test only to move coverage;
+Codecov fails a project drop beyond its threshold. Do not add a test only to move coverage;
 say in the PR why the lines need none.
 Codecov reports only after the number of uploads set by `notify.after_n_builds`
 in [codecov.yml](codecov.yml) lands. The change gate decides which jobs upload;

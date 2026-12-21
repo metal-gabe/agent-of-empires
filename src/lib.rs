@@ -16,16 +16,9 @@ pub use aoe_core::{
 #[cfg(debug_assertions)]
 pub use aoe_core::{test_diag, test_env_lock};
 
-/// Tells core what this build ships. Call it before anything loads the plugin registry.
-pub fn register_builtins() {
-    #[cfg(feature = "web")]
-    plugin::registry::register_web();
-}
-
 /// Core is a normal dependency of this crate's tests, so it cannot see that it is under test.
 #[cfg(test)]
 #[ctor::ctor(unsafe)]
 fn set_up_tests() {
     test_mode::enable();
-    register_builtins();
 }

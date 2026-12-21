@@ -1307,7 +1307,7 @@ async fn daemon_trash_restore_purge_preserves_collisions_and_allows_retry() {
 #[parallel]
 fn tui_footer_web_entry_tracks_core_to_web_promotion() {
     require_tmux!();
-    let what = if cfg!(feature = "web") { "Web" } else { "API" };
+    let what = "API";
     let mut h = TuiTestHarness::new("serve_footer_entry");
     h.stop_daemon_on_drop();
     h.spawn_tui();
@@ -1322,56 +1322,6 @@ fn tui_footer_web_entry_tracks_core_to_web_promotion() {
     h.wait_for(&format!("R \u{25CF} {what}"));
 }
 
-/// A served dashboard puts a `web ↗` link on the sidebar header; a click opens the URL
-/// `aoe serve` wrote, token and all, though the screen never shows the token. A build
-/// without the dashboard bundle serves only the API and shows no link.
-#[test]
-#[parallel]
-fn tui_header_web_link_opens_the_served_dashboard() {
-    require_tmux!();
-    let mut h = TuiTestHarness::new("serve_header_web_link");
-    h.stop_daemon_on_drop();
-    let opened = h.home_path().join("opened-urls.txt");
-    h.set_env("AOE_OPEN_URL_TO", opened.as_os_str());
-    h.start_daemon_with(&["--behind-proxy", "--allowed-host", "127.0.0.1", "--no-open"]);
-    let url = std::fs::read_to_string(app_dir_in(h.home_path()).join("serve.url"))
-        .expect("serve.url")
-        .lines()
-        .next()
-        .expect("primary URL")
-        .to_owned();
-    let token = url.split_once("token=").map(|(_, t)| t.to_owned());
-    h.spawn_tui_sized(200, 30);
-    if !cfg!(feature = "web") {
-        // The probe result that lights the R entry is the one that would carry the URL.
-        h.wait_for("R \u{25CF} API");
-        let screen = h.capture_screen();
-        assert!(!screen.contains("web \u{2197}"), "{screen}");
-        return;
-    }
-    h.wait_for("web \u{2197}");
-    let screen = h.capture_screen();
-    if let Some(token) = &token {
-        assert!(
-            !screen.contains(token.as_str()),
-            "token on screen:\n{screen}"
-        );
-    }
-    let (row, line) = screen
-        .lines()
-        .enumerate()
-        .find(|(_, l)| l.contains("web \u{2197}"))
-        .map(|(i, l)| (i as u16 + 1, l.to_string()))
-        .expect("link row");
-    let col = line[..line.find("web \u{2197}").unwrap()].chars().count() as u16 + 2;
-    h.send_mouse_click(0, col, row);
-    wait_until(Duration::from_secs(10), Duration::from_millis(100), || {
-        let got = std::fs::read_to_string(&opened).unwrap_or_default();
-        (got.trim() == url).then_some(()).ok_or(got)
-    });
-    h.wait_for("opened the web dashboard");
-}
-
 /// `aoe serve` must spawn a child that actually binds the port and
 /// stays alive. Regression guard for the self-detection bug where the parent
 /// pre-wrote the child's PID into `serve.pid`, then the child re-entered
@@ -1382,12 +1332,8 @@ fn tui_header_web_link_opens_the_served_dashboard() {
 fn cli_serve_daemon_starts_and_stops_cleanly() {
     let h = TuiTestHarness::new("serve_daemon_lifecycle");
     // Plain `aoe serve` backgrounds; the deprecated `--daemon` does the same and says so.
-    let mut plain_port = 0;
     for deprecated in [false, true] {
         let port = pick_free_port();
-        if !deprecated {
-            plain_port = port;
-        }
         let port_s = port.to_string();
 
         let mut argv = vec![
@@ -1419,17 +1365,11 @@ fn cli_serve_daemon_starts_and_stops_cleanly() {
             deprecated,
             "{stderr}"
         );
-        // Only plain `aoe serve` opens its loopback URL, once; the deprecated
-        // `--daemon` iteration runs second and must add nothing.
+        // A background start never opens a browser.
         let opens =
             std::fs::read_to_string(h.home_path().join("browser-opens.txt")).unwrap_or_default();
         let opened: Vec<&str> = opens.lines().collect();
-        if cfg!(feature = "web") {
-            assert_eq!(opened.len(), 1, "{opens}");
-            assert!(opened[0].contains(&format!(":{plain_port}/")), "{opens}");
-        } else {
-            assert!(opened.is_empty(), "{opens}");
-        }
+        assert!(opened.is_empty(), "{opens}");
 
         let pid_path = daemon_pid_path(&h);
         assert!(
@@ -1691,128 +1631,6 @@ fn read_only_terminal_view_does_not_create_shell() {
         "read-only viewing created a shell: {}",
         String::from_utf8_lossy(&panes.stdout)
     );
-}
-
-/// Refusing a disabled TCP replay must preserve the current owner and credentials.
-/// A retained launch remains recoverable after the policy permits TCP again.
-#[cfg(feature = "web")]
-#[test]
-#[parallel]
-fn cli_serve_disabled_web_replay_preserves_owner_and_credentials() {
-    require_tmux!();
-    if !isolated_local_network() {
-        return;
-    }
-    let mut h = TuiTestHarness::new_in_tmp("disabled_web_replay");
-    h.remove_env("AOE_SERVE_PASSPHRASE");
-    h.stop_daemon_on_drop();
-    let passphrase = "retained-web-policy-passphrase";
-
-    h.run_cli_ok(&["serve", "--core-only"]);
-    let port = h.start_daemon_with(&["--passphrase", passphrase]);
-    h.run_cli_ok(&["plugin", "disable", "aoe.web"]);
-    let predecessor = daemon_pid(&h).unwrap();
-    h.run_cli_err(&["serve", "--restart"]);
-    assert_eq!(daemon_pid(&h), Some(predecessor));
-    assert_original_passphrase_login(&h, passphrase);
-
-    h.run_cli_ok(&["serve", "--rollback"]);
-    h.run_cli_err(&["mcp", "config"]);
-    assert!(std::net::TcpStream::connect(("127.0.0.1", port)).is_err());
-    h.run_cli_ok(&["serve", "--restart"]);
-    h.run_cli_ok(&["--no-autostart", "profile", "list"]);
-    h.run_cli_ok(&["plugin", "enable", "aoe.web"]);
-    h.run_cli_ok(&["serve", "--stop"]);
-
-    h.start_daemon_with(&["--passphrase", passphrase]);
-    let app = app_dir_in(h.home_path());
-    let version_path = app.join(".schema_version");
-    let version = std::fs::read(&version_path).unwrap();
-    std::fs::write(&version_path, "39").unwrap();
-    let workers = app.join("acp-workers");
-    block_workers_dir(&workers);
-    h.run_cli_err(&["serve", "--restart"]);
-    std::fs::remove_file(&workers).unwrap();
-    std::fs::create_dir(&workers).unwrap();
-    std::fs::write(&version_path, version).unwrap();
-    h.run_cli_ok(&["serve", "--core-only"]);
-    h.run_cli_ok(&["plugin", "disable", "aoe.web"]);
-    let predecessor = daemon_pid(&h).unwrap();
-
-    h.run_cli_err(&["serve", "--rollback"]);
-    assert_eq!(daemon_pid(&h), Some(predecessor));
-    h.run_cli_ok(&["--no-autostart", "profile", "list"]);
-    h.run_cli_err(&["mcp", "config"]);
-
-    h.run_cli_ok(&["plugin", "enable", "aoe.web"]);
-    h.run_cli_ok(&["serve", "--rollback"]);
-    assert_original_passphrase_login(&h, passphrase);
-
-    let (_, token) = loopback_serve_endpoint(&h).expect("serve endpoint");
-    let debug_log = app_dir_in(h.home_path()).join("debug.log");
-    let log = wait_until(Duration::from_secs(10), Duration::from_millis(50), || {
-        let log = std::fs::read_to_string(&debug_log).unwrap_or_default();
-        if log.contains("passphrase login successful") {
-            Ok(log)
-        } else {
-            Err(format!("no login log line yet: {log}"))
-        }
-    });
-    assert!(!log.contains(passphrase), "the log leaks the passphrase");
-    assert!(!log.contains(&token), "the log leaks the serve token");
-}
-
-#[cfg(feature = "web")]
-#[test]
-#[parallel]
-fn cli_serve_web_toggle_rejects_active_lifecycle_transaction() {
-    require_tmux!();
-    if !isolated_local_network() {
-        return;
-    }
-    let mut h = TuiTestHarness::new_in_tmp("web_toggle_lifecycle");
-    h.stop_daemon_on_drop();
-    h.start_daemon_with(&[]);
-    let app = app_dir_in(h.home_path());
-    let before = std::fs::read(app.join("config.toml")).unwrap();
-    let transaction = std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(app.join("daemon/transaction.lock"))
-        .unwrap();
-    fs2::FileExt::try_lock_exclusive(&transaction).unwrap();
-    let runtime = tokio::runtime::Runtime::new().unwrap();
-    runtime.block_on(async {
-        let client = reqwest::Client::builder()
-            .unix_socket(app.join("daemon/api.sock"))
-            .no_proxy()
-            .timeout(Duration::from_secs(3))
-            .build()
-            .unwrap();
-        let response = client
-            .post("http://localhost/api/plugins/aoe.web/enabled")
-            .json(&serde_json::json!({ "enabled": false }))
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(response.status(), reqwest::StatusCode::CONFLICT);
-        assert_eq!(
-            agent_of_empires::daemon::ApiErrorCode::from_headers(
-                response.status(),
-                response.headers(),
-                false,
-            ),
-            Some(agent_of_empires::daemon::ApiErrorCode::LifecycleLocked),
-        );
-    });
-    let error = h.run_cli_err(&["--no-autostart", "plugin", "disable", "aoe.web"]);
-    assert!(error.contains("HTTP 409"), "{error}");
-    assert!(error.contains("busy"), "{error}");
-    assert!(!error.contains("aoe serve --stop"), "{error}");
-    assert_eq!(std::fs::read(app.join("config.toml")).unwrap(), before);
-    drop(transaction);
-    h.run_cli_ok(&["plugin", "disable", "aoe.web"]);
-    h.run_cli_ok(&["--no-autostart", "profile", "list"]);
 }
 
 #[test]
@@ -2387,89 +2205,6 @@ fn prompt_until_accepted(h: &TuiTestHarness, session_id: &str, timeout: Duration
         }
         std::thread::sleep(Duration::from_millis(250));
     }
-}
-
-/// #4083 follow-up to #3999: a plugin mutation (`aoe plugin enable/disable`,
-/// built on `HttpClient::set_plugin_enabled`) requires an *elevated* session
-/// on top of a merely logged-in one (`src/server/api/plugins.rs::mutation_gate`),
-/// which `--behind-proxy` withdraws the loopback bypass for just like login
-/// itself (`cli_serve_auth_passphrase_behind_proxy_gates_unforwarded_requests`).
-/// The CLI must step up the passphrase again on its own rather than surfacing
-/// the daemon's `elevation_required` 403 verbatim.
-#[test]
-#[parallel]
-#[cfg(feature = "web")]
-fn cli_plugin_enable_disable_steps_up_an_unelevated_passphrase_session() {
-    let mut h = TuiTestHarness::new("plugin_toggle_passphrase_behind_proxy");
-    h.stop_daemon_on_drop();
-    let port = h.start_daemon_with(&[
-        "--auth",
-        "passphrase",
-        "--passphrase",
-        "e2e-pass",
-        "--behind-proxy",
-        "--allowed-host",
-        "aoe.example.test",
-    ]);
-    assert!(
-        wait_for_port(port, Duration::from_secs(10)),
-        "daemon never bound port {port}"
-    );
-
-    h.set_env("AOE_DAEMON_URL", format!("http://127.0.0.1:{port}"));
-    h.set_env("AOE_DAEMON_PASSPHRASE", "e2e-pass");
-    let disable = h.run_cli(&["plugin", "disable", "aoe.web"]);
-    let disable_stdout = String::from_utf8_lossy(&disable.stdout);
-    assert!(
-        disable.status.success(),
-        "aoe plugin disable must step up elevation transparently, not surface a 403.\nstdout: {}\nstderr: {}",
-        disable_stdout,
-        String::from_utf8_lossy(&disable.stderr),
-    );
-    assert!(
-        !String::from_utf8_lossy(&disable.stderr).contains("elevation_required"),
-        "the elevation_required 403 must never reach the user: {}",
-        String::from_utf8_lossy(&disable.stderr)
-    );
-    assert!(
-        disable_stdout.contains("Disabled aoe.web."),
-        "aoe plugin disable must reach the daemon after stepping up: {disable_stdout}"
-    );
-
-    let enable = h.run_cli(&["plugin", "enable", "aoe.web"]);
-    let enable_stdout = String::from_utf8_lossy(&enable.stdout);
-    assert!(
-        enable.status.success(),
-        "aoe plugin enable must step up elevation transparently.\nstdout: {}\nstderr: {}",
-        enable_stdout,
-        String::from_utf8_lossy(&enable.stderr),
-    );
-    assert!(
-        enable_stdout.contains("Enabled aoe.web."),
-        "aoe plugin enable must reach the daemon after stepping up: {enable_stdout}"
-    );
-}
-
-/// Profile and project writes read the runtime epoch before mutating; both
-/// requests must carry the passphrase session, not just the endpoint's bearer
-/// token or socket.
-#[test]
-#[parallel]
-#[cfg(feature = "web")]
-fn cli_profile_and_project_writes_authenticate_with_a_passphrase_daemon() {
-    let mut h = TuiTestHarness::new("config_writes_passphrase");
-    h.stop_daemon_on_drop();
-    let port = h.start_daemon_with(&["--auth", "passphrase", "--passphrase", "e2e-pass"]);
-    h.set_env("AOE_DAEMON_URL", format!("http://127.0.0.1:{port}"));
-    h.set_env("AOE_DAEMON_PASSPHRASE", "e2e-pass");
-
-    h.run_cli_ok(&["profile", "create", "authed"]);
-    h.run_cli_ok(&["profile", "default", "authed"]);
-    let repo = h.home_path().join("authed-repo");
-    crate::harness::init_git_repo(&repo);
-    let repo = repo.to_str().unwrap();
-    h.run_cli_ok(&["project", "add", repo]);
-    h.run_cli_ok(&["project", "remove", repo]);
 }
 
 /// The WS half of the passphrase-login fallback: `aoe acp tail` (and the

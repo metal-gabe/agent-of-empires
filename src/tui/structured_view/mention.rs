@@ -75,10 +75,9 @@ pub fn active_mention(lines: &[String], cursor: (usize, usize)) -> Option<Mentio
     })
 }
 
-/// Lightweight fuzzy filter mirroring the web composer's ranking
-/// (`web/src/components/acp/useFilesIndex.ts`): prefix matches beat
-/// substring matches, ties break on shorter path. Case-insensitive. An
-/// empty query returns the head of the list. Caps the result at `cap`.
+/// Lightweight fuzzy filter: prefix matches beat substring matches, ties break
+/// on shorter path. Case-insensitive. An empty query returns the head of the
+/// list. Caps the result at `cap`.
 pub fn fuzzy_filter<'a>(files: &'a [String], query: &str, cap: usize) -> Vec<&'a str> {
     let q = query.to_lowercase();
     if q.is_empty() {

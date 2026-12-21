@@ -69,26 +69,6 @@ pub fn augmented_command() -> Command {
     graft_onto(Cli::command(), plugin_commands())
 }
 
-/// Whether global configuration disables the registered Web plugin.
-pub fn web_disabled(config: &crate::session::Config) -> bool {
-    config
-        .plugins
-        .get("aoe.web")
-        .is_some_and(|plugin| !plugin.enabled)
-        && crate::plugin::registry().get("aoe.web").is_some()
-}
-
-/// Reject fresh web starts when `aoe.web` is disabled, not core recovery.
-pub fn serve_start_blocked(cli: &Cli, web_disabled: bool) -> bool {
-    let Some(super::definition::Commands::Serve(args)) = &cli.command else {
-        return false;
-    };
-    if args.core_only || args.stop || args.status || args.restart || args.rollback {
-        return false;
-    }
-    web_disabled
-}
-
 fn command_about(title: &str, plugin_id: &str) -> String {
     if title.is_empty() {
         format!("Plugin command (from {plugin_id})")
@@ -292,36 +272,5 @@ mod tests {
         .expect("resolves");
         assert_eq!(found.plugin_id, "acme.kit");
         assert_eq!(path, "acme refresh");
-    }
-
-    fn parse(args: &[&str]) -> Cli {
-        use clap::FromArgMatches;
-        Cli::from_arg_matches(
-            &Cli::command()
-                .try_get_matches_from(args)
-                .expect("args parse"),
-        )
-        .expect("into Cli")
-    }
-
-    #[test]
-    fn serve_start_blocked_only_when_web_off_and_not_lifecycle() {
-        let start = parse(&["aoe", "serve"]);
-        assert!(serve_start_blocked(&start, true));
-        assert!(!serve_start_blocked(&start, false));
-        for verb in [
-            "--core-only",
-            "--stop",
-            "--status",
-            "--restart",
-            "--rollback",
-        ] {
-            let c = parse(&["aoe", "serve", verb]);
-            assert!(
-                !serve_start_blocked(&c, true),
-                "{verb} must bypass the gate"
-            );
-        }
-        assert!(!serve_start_blocked(&parse(&["aoe", "agents"]), true));
     }
 }

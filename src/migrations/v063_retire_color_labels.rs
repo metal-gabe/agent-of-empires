@@ -96,7 +96,6 @@ fn drop_color_setting(path: &Path) -> Result<()> {
 mod tests {
     use super::*;
     use crate::migrations::test_cases::assert_rewrites;
-    use crate::session::config::{update_app_state, AppStateConfig};
 
     #[test]
     fn drops_color_from_rows() {
@@ -170,12 +169,6 @@ mod tests {
         let setting = "[session]\nshow_session_colors = false\n";
         fs::write(profile.join("config.toml"), setting).unwrap();
         fs::write(app.join("config.toml"), setting).unwrap();
-        update_app_state(|state| {
-            for key in [REPO_APPEARANCE_KEY, "aoe-repo-group-order-v1"] {
-                state.web_ui_state.insert(key.into(), "{}".into());
-            }
-        })
-        .unwrap();
 
         for _ in 0..2 {
             run().unwrap();
@@ -190,7 +183,5 @@ mod tests {
                 .unwrap()
                 .contains("show_session_colors"));
         }
-        let ui = AppStateConfig::load().unwrap().web_ui_state;
-        assert_eq!(ui.keys().collect::<Vec<_>>(), ["aoe-repo-group-order-v1"]);
     }
 }

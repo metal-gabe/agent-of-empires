@@ -33,10 +33,6 @@ impl SoundEvent {
         }
     }
 
-    pub fn parse(name: &str) -> Option<Self> {
-        <Self as clap::ValueEnum>::from_str(name, false).ok()
-    }
-
     pub fn for_status(status: Status) -> Option<Self> {
         match status {
             Status::Starting => Some(Self::Start),

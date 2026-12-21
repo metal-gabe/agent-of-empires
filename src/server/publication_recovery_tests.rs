@@ -52,7 +52,6 @@ async fn publication_restart_child() {
             passphrase: None,
             behind_proxy: false,
             allow_plaintext_remote: false,
-            open_browser: false,
             extra_allowed_hosts: Vec::new(),
             extra_allowed_origins: Vec::new(),
         },

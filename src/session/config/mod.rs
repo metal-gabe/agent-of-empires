@@ -125,7 +125,7 @@ pub struct Config {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub keybinds: BTreeMap<String, Vec<String>>,
 
-    /// Per-plugin configuration keyed by plugin id (`[plugins."aoe.web"]`).
+    /// Per-plugin configuration keyed by plugin id (`[plugins."acme.board"]`).
     /// An explicit typed map rather than a root-level flatten, so plugin
     /// enable-state survives every save without a root catch-all quietly
     /// absorbing mistyped core keys.
@@ -1068,17 +1068,6 @@ pub struct AppStateConfig {
     /// Where the first session starts, from either first-run surface.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setup_project_path: Option<String>,
-
-    /// Server-side mirror of the web dashboard's syncable UI state, keyed by
-    /// the frontend's localStorage key (the value is the opaque string the
-    /// browser stored). Single-tenant: there is one user, so these prefs
-    /// (sidebar sort/axis, tool density, repo order, group collapse,
-    /// last-used tool, welcome-seen, etc.) live here so they follow the user
-    /// across browsers and devices instead of being trapped in per-browser
-    /// localStorage. The server never interprets the values; the web owns the
-    /// shape. See `GET`/`PATCH /api/app-state/web-ui-state`.
-    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub web_ui_state: std::collections::BTreeMap<String, String>,
 
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub setting_notices: Vec<SettingNotice>,
@@ -2711,79 +2700,6 @@ pub struct WebConfig {
         summary = "Turn a plugin off to silence it on your devices. Its messages in the dashboard still show."
     )]
     pub notify_muted_plugins: Vec<String>,
-
-    /// Show the diff pane when a Session opens whose pane layout the user has
-    /// not changed in this browser.
-    #[serde(default)]
-    #[setting(
-        label = "Open the diff panel in Sessions",
-        widget = "toggle",
-        web_only,
-        web_tab = "panels",
-        global_only,
-        summary = "Show the changed files beside every Session you haven't arranged yourself."
-    )]
-    pub auto_open_diff_pane: bool,
-
-    /// Show a terminal pane when a Session opens whose pane layout the user
-    /// has not changed in this browser.
-    #[serde(default)]
-    #[setting(
-        label = "Open a terminal panel in Sessions",
-        widget = "toggle",
-        web_only,
-        web_tab = "panels",
-        global_only,
-        summary = "Show a shell beside every Session you haven't arranged yourself."
-    )]
-    pub auto_open_terminal_pane: bool,
-
-    /// Add panes contributed by installed plugins as tabs when they load.
-    #[serde(default)]
-    #[setting(
-        label = "Open plugin panels automatically",
-        widget = "toggle",
-        web_only,
-        web_tab = "panels",
-        global_only,
-        summary = "Add panes from installed plugins, such as the GitHub pull-request pane, as they load."
-    )]
-    pub auto_open_plugin_panes: bool,
-
-    /// Show how many Sessions need attention on the dashboard's sidebar button
-    /// and on the sidebar's headers.
-    #[serde(default = "default_true")]
-    #[setting(
-        label = "Show counts in the sidebar",
-        widget = "toggle",
-        web_only,
-        web_tab = "layout",
-        global_only,
-        summary = "How many Sessions need you, on the sidebar button and headers. The Needs you chip and a folded Group's count stay."
-    )]
-    pub show_sidebar_counts: bool,
-
-    /// When the phone key row shows in the live terminal: always, or only
-    /// while the soft keyboard is open.
-    #[serde(default)]
-    #[setting(
-        label = "Key bar",
-        widget = "select",
-        options = "always:Always,keyboard:Only with keyboard",
-        web_only,
-        web_tab = "terminal",
-        global_only,
-        summary = "Only with keyboard hides the phone key row while the keyboard is closed; the typing bar stays."
-    )]
-    pub mobile_key_bar: MobileKeyBar,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum MobileKeyBar {
-    #[default]
-    Always,
-    Keyboard,
 }
 
 impl Default for WebConfig {
@@ -2796,11 +2712,6 @@ impl Default for WebConfig {
             notify_on_wake_fire: true,
             notify_wait_for_response_secs: default_attention_wait_secs(),
             notify_muted_plugins: Vec::new(),
-            auto_open_diff_pane: false,
-            auto_open_terminal_pane: false,
-            auto_open_plugin_panes: false,
-            show_sidebar_counts: true,
-            mobile_key_bar: MobileKeyBar::default(),
         }
     }
 }
@@ -3096,27 +3007,16 @@ pub enum ColorMode {
 #[derive(Debug, Clone, Serialize, Deserialize, SettingsSection)]
 #[setting_section(name = "theme", category = "Theme")]
 pub struct ThemeConfig {
-    /// Color theme for the TUI, and for the dashboard unless it has its own.
-    /// A global preference: it ignores the active session profile, so it is
-    /// not profile-overridable.
+    /// Color theme. A global preference: it ignores the active session profile,
+    /// so it is not profile-overridable.
     #[serde(default)]
     #[setting(
         label = "Theme",
         widget = "custom:theme-name",
         global_only,
-        summary = "Used by the terminal app, and by the Web dashboard unless it has its own."
+        summary = "Used by the terminal app."
     )]
     pub name: String,
-    /// The dashboard's own theme. Empty follows Theme.
-    #[serde(default)]
-    #[setting(
-        label = "Use a different theme on the web",
-        widget = "custom:web-theme",
-        web_only,
-        global_only,
-        summary = "The Web dashboard gets its own theme, in every browser. The terminal app keeps the one above."
-    )]
-    pub web_name: String,
     /// Truecolor (24-bit RGB) or palette (xterm-256). Use palette if your
     /// terminal mangles RGB escapes. Global, like the theme itself.
     #[serde(default)]
@@ -3149,7 +3049,6 @@ impl Default for ThemeConfig {
     fn default() -> Self {
         Self {
             name: String::new(),
-            web_name: String::new(),
             color_mode: ColorMode::default(),
             idle_decay_minutes: default_idle_decay_minutes(),
         }
@@ -4614,15 +4513,6 @@ impl Config {
         }
     }
 
-    /// The theme the dashboard paints: its own, else the TUI's.
-    pub fn effective_web_theme_name(&self) -> String {
-        if self.theme.web_name.is_empty() {
-            self.effective_theme_name()
-        } else {
-            self.theme.web_name.clone()
-        }
-    }
-
     /// Whether the theme requests xterm-256 palette downsampling.
     pub fn theme_palette_mode(&self) -> bool {
         matches!(self.theme.color_mode, ColorMode::Palette)
@@ -4644,8 +4534,7 @@ pub fn load_config() -> Result<Option<Config>> {
 /// Atomically read-modify-write global `config.toml`, excluding `app_state`.
 ///
 /// Loads fresh config under a process mutex and cross-process flock so
-/// unrelated edits survive. Registered Web enable-state changes also require
-/// the namespace lifecycle transaction; a busy transition refuses the save.
+/// unrelated edits survive.
 ///
 /// Closure errors do not undo edits. Validate before mutating when an edit
 /// must be all-or-nothing.
@@ -4657,23 +4546,7 @@ pub fn update_config<R>(f: impl FnOnce(&mut Config) -> R) -> Result<R> {
     let _flock = super::storage::acquire_storage_flock(&app_dir, CONFIG_LOCK_FILENAME)?;
 
     let mut config = Config::load_via(&read_file)?;
-    let web_was_disabled = config
-        .plugins
-        .get("aoe.web")
-        .is_some_and(|plugin| !plugin.enabled);
     let result = f(&mut config);
-    let web_is_disabled = config
-        .plugins
-        .get("aoe.web")
-        .is_some_and(|plugin| !plugin.enabled);
-    let _transaction = if web_was_disabled != web_is_disabled
-        && crate::plugin::registry().get("aoe.web").is_some()
-    {
-        Some(crate::daemon::lifecycle::Transaction::try_acquire()?)
-    } else {
-        None
-    };
-
     let mut table = toml::Table::try_from(&config)?;
     table.remove("app_state");
     let content = toml::to_string_pretty(&table)?;
@@ -6086,56 +5959,6 @@ mod tests {
                 2,
                 "{key}: an unsettled file parses every call"
             );
-        }
-    }
-
-    /// Missing Web entries mean enabled. Refuse effective state changes atomically,
-    /// without blocking unrelated writes or writes that preserve that state.
-    #[test]
-    #[serial_test::serial]
-    fn web_plugin_changes_do_not_cross_lifecycle_transactions() {
-        let _home = crate::session::test_support::isolate_app_dir();
-        let _registry = crate::plugin::ReloadRegistryOnDrop;
-        let _web = crate::plugin::registry::WebRegistered::register();
-        crate::plugin::reload_registry();
-        for initial in [None, Some(false)] {
-            update_config(|config| match initial {
-                Some(enabled) => {
-                    config.plugins.entry("aoe.web".into()).or_default().enabled = enabled;
-                }
-                None => {
-                    config.plugins.remove("aoe.web");
-                }
-            })
-            .unwrap();
-            let before = std::fs::read(config_path().unwrap()).unwrap();
-            let transaction = crate::daemon::lifecycle::Transaction::acquire_blocking_for(
-                std::time::Duration::ZERO,
-            )
-            .unwrap();
-            let enabled = initial.unwrap_or(true);
-            let result = update_config(|config| {
-                config.plugins.entry("aoe.web".into()).or_default().enabled = !enabled;
-                config.session.confirm_delete = !config.session.confirm_delete;
-            });
-            assert!(result.is_err());
-            assert_eq!(std::fs::read(config_path().unwrap()).unwrap(), before);
-            let minutes = if enabled { 47 } else { 48 };
-            update_config(|config| {
-                config.plugins.entry("aoe.web".into()).or_default().enabled = enabled;
-                config.session.snooze_duration_minutes = minutes;
-            })
-            .unwrap();
-            assert_eq!(
-                Config::load().unwrap().session.snooze_duration_minutes,
-                minutes,
-            );
-            drop(transaction);
-            update_config(|config| {
-                config.plugins.entry("aoe.web".into()).or_default().enabled = !enabled;
-            })
-            .unwrap();
-            assert_eq!(Config::load().unwrap().plugins["aoe.web"].enabled, !enabled);
         }
     }
 

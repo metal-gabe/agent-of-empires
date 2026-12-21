@@ -58,14 +58,7 @@ fn expand(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream> {
         let overridable = !attrs.global_only;
         let advanced = attrs.advanced;
         let tui_only = attrs.tui_only;
-        let web_only = attrs.web_only;
         let restart = attrs.restart;
-        if tui_only && web_only {
-            return Err(syn::Error::new_spanned(
-                field,
-                "a setting cannot be both `tui_only` and `web_only`",
-            ));
-        }
         // Only the global writer applies add/remove.
         if attrs.validate.as_deref() == Some("string_set") && overridable {
             return Err(syn::Error::new_spanned(
@@ -105,7 +98,6 @@ fn expand(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream> {
                 validation: #validation,
                 advanced: #advanced,
                 tui_only: #tui_only,
-                web_only: #web_only,
                 restart: #restart,
                 default: ::serde_json::to_value(&defaults.#field_ident).ok(),
                 per_project: false,
@@ -179,7 +171,6 @@ struct FieldAttrs {
     global_only: bool,
     advanced: bool,
     tui_only: bool,
-    web_only: bool,
     restart: bool,
     label: Option<String>,
     desc: Option<String>,
@@ -217,7 +208,6 @@ fn parse_field_attrs(field: &syn::Field, field_name: &str) -> syn::Result<FieldA
                 "global_only" => out.global_only = true,
                 "advanced" => out.advanced = true,
                 "tui_only" => out.tui_only = true,
-                "web_only" => out.web_only = true,
                 "restart" => out.restart = true,
                 "multiline" => out.multiline = true,
                 "mono" => out.mono = true,

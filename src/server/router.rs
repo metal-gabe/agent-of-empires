@@ -6,8 +6,6 @@ use tower_http::compression::predicate::{Predicate, SizeAbove};
 use tracing::Instrument;
 
 use super::access::{access_policy, security_headers};
-#[cfg(feature = "web")]
-use super::assets::{serve_asset, serve_index, serve_public_file};
 use super::state::AppState;
 use crate::server::{
     acp_ws, api, auth, live_ws, login, passkeys, push, runtime_ws, session_status_ws,
@@ -588,12 +586,6 @@ pub(super) fn build_router(state: Arc<AppState>) -> Router {
             post(api::dismiss_update).layer(read_only.clone()),
         )
         .route(
-            "/api/app-state/web-ui-state",
-            get(api::get_web_ui_state)
-                .patch(api::patch_web_ui_state)
-                .layer(read_only.clone()),
-        )
-        .route(
             "/api/app-state/volume-ignores-globs-acknowledged",
             post(api::mark_volume_ignores_globs_acknowledged),
         )
@@ -633,7 +625,6 @@ pub(super) fn build_router(state: Arc<AppState>) -> Router {
             "/api/theme",
             patch(api::update_theme).layer(read_only.clone()),
         )
-        .route("/api/sounds/{event}", get(api::serve_sound))
         // Push notifications
         .route("/api/push/status", get(push::get_status))
         .route(
@@ -690,23 +681,6 @@ pub(super) fn build_router(state: Arc<AppState>) -> Router {
             "/api/log-level",
             get(api::get_log_level)
                 .patch(api::patch_log_level)
-                .layer(read_only.clone()),
-        )
-        .route("/api/client-log", post(api::post_client_log))
-        .route(
-            "/api/speech",
-            get(api::get_speech)
-                .put(api::put_speech)
-                .delete(api::delete_speech)
-                .layer(read_only.clone()),
-        )
-        .route("/api/speech/models", get(api::get_speech_models))
-        .route(
-            "/api/speech/transcriptions",
-            post(api::transcribe_speech)
-                .layer(axum::extract::DefaultBodyLimit::max(
-                    super::speech::MAX_WAV_BYTES,
-                ))
                 .layer(read_only.clone()),
         )
         // Terminal WebSockets (capture-streaming live view; the agent pane and
@@ -872,19 +846,6 @@ pub(super) fn build_router(state: Arc<AppState>) -> Router {
         )
     } else {
         app
-    };
-
-    // Dashboard bundle (Vite build output) plus the SPA fallback.
-    #[cfg(feature = "web")]
-    let app = if state.core_only {
-        app
-    } else {
-        app.route("/assets/{*path}", get(serve_asset))
-            .route("/manifest.json", get(serve_public_file))
-            .route("/sw.js", get(serve_public_file))
-            .route("/icon-192.png", get(serve_public_file))
-            .route("/icon-512.png", get(serve_public_file))
-            .fallback(get(serve_index))
     };
 
     app.layer(axum::middleware::from_fn_with_state(

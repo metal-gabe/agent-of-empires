@@ -722,11 +722,6 @@ impl App {
         Ok(result)
     }
 
-    /// The browser handoff the welcome asked for, run once the terminal is restored.
-    pub(crate) fn take_browser_handoff(&mut self) -> Option<crate::tui::first_run::BrowserHandoff> {
-        self.home.take_browser_handoff()
-    }
-
     pub fn show_startup_warning(&mut self, message: &str) {
         // Warnings preempt onboarding dialogs.
         self.home.welcome_dialog = None;
@@ -993,9 +988,7 @@ impl App {
                                                         if self.home.handle_context_menu_click(mouse.column, mouse.row)
                                                             || self.handle_home_overlay_click(mouse.column, mouse.row)
                                                         {
-                                                        } else if self.home.handle_tips_badge_click(mouse.column, mouse.row)
-                                                            || self.home.handle_web_link_click(mouse.column, mouse.row)
-                                                        {
+                                                        } else if self.home.handle_tips_badge_click(mouse.column, mouse.row) {
                                                             let _ = self.home.clear_preview_selection();
                                                         } else if hit_list {
                                                             if let Some(action @ Action::EnterLiveSend(_)) =
@@ -1218,7 +1211,6 @@ impl App {
                                     None
                                 } else if self.handle_home_overlay_click(mouse.column, mouse.row)
                                     || self.home.handle_tips_badge_click(mouse.column, mouse.row)
-                                    || self.home.handle_web_link_click(mouse.column, mouse.row)
                                 {
                                     let _ = self.home.clear_preview_selection();
                                     self.draw(terminal)?;

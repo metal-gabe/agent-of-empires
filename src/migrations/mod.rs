@@ -100,6 +100,7 @@ mod v085_runtime_filter_core_target;
 mod v086_retire_bundled_acp_agent;
 mod v900_remove_telemetry;
 mod v901_remove_cityhall;
+mod v902_remove_web_dashboard;
 
 /// Fixtures shared by migrations that rewrite agent hook files.
 #[cfg(test)]
@@ -134,7 +135,7 @@ use anyhow::{Context, Result};
 use std::fs;
 use tracing::{debug, info};
 
-const CURRENT_VERSION: u32 = 901;
+const CURRENT_VERSION: u32 = 902;
 const VERSION_FILE: &str = ".schema_version";
 
 /// Version, log name, and the one-time transformation to run.
@@ -409,6 +410,7 @@ const MIGRATIONS: &[Migration] = &[
     ),
     (900, "remove_telemetry", v900_remove_telemetry::run),
     (901, "remove_cityhall", v901_remove_cityhall::run),
+    (902, "remove_web_dashboard", v902_remove_web_dashboard::run),
 ];
 
 /// The data-schema version this build targets, i.e. the version every install

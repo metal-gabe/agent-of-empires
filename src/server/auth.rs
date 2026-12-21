@@ -1878,7 +1878,6 @@ mod tests {
             // handlers still enforce read_only.
             (Method::PATCH, "/api/setup"),
             (Method::POST, "/api/app-state/dismiss-update"),
-            (Method::PATCH, "/api/app-state/web-ui-state"),
             // Read-only GETs, even on settings and profile paths.
             (Method::GET, "/api/settings"),
             (Method::GET, "/api/profiles"),

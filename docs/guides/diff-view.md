@@ -1,8 +1,6 @@
 # Diff View
 
-The diff view reviews what a session changed: the files it touched and a syntax-highlighted diff for each. It exists in the TUI (`D` from the session list) and in the web dashboard (the session split on desktop, the right-panel picker on mobile).
-
-![Reviewing a session's changed files in the web diff view](../assets/web/diff.png)
+The diff view reviews what a session changed: the files it touched and a syntax-highlighted diff for each. It opens with `D` from the session list.
 
 ## What is compared
 

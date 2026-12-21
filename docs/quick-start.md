@@ -8,9 +8,9 @@ Assemble the [building blocks](index.md#the-building-blocks) one at a time: a se
 aoe
 ```
 
-`aoe` starts or reuses the local Daemon, which keeps running when you quit; `aoe serve --stop` stops it. If no Daemon can be reached or started, `aoe` exits with the error. If the connection drops later, or a Daemon left over from an upgrade shows as **Outdated**, the TUI says why and `r` retries. Startup and recovery are covered in [Starting the server](guides/web-dashboard.md#starting-the-server).
+`aoe` starts or reuses the local Daemon, which keeps running when you quit; `aoe serve --stop` stops it. If no Daemon can be reached or started, `aoe` exits with the error. If the connection drops later, or a Daemon left over from an upgrade shows as **Outdated**, the TUI says why and `r` retries.
 
-The first `aoe` opens a welcome screen that asks one thing: whether to work here or in the browser. Here, the new-session form opens next. The browser starts the dashboard and opens its [New Session form](guides/web/dashboard.md#first-run-onboarding) there. Answering or skipping on either surface ends first run on both.
+The first `aoe` opens a welcome screen. Start opens the new-session form; Skip closes it. Either answer ends first run.
 
 | Key | Action |
 |-----|--------|
@@ -36,7 +36,7 @@ These are the defaults. To swap `Enter` and `Tab`, set both under [`[keybinds]`]
 
 Press `n`, or run `aoe add /path/to/project`. The path starts on the current directory when it is in a git repo, otherwise on the last project you launched, and empty on a first run outside a repo: type or paste a folder, press `Ctrl+P` for recent projects (`Tab` there browses directories), or `Ctrl+T` for a scratch folder. A terminal session stays **Stopped** until you pass `--launch` or select it and press `Enter`. `Ctrl+b d` detaches back to the TUI (`Ctrl+b L` when aoe itself runs inside tmux), and `t` toggles to a paired shell for builds and git commands. To create sessions on another machine's Daemon, see `--daemon-url` in the [CLI reference](cli/reference.md).
 
-A **project** is a saved path for starting sessions without retyping it: `aoe project add /path/to/repo`, or `p` then `a`, and `b` starts from it. A **group** is a label for sorting existing sessions, set from the rename dialog or with `aoe group move`. See [Multi-repo workspaces](guides/multi-repo-workspaces.md#the-project-registry) and the [sidebar groupings](guides/web/dashboard.md#sidebar-grouping-and-sort). In the TUI, `g` opens Group By and `o` the sort.
+A **project** is a saved path for starting sessions without retyping it: `aoe project add /path/to/repo`, or `p` then `a`, and `b` starts from it. A **group** is a label for sorting existing sessions, set from the rename dialog or with `aoe group move`. See [Multi-repo workspaces](guides/multi-repo-workspaces.md#the-project-registry). In the TUI, `g` opens Group By and `o` the sort.
 
 ## Worktrees
 
@@ -59,15 +59,6 @@ See the [container sandbox guide](guides/sandbox.md), the [structured view](stru
 ## Suggested sessions
 
 Ask any agent to "suggest up to three sessions worth starting next", or install a plugin such as GitHub's, and AoE lists the work it proposes. Start one with a single key, or turn on auto start for a plugin's suggestions. See [Suggested sessions](guides/suggested-sessions.md).
-
-## The web dashboard
-
-```bash
-aoe serve                  # localhost only
-aoe serve --remote         # reachable from your phone over HTTPS
-```
-
-`aoe serve` opens the dashboard in your browser, with the same sessions, live terminals and controls; with `--remote`, open the printed URL on your other device. See the [web dashboard guide](guides/web-dashboard.md).
 
 ## Next steps
 

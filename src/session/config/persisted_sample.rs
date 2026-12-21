@@ -109,7 +109,6 @@ pub(crate) fn app_state() -> Value {
         "new_session_last_tool": "t",
         "new_session_last_path": "/tmp/p",
         "setup_project_path": "/p",
-        "web_ui_state": {"k": "v"},
         "setting_notices": [{"key": "session.default_attach_mode", "from": "tmux", "to": "live_send", "version": "1.28.0"}],
     }))
 }

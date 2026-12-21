@@ -10,17 +10,14 @@ Manage plugins through these surfaces:
 
 - **CLI**: `aoe plugin list | info <id> | logs <id> | enable <id> | disable <id> | install <source> | update <id> | uninstall <id>`.
 - **TUI**: "Manage plugins" in the command palette applies Space toggles immediately. In the Plugins settings tab, Space stages a change and Ctrl-S saves it.
-- **Web**: the Plugins settings tab; pick a plugin there to open its page, which holds its settings. Enabling or disabling needs an elevated (passphrase) session when login is enabled and is blocked in read-only mode.
 
 A plugin's enable-state lives under `[plugins."<id>"]` in `config.toml`.
 
-### Web plugin errors
+### Plugin toggle errors
 
-The command-palette manager can save locally when initial local-daemon discovery fails. Once discovery succeeds, any error while changing `aoe.web` is reported without retrying the write locally. This includes lifecycle-busy and read-only refusals, authentication errors, an unavailable transport, and a missing endpoint on an older daemon. Other plugins retain their local-save fallback with a stale-daemon warning.
+The command-palette manager can save locally when initial local-daemon discovery fails. Once discovery succeeds, a daemon error while changing a plugin falls back to a local save with a stale-daemon warning.
 
-A repeated Boolean write is idempotent, but a configuration lock does not enforce daemon authorization or reconcile live workers. A failed response is not permission to bypass that daemon. For persistent local transport or HTTP 404 failures, run `aoe serve --stop`, inspect `aoe plugin info aoe.web`, then explicitly retry the desired `aoe plugin enable aoe.web` or `aoe plugin disable aoe.web` command if still needed. Stopping disconnects daemon clients; supervised daemons must be stopped through their manager. Retry may autostart using current configuration. For remote endpoints, recover the selected daemon on its host instead. Lifecycle-busy, read-only and authentication refusals remain authoritative.
-
-`aoe plugin enable` and `aoe plugin disable` also report daemon errors without a local fallback. If the CLI fails to acquire an endpoint for a live owner with a missing socket, it reports the acquisition error without adding the stop/retry hint. The command-palette manager can instead reach the failed request and show the hint.
+`aoe plugin enable` and `aoe plugin disable` report daemon errors without a local fallback.
 
 The TUI Plugins settings tab remains an explicit local configuration save, separate from the command-palette manager's immediate daemon request. Enter opens a plugin's settings there, and Esc returns to the list.
 
@@ -36,10 +33,6 @@ staged edits when another plugin operation makes saving busy.
 A plugin worker's stderr goes to `<app_dir>/plugin-workers/<plugin-id>_<worker-uuid>.log`, one file per worker start. `aoe plugin logs <id>` prints the path of the most recent one, which is the live worker's while it runs, so `tail -f "$(aoe plugin logs <id>)"` follows it. Workers only run under `aoe serve`, so a plugin that never ran has no log.
 
 The host keeps the five newest logs per plugin and removes older ones when a worker starts; a running worker's log is never removed. Logs from before names carried the plugin id are removed once a week old.
-
-## Bundled plugins
-
-`aoe.web` is the only bundled plugin today: the web dashboard's management marker, present whenever the dashboard is compiled in, so every released binary ships it enabled. Disabling it hides `aoe serve` as an unrecognized subcommand (`--stop`, `--status`, and `--restart` still reach a running daemon); re-enable with `aoe plugin enable aoe.web`. A build without the dashboard has an empty registry, so `aoe plugin list` reporting nothing there is expected.
 
 ## Featured plugins
 

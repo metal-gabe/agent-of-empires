@@ -1,71 +1,34 @@
-//! Shared Settings navigation and field placement for the TUI and web dashboard.
-
-use serde::Serialize;
+//! Settings navigation and field placement for the TUI.
 
 use super::FieldDescriptor;
 
-fn is_empty(values: &&[&str]) -> bool {
-    values.is_empty()
-}
-
-fn is_false(value: &bool) -> bool {
-    !*value
-}
-
-#[derive(Debug, Clone, Copy, Serialize)]
+#[derive(Debug, Clone, Copy)]
 pub struct SettingsGroup {
     pub label: &'static str,
     pub pages: &'static [SettingsPage],
 }
 
-#[derive(Debug, Clone, Copy, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Copy)]
 pub struct SettingsPage {
     pub id: &'static str,
     pub label: &'static str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub blurb: Option<&'static str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub intro: Option<&'static str>,
-    #[serde(skip_serializing_if = "is_false")]
-    pub every_profile: bool,
-    #[serde(skip_serializing_if = "is_empty")]
-    pub keywords: &'static [&'static str],
-    #[serde(skip_serializing_if = "is_empty")]
     pub replaces: &'static [&'static str],
-    #[serde(skip_serializing_if = "is_false")]
-    pub unavailable: bool,
-    #[serde(skip_serializing_if = "is_empty")]
-    pub linux_only_sections: &'static [&'static str],
-    /// Sections whose fields this page renders on both surfaces.
-    #[serde(skip_serializing_if = "is_empty")]
+    /// Sections whose fields this page renders.
     pub sections: &'static [&'static str],
-    /// TUI-only fields in the corresponding web page, whose web controls are bespoke.
-    #[serde(skip)]
+    /// Sections the page renders that [`page_for_descriptor`] does not place.
     pub tui_sections: &'static [&'static str],
-    /// Whether the terminal app includes the page.
-    #[serde(skip)]
-    pub tui: bool,
-    /// Browser-managed controls to identify without presenting fake TUI controls.
-    #[serde(skip)]
-    pub web_notice: Option<&'static str>,
+    /// Where the page's other settings live.
+    pub notice: Option<&'static str>,
 }
 
 const fn page(id: &'static str, label: &'static str) -> SettingsPage {
     SettingsPage {
         id,
         label,
-        blurb: None,
-        intro: None,
-        every_profile: false,
-        keywords: &[],
         replaces: &[],
-        unavailable: false,
-        linux_only_sections: &[],
         sections: &[],
         tui_sections: &[],
-        tui: true,
-        web_notice: None,
+        notice: None,
     }
 }
 
@@ -74,32 +37,18 @@ pub const TRASH_FIELDS: &[&str] = &[
     "confirm_delete",
     "trash_retention_minutes",
 ];
-pub const SLEEP_FIELDS: &[&str] = &[
-    "prevent_sleep_when_active",
-    "prevent_sleep_idle_grace_minutes",
-];
 
 pub static SETTINGS_GROUPS: &[SettingsGroup] = &[
     SettingsGroup {
         label: "Appearance",
         pages: &[
             SettingsPage {
-                blurb: Some("Colors for the Web dashboard and the terminal app."),
-                intro: Some("How the Web dashboard and the terminal app look."),
-                every_profile: true,
-                keywords: &["dark mode", "light mode", "colour", "appearance"],
                 sections: &["theme"],
-                web_notice: Some("Dashboard fonts must be set in the Web dashboard."),
                 ..page("theme", "Theme")
             },
             SettingsPage {
-                blurb: Some("Which side panels show next to a Session, and how changes are shown."),
-                keywords: &["side panel", "panels", "diff", "changes"],
                 replaces: &["panels", "diff"],
                 tui_sections: &["diff"],
-                web_notice: Some(
-                    "Per-browser panel and diff display settings must be set in the Web dashboard.",
-                ),
                 ..page("layout", "Layout")
             },
         ],
@@ -107,105 +56,49 @@ pub static SETTINGS_GROUPS: &[SettingsGroup] = &[
     SettingsGroup {
         label: "Notifications",
         pages: &[SettingsPage {
-            blurb: Some("Which Session events alert you, and the sounds they play."),
-            keywords: &["mute", "silence", "push", "alerts", "sound", "audio"],
             replaces: &["sound"],
             sections: &["sound", "web"],
-            web_notice: Some(
-                "Browser notification permissions must be set in the Web dashboard.",
-            ),
             ..page("notifications", "Notifications")
         }],
     },
     SettingsGroup {
         label: "Access",
-        pages: &[
-            SettingsPage {
-                blurb: Some("Browsers and phones signed in to the Web dashboard."),
-                keywords: &["phone", "browser", "sign out", "passkey"],
-                tui: false,
-                ..page("devices", "Devices & passkeys")
-            },
-            SettingsPage {
-                blurb: Some("How you sign in to the Web dashboard, and what it lets you do."),
-                keywords: &["remote", "tunnel", "password", "passphrase", "token", "auth"],
-                tui_sections: &["auth"],
-                web_notice: Some(
-                    "Remote Access and dashboard sign-in must be configured in the Web dashboard.",
-                ),
-                ..page("security", "Security")
-            },
-            SettingsPage {
-                tui: false,
-                unavailable: true,
-                ..page("agent-access", "Agent access")
-            },
-        ],
+        pages: &[SettingsPage {
+            tui_sections: &["auth"],
+            ..page("security", "Security")
+        }],
     },
     SettingsGroup {
         label: "Agents & tools",
         pages: &[
             SettingsPage {
-                tui: false,
-                unavailable: true,
-                ..page("agents", "Agents")
-            },
-            SettingsPage {
-                blurb: Some("Extra tools your Agents can use."),
-                keywords: &["tools", "mcp"],
                 replaces: &["mcp"],
                 sections: &["mcp"],
-                web_notice: Some(
-                    "Add, edit, remove and turn MCP servers on or off with `aoe mcp`, or in the Web dashboard.",
-                ),
+                notice: Some("Add, edit, remove and turn MCP servers on or off with `aoe mcp`."),
                 ..page("mcp-servers", "MCP servers")
             },
             SettingsPage {
-                blurb: Some("Reusable instructions shared with your Agents."),
                 tui_sections: &["skills"],
-                web_notice: Some(
-                    "Add, edit, adopt and sync skills with `aoe skill`, or in the Web dashboard.",
-                ),
+                notice: Some("Add, edit, adopt and sync skills with `aoe skill`."),
                 ..page("skills", "Skills")
             },
-            SettingsPage {
-                blurb: Some("Add features to AoE."),
-                keywords: &["extensions", "marketplace"],
-                ..page("plugins", "Plugins")
-            },
-            SettingsPage {
-                blurb: Some("Who turns your speech into text."),
-                keywords: &["microphone", "voice", "dictation", "transcribe", "whisper"],
-                tui: false,
-                ..page("speech", "Speech")
-            },
-            SettingsPage {
-                blurb: Some("Sessions your suggestion plugins propose."),
-                tui: false,
-                ..page("suggestions", "Suggestions")
-            },
+            page("plugins", "Plugins"),
         ],
     },
     SettingsGroup {
         label: "New Sessions",
         pages: &[
             SettingsPage {
-                blurb: Some("How new Sessions start and behave, Structured view included."),
-                keywords: &["session", "structured view", "acp"],
                 replaces: &["session", "structured-view"],
                 sections: &["session", "acp"],
                 ..page("defaults", "Defaults")
             },
             SettingsPage {
-                blurb: Some("Give each Session its own copy of the branch."),
-                keywords: &["git", "branch", "worktree"],
                 replaces: &["worktree"],
                 sections: &["worktree"],
                 ..page("worktrees", "Worktrees")
             },
             SettingsPage {
-                blurb: Some("Run Agents inside a container, away from your files."),
-                keywords: &["container", "docker", "podman", "isolation"],
                 sections: &["sandbox"],
                 ..page("sandbox", "Sandbox")
             },
@@ -215,50 +108,28 @@ pub static SETTINGS_GROUPS: &[SettingsGroup] = &[
         label: "Sessions",
         pages: &[
             SettingsPage {
-                blurb: Some("Separate sets of Sessions, Projects and settings."),
-                web_notice: Some(
-                    "Create or delete a Profile in the Profiles picker (P), rename one with `aoe profile rename`, or use the Web dashboard. Its description can be edited here.",
+                notice: Some(
+                    "Create or delete a Profile in the Profiles picker (P), or rename one with `aoe profile rename`. Its description can be edited here.",
                 ),
                 ..page("profiles", "Profiles")
             },
             SettingsPage {
-                unavailable: true,
                 tui_sections: &["status_hooks"],
                 ..page("hooks", "Hooks")
             },
             SettingsPage {
-                blurb: Some("When idle Sessions stop, keeping the computer awake, and keeping Sessions running on Linux."),
-                keywords: &["idle", "sleep", "awake", "auto-stop"],
                 replaces: &["systemd"],
-                linux_only_sections: &["systemd"],
                 sections: &["systemd"],
                 ..page("idle-and-sleep", "Idle & sleep")
             },
-            SettingsPage {
-                blurb: Some("Whether deleted Sessions go to the trash, and for how long."),
-                keywords: &["delete", "restore"],
-                ..page("trash", "Trash")
-            },
+            page("trash", "Trash"),
         ],
     },
     SettingsGroup {
         label: "Terminal",
         pages: &[
+            page("tui-keys-and-live-send", "TUI keys & live-send"),
             SettingsPage {
-                blurb: Some("How the terminal in the Web dashboard looks and types."),
-                keywords: &["font", "terminal"],
-                replaces: &["terminal"],
-                web_notice: Some(
-                    "Web terminal display and typing preferences must be set in the Web dashboard.",
-                ),
-                ..page("web-terminal", "Web terminal")
-            },
-            SettingsPage {
-                unavailable: true,
-                ..page("tui-keys-and-live-send", "TUI keys & live-send")
-            },
-            SettingsPage {
-                blurb: Some("How tmux behaves when you attach to a Session in a terminal."),
                 sections: &["tmux"],
                 ..page("tmux", "Tmux")
             },
@@ -268,17 +139,12 @@ pub static SETTINGS_GROUPS: &[SettingsGroup] = &[
         label: "System",
         pages: &[
             SettingsPage {
-                blurb: Some("When AoE checks for and installs updates."),
-                keywords: &["version", "upgrade"],
                 sections: &["updates", "serve"],
                 ..page("updates", "Updates")
             },
             SettingsPage {
-                blurb: Some("How much AoE writes to its log files, and recent log output."),
-                keywords: &["log level", "debug", "logging"],
                 replaces: &["logging"],
                 sections: &["logging"],
-                web_notice: Some("Recent Daemon log output is available in the Web dashboard."),
                 ..page("logs", "Logs")
             },
         ],
@@ -304,7 +170,7 @@ pub fn resolve_page_id(id: &str) -> Option<&'static str> {
         .map(|page| page.id)
 }
 
-/// The web page that renders a descriptor. TUI-only sections intentionally have no web page.
+/// The page that renders a descriptor, leaving out the pages' `tui_sections`.
 pub fn page_for_descriptor(descriptor: &FieldDescriptor) -> Option<&'static str> {
     if let Some(page) = descriptor.web_tab.as_deref().and_then(resolve_page_id) {
         return Some(page);
@@ -322,24 +188,15 @@ pub fn page_for_descriptor(descriptor: &FieldDescriptor) -> Option<&'static str>
         .map(|page| page.id)
 }
 
-/// The shared page id used by the TUI, including bespoke web pages' TUI-only fields.
+/// The page id used by the TUI, `tui_sections` included.
 pub fn tui_page_for_descriptor(descriptor: &FieldDescriptor) -> Option<&'static str> {
     page_for_descriptor(descriptor).or_else(|| {
         SETTINGS_GROUPS
             .iter()
             .flat_map(|group| group.pages)
-            .find(|page| page.tui && page.tui_sections.contains(&descriptor.section.as_str()))
+            .find(|page| page.tui_sections.contains(&descriptor.section.as_str()))
             .map(|page| page.id)
     })
-}
-
-pub fn typescript_declarations() -> String {
-    let groups = serde_json::to_string_pretty(SETTINGS_GROUPS).expect("Settings groups serialize");
-    let sleep = serde_json::to_string_pretty(SLEEP_FIELDS).expect("Sleep fields serialize");
-    let trash = serde_json::to_string_pretty(TRASH_FIELDS).expect("Trash fields serialize");
-    format!(
-        "// Generated by `cargo xtask gen-settings-layout`. Do not edit.\n\nexport const SETTINGS_GROUPS = {groups} as const;\n\nexport const SLEEP_FIELDS = {sleep} as const;\n\nexport const TRASH_FIELDS = {trash} as const;\n"
-    )
 }
 
 #[cfg(test)]

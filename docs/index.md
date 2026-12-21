@@ -24,7 +24,6 @@ The factory is yours. It runs locally on Linux or macOS, drives the agent CLIs y
 | [Structured view](structured-view.md) | Turns, approvals, background tasks and workflows as an interface instead of a terminal. |
 | [Suggested sessions](guides/suggested-sessions.md) | Plugins and agents propose the next work; start it with one click, or let it start itself. |
 | [Plugins](plugins.md) | New suggestion sources, panes and integrations. |
-| [Web dashboard](guides/web-dashboard.md) | The local daemon serves the TUI, the CLI and a browser dashboard, from your phone too. |
 
 ## Who it is for
 

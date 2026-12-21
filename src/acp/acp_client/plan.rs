@@ -105,8 +105,7 @@ pub(super) fn map_plan_status(
     }
 }
 
-/// For the synthetic TodoWrite args payload. Matches what
-/// `web/src/components/acp/ToolCards.tsx::normaliseTodoStatus` accepts.
+/// For the synthetic TodoWrite args payload.
 pub(super) fn plan_status_to_str(
     status: &agent_client_protocol::v1::schema::PlanEntryStatus,
 ) -> &'static str {

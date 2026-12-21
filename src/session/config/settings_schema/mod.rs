@@ -14,7 +14,7 @@ mod validate;
 
 pub use layout::{
     page_for_descriptor, resolve_page_id, settings_page, tui_page_for_descriptor, SettingsGroup,
-    SettingsPage, SETTINGS_GROUPS, SLEEP_FIELDS, TRASH_FIELDS,
+    SettingsPage, SETTINGS_GROUPS, TRASH_FIELDS,
 };
 pub use merge::{apply_changed_leaves, clear_path, merge_json, resolve_string_sets};
 pub use plugin::{
@@ -279,9 +279,6 @@ pub struct FieldDescriptor {
     /// Read only by the TUI; the web folds it apart from dashboard settings.
     #[serde(default)]
     pub tui_only: bool,
-    /// Read only by the web dashboard; both surfaces tag it.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub web_only: bool,
     /// Read once when an AoE process starts, so a change applies after AoE
     /// restarts; both surfaces tag it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

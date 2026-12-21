@@ -13,15 +13,15 @@ Add the field to the relevant `#[derive(SettingsSection)]` struct (in `src/sessi
 pub my_setting: bool,
 ```
 
-The `SettingsSection` derive turns it into a `FieldDescriptor` in `settings_schema::schema()` (its `default` comes from the section's `Default` impl), and from there the TUI builds its row (`src/tui/settings/fields.rs`), the web renders the matching control from `GET /api/settings/schema`, the server validates PATCH leaves against the field's `web_write` policy and `validation` rule, profile and repo overrides merge generically, and `config.toml` round-trips through serde. Run `cargo xtask gen-settings-keys` to refresh `web/src/lib/generated/settingsKeys.ts` (CI fails if it is stale; a renamed field then fails `tsc` wherever the dashboard still reads the old name), then `cargo test` and `cargo build --features web`; the field is live everywhere.
+The `SettingsSection` derive turns it into a `FieldDescriptor` in `settings_schema::schema()` (its `default` comes from the section's `Default` impl), and from there the TUI builds its row (`src/tui/settings/fields.rs`), `GET /api/settings/schema` serves it, the server validates PATCH leaves against the field's `web_write` policy and `validation` rule, profile and repo overrides merge generically, and `config.toml` round-trips through serde. Run `cargo test`; the field is live everywhere.
 
 ## Section and widget
 
 The section comes from the struct's `#[setting_section(name = "...", category = "...")]`: `name` is the `[section]` table in `config.toml`, `category` adds a grouping term for command-palette search, and an optional `repo_default = "allow" | "deny"` sets the repo-config policy its fields inherit.
 
-A new section struct is not the one-edit case: add it to `build_schema` in `settings_schema/registry.rs`, which every surface and the PATCH policy read, and add its section name to a page's `sections` in `settings_schema/layout.rs`. Use `tui_sections` instead when the web page intentionally uses bespoke controls and only the TUI renders the schema fields. Placement alone does not draw the web controls: a new web page needs its body in `SettingsView.tsx`, and an existing page that renders fixed sections (Defaults renders only `session` and `acp`; Sandbox renders only `sandbox`) also needs its body to render the new section.
+A new section struct is not the one-edit case: add it to `build_schema` in `settings_schema/registry.rs`, which every surface and the PATCH policy read, and add its section name to a page's `sections` in `settings_schema/layout.rs`. `tui_sections` places a section on a page without `page_for_descriptor` reporting it.
 
-`SETTINGS_GROUPS` in `settings_schema/layout.rs` is the shared page order, grouping, labels, aliases and section placement for both interfaces. The TUI reads it directly. Run `cargo xtask gen-settings-layout` after changing it to regenerate `web/src/lib/generated/settingsLayout.ts`; CI rejects a stale generated file. Do not maintain a second page list in either interface.
+`SETTINGS_GROUPS` in `settings_schema/layout.rs` is the page order, grouping, labels, aliases and section placement the TUI reads. Do not maintain a second page list.
 
 | Widget | Backing type | Control |
 |--------|--------------|---------|
@@ -45,13 +45,13 @@ Beyond `label`, `desc` (defaults to the doc comment), `widget`, `options`, `min`
 - `validate`: the server-authoritative check (`range:MIN[:MAX]`, `nonempty`, `memory_limit`, `volume_list`, `env_list`, `port_mapping_list`, `volume_ignore_list`, `capability_list`, `security_opt_list`, `network`, `systemd_slice`, `string_set`). `string_set` is for a list whose order has no meaning: a save may also send `{"add": [...], "remove": [...]}`, which the Daemon applies to the saved list. If none fits, add a `ValidationKind` variant and a `validate=` keyword; that one rule drives both the client UX validator and the server gate.
 - `web`: `elevation:<reason>` (passphrase step-up to save from the web) or `local_only:<reason>` (a host-execution surface the server rejects and the dashboard never renders, such as a binary path or command argv). Omit for a plain allow.
 - `repo`: `allow` or `deny`, defaulting to the section's `repo_default`. Global-only fields are never repo-settable.
-- `category` supplies an additional grouping term for command-palette search without changing the page, `advanced` groups the field under an Advanced fold, `tui_only` marks a field only the TUI reads so the web folds it under "Terminal UI" and tags it "Terminal app only", `web_only` marks a field only the web dashboard reads (both surfaces tag it "Web dashboard only", the TUI makes it read-only and points to the dashboard; it cannot be combined with `tui_only`), `restart` marks a field read once when an AoE process starts (the Daemon, the terminal app, or both), so a change applies after AoE restarts (both surfaces show a "Needs restart" tag; don't repeat it in the label, summary or doc comment), `global_only` shows it but makes it non-overridable per profile, and `skip` excludes it from the schema entirely.
+- `category` supplies an additional grouping term for command-palette search without changing the page, `advanced` groups the field under an Advanced fold, `tui_only` marks a field only the TUI reads, `restart` marks a field read once when an AoE process starts (the Daemon, the terminal app, or both), so a change applies after AoE restarts (both surfaces show a "Needs restart" tag; don't repeat it in the label, summary or doc comment), `global_only` shows it but makes it non-overridable per profile, and `skip` excludes it from the schema entirely.
 
 ## Custom widgets
 
-For a field with no flat representation (a tagged enum, a float, a nested map), use `widget = "custom:<id>"` and register the id on **both** surfaces: `custom_value_from_json` / `custom_value_to_json` (plus the `validate()` and edit paths if needed) in `src/tui/settings/fields.rs`, and a component in `web/src/components/settings/customWidgets.tsx` wired into `customWidgetRegistry.ts`. An unregistered web id renders a visible "no control" placeholder rather than dropping the field silently.
+For a field with no flat representation (a tagged enum, a float, a nested map), use `widget = "custom:<id>"` and register the id in `custom_value_from_json` / `custom_value_to_json` (plus the `validate()` and edit paths if needed) in `src/tui/settings/fields.rs`.
 
-Existing examples: `theme-name` (dynamic select plus repaint), `sound-volume` (a float slider), `logging-targets` (a per-target matrix), and `acp-defaults` (a validated JSON-object editor). For a cross-surface side effect after a save, pass `onAfterSave` to the web `SchemaSection`.
+Existing examples: `theme-name` (dynamic select plus repaint), `sound-volume` (a float slider), `logging-targets` (a per-target matrix), and `acp-defaults` (a validated JSON-object editor).
 
 ## What stays out of the schema
 
@@ -70,4 +70,4 @@ Renaming or relocating a stored field is a breaking change to `config.toml`, so 
 
 ## Tests
 
-The schema, server policy, and validators have unit tests under `src/session/config/settings_schema/`. A setting on an existing widget needs no test that it can be edited and saved; new behavior it controls is a feature and needs its main-path test. A new custom widget needs one in the TUI and one on the web (`web/src/components/settings/__tests__/customWidgets.test.tsx`) that an edited value is saved in the stored shape. For anything else, see "When a test is worth having" in `AGENTS.md`; `web/AGENTS.md` says when `web/tests/coverage-matrix.json` changes.
+The schema, server policy, and validators have unit tests under `src/session/config/settings_schema/`. A setting on an existing widget needs no test that it can be edited and saved; new behavior it controls is a feature and needs its main-path test. A new custom widget needs one in the TUI that an edited value is saved in the stored shape. For anything else, see "When a test is worth having" in `AGENTS.md`.

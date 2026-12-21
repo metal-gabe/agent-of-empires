@@ -10,8 +10,6 @@ pub(crate) mod acp_sandbox;
 pub mod acp_ws;
 pub(crate) mod alias_io;
 pub mod api;
-#[cfg(feature = "web")]
-pub(crate) mod assets;
 pub(crate) mod attach_project;
 pub mod auth;
 pub mod callback;
@@ -57,7 +55,6 @@ pub(crate) mod session_store;
 pub(crate) mod sleep_inhibit;
 pub(crate) mod smart_rename;
 pub(crate) mod sound_cues;
-pub(crate) mod speech;
 pub(crate) mod startup;
 pub(crate) mod startup_recovery;
 pub(crate) mod state;
@@ -74,19 +71,11 @@ pub mod tunnel;
 /// Re-export of the broadcast frame defined in `crate::acp::protocol`, kept under
 /// `crate::server::` so existing supervisor/WS call sites keep resolving without churn.
 pub use crate::acp::protocol::AcpBroadcastFrame;
+use crate::daemon::access_token as token;
 pub(crate) use crate::session::mcp::daemon_endpoint;
 pub use crate::session::mcp::session_credential;
 use crate::util::secure_store;
 pub(crate) use access::{is_untrusted_ip_literal, is_wildcard_bind, norm_host};
-#[cfg(feature = "web")]
-pub use assets::web_build_id;
-
-/// No dashboard is embedded, so there is no bundle identity to report.
-#[cfg(not(feature = "web"))]
-pub fn web_build_id() -> Option<&'static str> {
-    None
-}
-use crate::daemon::access_token as token;
 pub(crate) use disk_watch::{
     add_profile_disk_watch, remove_profile_disk_watch, rename_profile_disk_watch,
 };

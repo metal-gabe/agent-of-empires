@@ -3555,11 +3555,7 @@ async fn default_daemon_serves_the_proxy_but_no_other_mcp_endpoint() {
     let _home = crate::common::setup_temp_home();
     let fake = FakeOAuth::start(FakeOAuthOptions::default()).await;
     let mcp_served = StatusCode::BAD_REQUEST;
-    let mcp_unmounted = if cfg!(feature = "web") {
-        StatusCode::METHOD_NOT_ALLOWED
-    } else {
-        StatusCode::NOT_FOUND
-    };
+    let mcp_unmounted = StatusCode::NOT_FOUND;
     let cases = [
         (false, None, mcp_unmounted, mcp_unmounted),
         (

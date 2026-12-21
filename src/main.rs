@@ -31,23 +31,8 @@ fn is_serve_daemon_child(cli: &Cli) -> bool {
     matches!(cli.command, Some(Commands::Serve(ref args)) if args.daemon_child)
 }
 
-/// Reject disabled Web starts while keeping lifecycle controls available.
-fn serve_unavailable_error(cli: &Cli) -> Option<clap::Error> {
-    if !cli::graft::serve_start_blocked(cli, true) {
-        return None;
-    }
-    let config = agent_of_empires::session::Config::load_or_warn();
-    cli::graft::serve_start_blocked(cli, cli::graft::web_disabled(&config)).then(|| {
-        Cli::command().error(
-            clap::error::ErrorKind::InvalidSubcommand,
-            "unrecognized subcommand 'serve'",
-        )
-    })
-}
-
 fn main() -> Result<()> {
     agent_of_empires::build_info::build_version();
-    agent_of_empires::register_builtins();
     let mut args = std::env::args();
     let _ = args.next();
     let helper = args.next();
@@ -102,9 +87,6 @@ fn main() -> Result<()> {
             .block_on(agent_of_empires::process::prime::run(args));
     }
     let read_source = cli::runtime_read::read_request_source(&cli);
-    if let Some(err) = serve_unavailable_error(&cli) {
-        err.exit();
-    }
     if let Some(url) = &cli.daemon_url {
         // SAFETY: no runtime or background work has started.
         unsafe { agent_of_empires::acp::client::discovery::export_daemon_url(url) };

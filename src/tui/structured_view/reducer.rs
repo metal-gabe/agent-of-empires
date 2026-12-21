@@ -9,8 +9,7 @@
 //! `transcript_snapshot` on connect, a `transcript_delta` per live event)
 //! and via `GET /acp/replay?view=rows`. This reducer holds those rows in
 //! `server_rows` and reconciles them by id; `render.rs` projects them to the
-//! TUI's text presentation. The web reducer (`web/src/hooks/useAcpSession.ts`)
-//! is the authoritative reference for this split.
+//! TUI's text presentation.
 //!
 //! CONTROL state (turn flags, pending approvals / elicitations, usage, mode,
 //! available commands, the plan snapshot, the compaction / cancel phases)

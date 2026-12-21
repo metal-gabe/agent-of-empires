@@ -478,9 +478,8 @@ const READING_TEXT_CONTRAST_RATIO: f32 = 7.0;
 const PRIMARY_TEXT_LEAD: f32 = 1.0;
 
 /// Alpha of the multi-selection tint the sidebar lays under a row that is
-/// open and selected at once (`bg-brand-500/15` in
-/// `web/src/lib/sessionRowChrome.ts`). The tint is the accent itself, so it
-/// pulls the fill toward the frame and has to be part of the floor check.
+/// open and selected at once. The tint is the accent itself, so it pulls the
+/// fill toward the frame and has to be part of the floor check.
 const SELECTION_TINT_ALPHA: f32 = 0.15;
 
 /// The accent, lifted toward `bg`'s readable pole only as far as it takes
@@ -552,8 +551,6 @@ fn relative_luminance(c: Color) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use std::{collections::BTreeSet, fs, path::Path};
-
     use super::*;
     use crate::theme::builtin_theme_names;
 
@@ -595,30 +592,6 @@ mod tests {
         let r = resolve_theme("does-not-exist");
         assert_eq!(r.source, ResolvedThemeSource::Fallback);
         assert_eq!(r.name, "zinc");
-    }
-
-    #[test]
-    fn web_semantic_color_utilities_have_resolved_vars() {
-        let vars = web_semantic_color_vars_used_by_dashboard();
-        assert!(
-            vars.contains("--color-brand-100")
-                && vars.contains("--color-brand-200")
-                && vars.contains("--color-brand-300")
-                && vars.contains("--color-brand-900")
-                && vars.contains("--color-surface-500")
-                && vars.contains("--color-surface-600"),
-            "test fixture did not observe the known web token gaps: {vars:?}"
-        );
-
-        for name in builtin_theme_names() {
-            let r = resolve_theme(name);
-            for var in &vars {
-                assert!(
-                    r.web.css_vars.contains_key(var),
-                    "{name}: web source uses {var}, but ResolvedTheme does not project it"
-                );
-            }
-        }
     }
 
     #[test]
@@ -983,103 +956,5 @@ mod tests {
         let g = u8::from_str_radix(&s[2..4], 16).unwrap();
         let b = u8::from_str_radix(&s[4..6], 16).unwrap();
         Color::Rgb(r, g, b)
-    }
-
-    fn web_semantic_color_vars_used_by_dashboard() -> BTreeSet<String> {
-        let mut vars = BTreeSet::new();
-        let web_src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../web/src");
-        collect_web_semantic_color_vars(&web_src, &mut vars);
-        vars
-    }
-
-    fn collect_web_semantic_color_vars(path: &Path, vars: &mut BTreeSet<String>) {
-        if path.is_dir() {
-            for entry in fs::read_dir(path).unwrap() {
-                collect_web_semantic_color_vars(&entry.unwrap().path(), vars);
-            }
-            return;
-        }
-
-        let Some(ext) = path.extension().and_then(|ext| ext.to_str()) else {
-            return;
-        };
-        if !matches!(ext, "css" | "ts" | "tsx") {
-            return;
-        }
-
-        let content = fs::read_to_string(path).unwrap();
-        collect_css_var_references(&content, vars);
-        collect_tailwind_color_utilities(&content, vars);
-    }
-
-    fn collect_css_var_references(content: &str, vars: &mut BTreeSet<String>) {
-        let mut offset = 0;
-        while let Some(pos) = content[offset..].find("--color-") {
-            let start = offset + pos;
-            let end = content[start..]
-                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))
-                .map_or(content.len(), |rel| start + rel);
-            let name = &content[start..end];
-            if semantic_color_name(name.trim_start_matches("--color-")) {
-                vars.insert(name.to_string());
-            }
-            offset = end;
-        }
-    }
-
-    fn collect_tailwind_color_utilities(content: &str, vars: &mut BTreeSet<String>) {
-        for raw in content.split(|c: char| {
-            !(c.is_ascii_alphanumeric() || matches!(c, '-' | ':' | '/' | '_' | '[' | ']' | '.'))
-        }) {
-            let utility = raw
-                .rsplit(':')
-                .next()
-                .unwrap_or(raw)
-                .trim_start_matches('!');
-            for prefix in [
-                "bg-",
-                "text-",
-                "border-",
-                "ring-",
-                "outline-",
-                "divide-",
-                "from-",
-                "via-",
-                "to-",
-                "fill-",
-                "stroke-",
-                "caret-",
-                "decoration-",
-                "shadow-",
-            ] {
-                if let Some(color) = utility.strip_prefix(prefix) {
-                    let color = color.split('/').next().unwrap_or(color);
-                    // A trailing dash is a class built by interpolation
-                    // (`bg-status-${suffix}`), not a token to look up.
-                    if !color.ends_with('-') && semantic_color_name(color) {
-                        vars.insert(format!("--color-{color}"));
-                    }
-                }
-            }
-        }
-    }
-
-    fn semantic_color_name(name: &str) -> bool {
-        name.starts_with("brand-")
-            || name.starts_with("accent-")
-            || name.starts_with("surface-")
-            || name.starts_with("text-")
-            || name.starts_with("status-")
-            || name.starts_with("diff-")
-            || matches!(
-                name,
-                "text-on-brand"
-                    | "selection"
-                    | "session-selection"
-                    | "session-active"
-                    | "terminal-active"
-                    | "branch"
-                    | "sandbox"
-            )
     }
 }

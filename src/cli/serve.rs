@@ -1,4 +1,4 @@
-//! `aoe serve` command -- start a web dashboard for remote session access
+//! `aoe serve` command: start the Daemon for remote session access
 
 pub use crate::daemon::serve_files::{read_serve_urls, stdio_redirect_path, ServeUrl};
 use crate::daemon::serve_launch::{
@@ -222,13 +222,7 @@ pub struct ServeArgs {
     #[arg(long, conflicts_with = "passphrase")]
     pub passphrase_stdin: bool,
 
-    /// Do not open the dashboard in the default browser at startup.
-    /// It never opens in a build with no dashboard bundle, under --daemon,
-    /// --remote or --tailnet, or when no browser the user could see is
-    /// reachable: over SSH without a forwarded display, or on Linux/BSD with no
-    /// display server.
-    /// `BROWSER` overrides that check on platforms whose launcher reads it,
-    /// which excludes macOS.
+    /// Accepted for compatibility; `aoe serve` never opens a browser.
     #[arg(long)]
     pub no_open: bool,
 
@@ -330,7 +324,7 @@ impl ServeArgs {
             Some(mode) => mode,
             None => {
                 let config = crate::session::config::Config::load()?;
-                if config.mcp.enabled && !crate::cli::graft::web_disabled(&config) {
+                if config.mcp.enabled {
                     LaunchMode::Tcp
                 } else {
                     LaunchMode::CoreOnly
@@ -369,12 +363,6 @@ impl ServeArgs {
         self.no_tailscale = configured.no_tailscale;
         self.tunnel_name = non_blank(configured.tunnel_name);
         self.tunnel_url = non_blank(configured.tunnel_url);
-    }
-
-    /// Whether startup should try to open the dashboard in a browser. The
-    /// deprecated `--daemon` keeps its old contract of never opening one.
-    fn opens_browser(&self) -> bool {
-        !self.no_open && !self.daemon
     }
 
     /// Returns the selected port or the build default (8081 in debug, 8080 in release).
@@ -967,16 +955,6 @@ fn detaches(
     supervisor.map_or(Ok(true), Err)
 }
 
-/// The URL a background start opens, as a foreground one would: the primary
-/// when plaintext remote is allowed, otherwise the loopback one.
-fn browser_url(urls: &[ServeUrl], allow_plaintext_remote: bool) -> Option<String> {
-    if allow_plaintext_remote {
-        urls.first().map(|u| u.url.clone())
-    } else {
-        loopback_url(urls)
-    }
-}
-
 /// The URL a browser on this machine can open: the "localhost" alternate, or a
 /// primary whose host is loopback.
 pub(crate) fn loopback_url(urls: &[ServeUrl]) -> Option<String> {
@@ -1232,13 +1210,6 @@ pub(crate) fn web_daemon_pid() -> Option<u32> {
 /// Replacement callers retain the lifecycle transaction through successor startup.
 async fn validate_launch_args(profile: &str, args: &ServeArgs) -> Result<AuthMode> {
     crate::session::require_known_profile(profile)?;
-    if !args.core_only
-        && crate::cli::graft::web_disabled(&crate::session::config::Config::load_or_warn())
-    {
-        bail!(
-            "Web serving is disabled; run `aoe plugin enable aoe.web` before starting a TCP daemon"
-        );
-    }
     let auth_mode = if args.core_only {
         AuthMode::None
     } else {
@@ -1407,8 +1378,8 @@ pub async fn run(profile: &str, mut args: ServeArgs, startup: Option<ServeStartu
 
     if args.daemon {
         eprintln!(
-            "Note: --daemon is now the default and will be removed; drop it, adding \
-             --no-open to keep the browser closed. --foreground keeps aoe in this terminal."
+            "Note: --daemon is now the default and will be removed; drop it. \
+             --foreground keeps aoe in this terminal."
         );
     }
     let background = detaches(&args, crate::process::supervisor()).unwrap_or_else(|reason| {
@@ -1420,17 +1391,7 @@ pub async fn run(profile: &str, mut args: ServeArgs, startup: Option<ServeStartu
     if background {
         drop(serve_lock);
         start_daemon(profile, &args, &transaction, true).await?;
-        // The child owns the Daemon now; a text browser can block for as long as it runs.
         drop(transaction);
-        if args.opens_browser() && !args.remote && !args.tailnet && cfg!(feature = "web") {
-            if let Some(url) =
-                browser_url(&read_serve_urls(), args.dangerously_allow_plaintext_remote)
-            {
-                if let Err(e) = crate::util::open_url::open_url(&url) {
-                    tracing::info!(target: "serve.daemon", "browser open skipped: {e}");
-                }
-            }
-        }
         return Ok(());
     }
     let _serve_lock = serve_lock;
@@ -1480,7 +1441,6 @@ pub async fn run(profile: &str, mut args: ServeArgs, startup: Option<ServeStartu
             passphrase: args.passphrase.as_deref(),
             behind_proxy: args.behind_proxy,
             allow_plaintext_remote: args.dangerously_allow_plaintext_remote,
-            open_browser: args.opens_browser(),
             extra_allowed_hosts: args.allowed_host.clone(),
             extra_allowed_origins: args.allowed_origin.clone(),
         },
@@ -1953,7 +1913,7 @@ async fn start_daemon(
         let remote = args.remote || args.tailnet;
         if remote {
             if let Some(url) = urls.first() {
-                crate::server::tunnel::print_qr_code(&url.url);
+                crate::server::tunnel::print_open_url(&url.url);
             }
         } else if args.dangerously_allow_plaintext_remote {
             for url in &urls {
@@ -2884,18 +2844,14 @@ mod tests {
             label: label.map(str::to_string),
             url: url.to_string(),
         };
-        // (urls, plaintext remote allowed, opened, a Client's local browser URL)
-        for (urls, plaintext, want, local) in [
+        // (urls, a Client's local browser URL)
+        for (urls, local) in [
             (
                 vec![url(None, "http://127.0.0.1:8080/?token=t")],
-                false,
-                Some("http://127.0.0.1:8080/?token=t"),
                 Some("http://127.0.0.1:8080/?token=t"),
             ),
             (
                 vec![url(None, "http://[::1]:8080/?token=t")],
-                false,
-                Some("http://[::1]:8080/?token=t"),
                 Some("http://[::1]:8080/?token=t"),
             ),
             (
@@ -2903,29 +2859,15 @@ mod tests {
                     url(None, "http://192.168.1.2:8080/"),
                     url(Some("localhost"), "http://localhost:8080/"),
                 ],
-                false,
-                Some("http://localhost:8080/"),
                 Some("http://localhost:8080/"),
             ),
             (
                 vec![url(None, "https://box.ts.net/")],
-                false,
-                None,
                 Some("https://box.ts.net/"),
             ),
-            (
-                vec![url(None, "http://192.168.1.2:8080/")],
-                true,
-                Some("http://192.168.1.2:8080/"),
-                None,
-            ),
-            (vec![], true, None, None),
+            (vec![url(None, "http://192.168.1.2:8080/")], None),
+            (vec![], None),
         ] {
-            assert_eq!(
-                super::browser_url(&urls, plaintext).as_deref(),
-                want,
-                "{urls:?} {plaintext}"
-            );
             assert_eq!(
                 super::local_browser_url(&urls).as_deref(),
                 local,

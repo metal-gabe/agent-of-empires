@@ -1,8 +1,7 @@
-//! Plugin registry: the compiled-in first-party plugins, the externally
+//! Plugin registry: the externally installed plugins.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use aoe_plugin_api::{PluginManifest, TrustLevel, UiSlot};
@@ -31,57 +30,6 @@ impl ValidationState {
             ValidationState::Dev => "dev",
         }
     }
-}
-
-pub struct BuiltinPlugin {
-    pub manifest_toml: &'static str,
-}
-
-static WEB: BuiltinPlugin = BuiltinPlugin {
-    manifest_toml: include_str!("../../plugins/aoe-web/aoe-plugin.toml"),
-};
-static WEB_REGISTERED: AtomicBool = AtomicBool::new(false);
-
-/// Adds `aoe.web`. The root crate calls it when it embeds the dashboard: a `web` feature
-/// here would compile core a second time.
-pub fn register_web() {
-    WEB_REGISTERED.store(true, Ordering::Relaxed);
-}
-
-/// Registers `aoe.web` until dropped. Create it after a `ReloadRegistryOnDrop`,
-/// which then reloads the registry without it.
-#[cfg(test)]
-pub(crate) struct WebRegistered;
-
-#[cfg(test)]
-impl WebRegistered {
-    pub(crate) fn register() -> Self {
-        register_web();
-        Self
-    }
-}
-
-#[cfg(test)]
-impl Drop for WebRegistered {
-    fn drop(&mut self) {
-        WEB_REGISTERED.store(false, Ordering::Relaxed);
-    }
-}
-
-pub fn builtins() -> &'static [BuiltinPlugin] {
-    if WEB_REGISTERED.load(Ordering::Relaxed) {
-        std::slice::from_ref(&WEB)
-    } else {
-        &[]
-    }
-}
-
-pub fn is_builtin_id(id: &str) -> bool {
-    builtins().iter().any(|b| {
-        PluginManifest::from_toml_str(b.manifest_toml)
-            .map(|m| m.id.as_str() == id)
-            .unwrap_or(false)
-    })
 }
 
 pub struct LoadedPlugin {
@@ -180,33 +128,6 @@ impl PluginRegistry {
     pub fn load(config: &Config) -> Self {
         let mut plugins = Vec::new();
         let mut load_errors = Vec::new();
-
-        for builtin in builtins() {
-            match PluginManifest::from_toml_str(builtin.manifest_toml) {
-                Ok(manifest) => {
-                    let enabled = config
-                        .plugins
-                        .get(manifest.id.as_str())
-                        .map(|p| p.enabled)
-                        .unwrap_or(true);
-                    let manifest_hash =
-                        PluginManifest::hash_bytes(builtin.manifest_toml.as_bytes());
-                    plugins.push(LoadedPlugin {
-                        manifest,
-                        enabled,
-                        trust: TrustLevel::Builtin,
-                        validation: ValidationState::Builtin,
-                        source: None,
-                        dir: None,
-                        manifest_hash,
-                        granted: true,
-                    });
-                }
-                Err(e) => {
-                    load_errors.push(format!("builtin manifest invalid: {e}"));
-                }
-            }
-        }
 
         let featured = FeaturedIndex::load().unwrap_or_else(|e| {
             load_errors.push(format!("reading featured plugin index: {e:#}"));
@@ -364,7 +285,7 @@ fn load_external(
             ));
             continue;
         }
-        if is_builtin_id(&id) || plugins.iter().any(|p| p.id() == id) {
+        if plugins.iter().any(|p| p.id() == id) {
             load_errors.push(format!(
                 "plugin {id:?} at {} collides with an existing plugin id and was skipped",
                 dir.display()

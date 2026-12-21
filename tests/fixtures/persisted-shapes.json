@@ -1,5 +1,5 @@
 {
-  "current_version": 901,
+  "current_version": 902,
   "types": {
     "AppStateConfig": {
       "archived_section_collapsed": "boolean",
@@ -48,10 +48,7 @@
         "string"
       ],
       "used_new_from_selection": "boolean",
-      "used_system_health": "boolean",
-      "web_ui_state": {
-        "k": "string"
-      }
+      "used_system_health": "boolean"
     },
     "Config": {
       "acp": {
@@ -347,8 +344,7 @@
       "theme": {
         "color_mode": "string",
         "idle_decay_minutes": "number",
-        "name": "string",
-        "web_name": "string"
+        "name": "string"
       },
       "tmux": {
         "clipboard": "string",
@@ -369,10 +365,6 @@
         "update_check_mode": "string"
       },
       "web": {
-        "auto_open_diff_pane": "boolean",
-        "auto_open_plugin_panes": "boolean",
-        "auto_open_terminal_pane": "boolean",
-        "mobile_key_bar": "string",
         "notifications_enabled": "boolean",
         "notify_muted_plugins": [
           "string"
@@ -381,8 +373,7 @@
         "notify_on_idle": "boolean",
         "notify_on_waiting": "boolean",
         "notify_on_wake_fire": "boolean",
-        "notify_wait_for_response_secs": "number",
-        "show_sidebar_counts": "boolean"
+        "notify_wait_for_response_secs": "number"
       },
       "worktree": {
         "auto_cleanup": "boolean",

@@ -175,7 +175,6 @@ impl HomeView {
             volume_ignores_glob_dialog: None,
             pending_volume_ignores_glob_data: None,
             welcome_dialog: None,
-            browser_handoff: None,
             no_agents_dialog: None,
             changelog_dialog: None,
             info_dialog: None,
@@ -212,8 +211,6 @@ impl HomeView {
             tips_unseen,
             pending_tip_pop: None,
             tips_badge_rect: None,
-            web_link_rect: None,
-            web_link_hover: Default::default(),
             tips_badge_hovered: false,
             send_message_dialog: None,
             permission_response_dialog: None,
@@ -344,16 +341,8 @@ impl HomeView {
             host_tab_title,
             active_tui_count: 1,
             serve_running: false,
-            serve_url: None,
             serve_probe: crate::tui::worker::Worker::spawn("aoe-serve-probe", |()| {
-                let running = crate::cli::serve::web_daemon_pid().is_some();
-                // A build without the dashboard bundle serves only the API: no page to link.
-                let url = (running && cfg!(feature = "web"))
-                    .then(|| {
-                        crate::cli::serve::local_browser_url(&crate::cli::serve::read_serve_urls())
-                    })
-                    .flatten();
-                ServeProbe { running, url }
+                crate::cli::serve::web_daemon_pid().is_some()
             }),
             serve_probe_in_flight: false,
             idle_decay_window,

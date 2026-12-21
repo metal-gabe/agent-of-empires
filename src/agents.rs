@@ -237,8 +237,7 @@ impl ForkStrategy {
     }
 }
 
-/// Data-only lifecycle state. A new variant needs an arm in `AgentDef::lifecycle_label`
-/// and in the TS mirror (`web/src/lib/types.ts`).
+/// Data-only lifecycle state. A new variant needs an arm in `AgentDef::lifecycle_label`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum AgentLifecycle {

@@ -1,7 +1,5 @@
-//! First-run screen: whether to work in the terminal or the browser. The answer goes to the
-//! Daemon's setup record, so the dashboard picks up where this screen left off. Consents are
-//! asked where they apply, not here. Shown until it is seen or the dashboard's first run is
-//! finished or deferred.
+//! First-run screen. The answer goes to the Daemon's setup record. Consents are asked where
+//! they apply, not here. Shown until it is seen or first run is finished or deferred.
 
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::prelude::*;
@@ -11,23 +9,14 @@ use super::DialogResult;
 use crate::tui::components::hover::paint_hover_bg;
 use crate::tui::styles::Theme;
 
-/// Where the first session runs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Surface {
-    Terminal,
-    Browser,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Target {
-    Terminal,
-    Browser,
     Skip,
     Start,
 }
 
-/// Rows inside the border: intro, gap, question, two choices, gap, hint, gap, footer.
-const BODY_ROWS: u16 = 9;
+/// Rows inside the border: intro, gap, where sessions run, gap, footer.
+const BODY_ROWS: u16 = 5;
 
 fn hover(frame: &mut Frame, area: Rect, on: bool, theme: &Theme) {
     if on {
@@ -35,45 +24,23 @@ fn hover(frame: &mut Frame, area: Rect, on: bool, theme: &Theme) {
     }
 }
 
+#[derive(Default)]
 pub struct WelcomeDialog {
-    /// False in a build without the web dashboard.
-    browser_available: bool,
-    surface: Surface,
     targets: Vec<(Target, Rect)>,
     hovered: Option<Target>,
 }
 
 impl WelcomeDialog {
-    pub fn new(browser_available: bool) -> Self {
-        Self {
-            browser_available,
-            surface: Surface::Terminal,
-            targets: Vec::new(),
-            hovered: None,
-        }
+    pub fn new() -> Self {
+        Self::default()
     }
 
-    fn set_surface(&mut self, surface: Surface) {
-        if surface == Surface::Terminal || self.browser_available {
-            self.surface = surface;
-        }
-    }
-
-    pub fn handle_key(&mut self, key: KeyEvent) -> DialogResult<Surface> {
+    pub fn handle_key(&mut self, key: KeyEvent) -> DialogResult<()> {
         match key.code {
-            KeyCode::Esc => return DialogResult::Cancel,
-            KeyCode::Enter => return DialogResult::Submit(self.surface),
-            KeyCode::Up | KeyCode::Char('k') => self.set_surface(Surface::Terminal),
-            KeyCode::Down | KeyCode::Char('j') => self.set_surface(Surface::Browser),
-            KeyCode::Char(' ') | KeyCode::Tab | KeyCode::BackTab => {
-                self.set_surface(match self.surface {
-                    Surface::Terminal => Surface::Browser,
-                    Surface::Browser => Surface::Terminal,
-                })
-            }
-            _ => {}
+            KeyCode::Esc => DialogResult::Cancel,
+            KeyCode::Enter => DialogResult::Submit(()),
+            _ => DialogResult::Continue,
         }
-        DialogResult::Continue
     }
 
     pub fn handle_hover(&mut self, col: u16, row: u16) -> bool {
@@ -84,18 +51,10 @@ impl WelcomeDialog {
     }
 
     /// `Some` when the click hit a control; `None` lets the caller swallow it.
-    pub fn handle_click(&mut self, col: u16, row: u16) -> Option<DialogResult<Surface>> {
+    pub fn handle_click(&mut self, col: u16, row: u16) -> Option<DialogResult<()>> {
         let result = match super::hit(&self.targets, col, row)? {
-            Target::Terminal => {
-                self.set_surface(Surface::Terminal);
-                DialogResult::Continue
-            }
-            Target::Browser => {
-                self.set_surface(Surface::Browser);
-                DialogResult::Continue
-            }
             Target::Skip => DialogResult::Cancel,
-            Target::Start => DialogResult::Submit(self.surface),
+            Target::Start => DialogResult::Submit(()),
         };
         Some(result)
     }
@@ -146,55 +105,10 @@ impl WelcomeDialog {
         draw(
             frame,
             2,
-            Paragraph::new("Where do you want to work?").style(accent),
-        );
-        let options = [
-            (
-                Target::Terminal,
-                Surface::Terminal,
-                "Here in the terminal",
-                "the agent's screen beside your session list",
-            ),
-            (
-                Target::Browser,
-                Surface::Browser,
-                "In the browser",
-                if self.browser_available {
-                    "chat view, your phone, notifications"
-                } else {
-                    "the web dashboard is off in this aoe"
-                },
-            ),
-        ];
-        for (i, (target, surface, label, detail)) in options.into_iter().enumerate() {
-            let Some(rect) = row(3 + i as u16) else {
-                continue;
-            };
-            let selected = self.surface == surface;
-            let enabled = surface == Surface::Terminal || self.browser_available;
-            let marker = if selected { "▶ " } else { "  " };
-            let label_style = match (enabled, selected) {
-                (false, _) => dim,
-                (true, true) => accent,
-                (true, false) => text,
-            };
-            frame.render_widget(
-                Paragraph::new(Line::from(vec![
-                    Span::styled(marker, Style::default().fg(theme.accent)),
-                    Span::styled(format!("{label:<22}"), label_style),
-                    Span::styled(detail, dim),
-                ])),
-                rect,
-            );
-            if enabled {
-                hover(frame, rect, self.hovered == Some(target), theme);
-                self.targets.push((target, rect));
-            }
-        }
-        draw(
-            frame,
-            6,
-            Paragraph::new("↑/↓ choose").style(Style::default().fg(theme.hint).italic()),
+            Paragraph::new(Line::from(vec![
+                Span::styled(format!("{:<22}", "Here in the terminal"), accent),
+                Span::styled("the agent's screen beside your session list", dim),
+            ])),
         );
 
         let footer = Rect {
@@ -203,10 +117,7 @@ impl WelcomeDialog {
             ..inner
         };
         let skip = "[Esc Skip]";
-        let start = match self.surface {
-            Surface::Terminal => "[Enter Start →]",
-            Surface::Browser => "[Enter Open browser →]",
-        };
+        let start = "[Enter Start →]";
         let skip_rect = Rect {
             width: (skip.chars().count() as u16).min(footer.width),
             ..footer
@@ -240,7 +151,7 @@ mod tests {
     use super::*;
     use crate::tui::dialogs::test_keys::key;
 
-    fn press(dialog: &mut WelcomeDialog, keys: &[KeyEvent]) -> DialogResult<Surface> {
+    fn press(dialog: &mut WelcomeDialog, keys: &[KeyEvent]) -> DialogResult<()> {
         let mut last = DialogResult::Continue;
         for k in keys {
             last = dialog.handle_key(*k);
@@ -251,28 +162,12 @@ mod tests {
     #[test]
     fn keys_pick_the_surface() {
         use KeyCode::*;
-        for (browser, keys, surface) in [
-            (true, vec![key(Enter)], Surface::Terminal),
-            (true, vec![key(Down), key(Enter)], Surface::Browser),
-            (true, vec![key(Char('j')), key(Enter)], Surface::Browser),
-            (true, vec![key(Char(' ')), key(Enter)], Surface::Browser),
-            (
-                true,
-                vec![key(Down), key(Up), key(Enter)],
-                Surface::Terminal,
-            ),
-            // Without the dashboard the browser cannot be picked.
-            (false, vec![key(Down), key(Enter)], Surface::Terminal),
-            (false, vec![key(Char(' ')), key(Enter)], Surface::Terminal),
-        ] {
-            let result = press(&mut WelcomeDialog::new(browser), &keys);
-            assert!(
-                matches!(result, DialogResult::Submit(s) if s == surface),
-                "{keys:?}"
-            );
+        for keys in [vec![key(Enter)], vec![key(Down), key(Up), key(Enter)]] {
+            let result = press(&mut WelcomeDialog::new(), &keys);
+            assert!(matches!(result, DialogResult::Submit(())), "{keys:?}");
         }
         assert!(matches!(
-            press(&mut WelcomeDialog::new(true), &[key(Esc)]),
+            press(&mut WelcomeDialog::new(), &[key(Esc)]),
             DialogResult::Cancel
         ));
     }

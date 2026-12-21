@@ -1017,7 +1017,7 @@ mod tests {
         assert_eq!(custom.execution.clear_aliases, ["/new"]);
     }
 
-    /// Pins the values `web/src/lib/__tests__/agentProfileFixtures.ts` hardcodes.
+    /// Pins the serialized profile values.
     #[test]
     fn serialized_profile_values_match_the_web_fixtures() {
         use serde_json::{json, Value};

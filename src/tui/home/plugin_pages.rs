@@ -268,20 +268,6 @@ impl HomeView {
         }
     }
 
-    pub(super) fn open_plugin_page_in_browser(&mut self) {
-        let Some(page) = self.plugin_page_at_cursor().cloned() else {
-            return;
-        };
-        // The dashboard's own link, so it keeps its token.
-        let dashboard = self.web_dashboard_link();
-        let Some(mut url) = dashboard.and_then(|url| reqwest::Url::parse(url).ok()) else {
-            self.flash_status("The web dashboard isn't running");
-            return;
-        };
-        url.set_path(&format!("/plugins/{}/{}", page.plugin_id, page.id));
-        self.open_dashboard_url(url.as_str(), &page.title);
-    }
-
     pub(super) fn open_plugin_manager_at_cursor(&mut self) {
         let Some(id) = self.plugin_page_at_cursor().map(|p| p.plugin_id.clone()) else {
             return;

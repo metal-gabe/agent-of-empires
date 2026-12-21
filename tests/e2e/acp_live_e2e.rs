@@ -1,5 +1,5 @@
 //! Structured sessions against a live daemon and the Node fake ACP agent
-//! (`web/tests/helpers/fakeAcpAgent.mjs`), whose `permission_request` entries
+//! (`tests/fixtures/fakeAcpAgent.mjs`), whose `permission_request` entries
 //! gate the turn until the client decides.
 
 use std::path::{Path, PathBuf};

@@ -654,42 +654,6 @@ pub enum LiveToggle {
     LocalDaemonStale { reason: String },
 }
 
-pub(crate) const WEB_TOGGLE_RECOVERY: &str =
-    "Local transport/404: run `aoe serve --stop`, inspect state, then retry";
-
-pub fn web_toggle_error(error: anyhow::Error) -> anyhow::Error {
-    use crate::acp::client::HttpError;
-    use crate::daemon::DaemonClientError;
-    let daemon_recoverable = |error: &DaemonClientError| {
-        matches!(
-            error,
-            DaemonClientError::UnixTransport
-                | DaemonClientError::Transport
-                | DaemonClientError::Timeout
-        ) || matches!(error, DaemonClientError::Status { status, .. } if *status == reqwest::StatusCode::NOT_FOUND)
-    };
-    let recoverable = error.chain().any(|cause| {
-        cause
-            .downcast_ref::<HttpError>()
-            .is_some_and(|error| match error {
-                HttpError::Transport => true,
-                HttpError::Server { status, .. } => *status == reqwest::StatusCode::NOT_FOUND,
-                HttpError::Daemon(error) => daemon_recoverable(error),
-                _ => false,
-            })
-            || cause
-                .downcast_ref::<DaemonClientError>()
-                .is_some_and(daemon_recoverable)
-    });
-    if recoverable {
-        error.context(WEB_TOGGLE_RECOVERY)
-    } else {
-        error
-    }
-}
-
-/// Web RPC errors are terminal: idempotent local writes would bypass daemon
-/// authorization and live-worker reconciliation. Other plugins retain local fallback.
 pub async fn set_enabled_live(plugin_id: &str, enabled: bool) -> Result<LiveToggle> {
     if super::registry().get(plugin_id).is_none() {
         bail!("unknown plugin {plugin_id:?}; see `aoe plugin list`");
@@ -711,7 +675,6 @@ pub async fn set_enabled_live(plugin_id: &str, enabled: bool) -> Result<LiveTogg
             super::reload_registry();
             Ok(LiveToggle::Daemon)
         }
-        Err(e) if plugin_id == "aoe.web" => Err(web_toggle_error(e.into())),
         Err(e) => {
             set_enabled(plugin_id, enabled)?;
             Ok(LiveToggle::LocalDaemonStale {
@@ -942,7 +905,7 @@ async fn prepare_install(
         let id = fetched.manifest.id.as_str().to_string();
         let gate = candidate_gate(fetched, dev)?;
         let featured_verified = !dev && gate == FeaturedGate::Verified;
-        reject_reserved_or_builtin(&fetched.manifest, gate, dev)?;
+        reject_reserved(&fetched.manifest, gate, dev)?;
         reject_incompatible_host(&fetched.manifest)?;
 
         if super::plugins_dir()?.join(&id).exists() {
@@ -2196,15 +2159,8 @@ pub fn uninstall_logged(id: &str, log: &OperationLog) -> Result<()> {
     Ok(())
 }
 
-fn reject_reserved_or_builtin(
-    manifest: &PluginManifest,
-    gate: FeaturedGate,
-    dev: bool,
-) -> Result<()> {
+fn reject_reserved(manifest: &PluginManifest, gate: FeaturedGate, dev: bool) -> Result<()> {
     let id = manifest.id.as_str();
-    if super::registry::is_builtin_id(id) {
-        bail!("plugin id {id:?} collides with a builtin plugin");
-    }
     if !manifest.id.is_reserved_namespace() || gate == FeaturedGate::Verified || dev {
         return Ok(());
     }
@@ -2316,7 +2272,7 @@ pub(super) fn review_update_candidate(
     dev: bool,
 ) -> Result<(FeaturedGate, Vec<String>)> {
     let gate = candidate_gate(fetched, dev)?;
-    reject_reserved_or_builtin(&fetched.manifest, gate, dev)?;
+    reject_reserved(&fetched.manifest, gate, dev)?;
     reject_incompatible_host(&fetched.manifest)?;
     let capabilities = capability_strings(&fetched.manifest)?;
     Ok((gate, capabilities))

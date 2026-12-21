@@ -97,10 +97,6 @@ content. It is denser and quieter than the marketing site.
   the whole dashboard.
 - Rows are 28 to 32px and buttons 32 to 40px on desktop; on a phone, tap
   targets are at least 44px and inputs use 16px text.
-- Draw surfaces from `web/src/lib/surfaces.ts` (cards, captions, inputs,
-  menus, sheets, dialogs, buttons) rather than restyling them per component.
-  Radii follow it: 8px controls, 12px cards and menus, 16px dialogs and a
-  phone's cards, 28px a phone's sheets.
 - Use semantic theme tokens such as `bg-surface-900`,
   `text-status-running`, and `border-surface-700`.
 - Primary and secondary text meet WCAG AAA (7:1) against every surface they

@@ -23,7 +23,7 @@ use crate::tui::dialogs::{
     DeleteDialogConfig, DialogResult, GroupDeleteOptions, GroupDeleteOptionsDialog,
     HooksInstallDialog, InfoDialog, NewSessionData, NewSessionDialog, NoAgentsAction,
     PaletteAction, PaletteCommand, PaletteGroup, Pick, ProfilePickerAction, ProjectsDialog,
-    RenameDialog, RenameMode, RepoTrustAction, RestartDialog, Surface, TipsDialog, TipsOutcome,
+    RenameDialog, RenameMode, RepoTrustAction, RestartDialog, TipsDialog, TipsOutcome,
     UnifiedDeleteDialog, WorktreeNameDialog,
 };
 use crate::tui::dialogs::{DashboardLaunch, ServeAction, ServeView};
@@ -48,14 +48,6 @@ pub(super) enum SidebarSection {
     Hidden,
     Trash,
     Archived,
-}
-
-/// The `aoe.web` plugin serves the dashboard; with it disabled, the Connections row says so
-/// and Enter on it explains why.
-pub(super) fn web_plugin_disabled() -> bool {
-    crate::plugin::registry()
-        .get("aoe.web")
-        .is_some_and(|p| !p.enabled)
 }
 
 impl HomeView {
@@ -907,56 +899,6 @@ impl HomeView {
             .is_some_and(|r| r.contains(Position::from((col, row))));
         if hit {
             self.open_tips_dialog();
-        }
-        hit
-    }
-
-    /// The running web dashboard's URL, for the header link and the palette. None during a
-    /// runtime takeover, where the Serve key does nothing either.
-    pub(super) fn web_dashboard_link(&self) -> Option<&str> {
-        let connected = self.sidebar_source == crate::tui::session_feed::SidebarSource::Daemon;
-        if !self.serve_running || !connected || web_plugin_disabled() {
-            return None;
-        }
-        self.serve_url.as_deref()
-    }
-
-    /// Open the web dashboard in the browser. The flash never names the URL, which can
-    /// carry the token.
-    pub(super) fn open_web_dashboard(&mut self) {
-        if let Some(url) = self.web_dashboard_link().map(str::to_owned) {
-            self.open_dashboard_url(&url, "the web dashboard");
-        }
-    }
-
-    /// `what` names it in the flash, which must not show the URL.
-    pub(super) fn open_dashboard_url(&mut self, url: &str, what: &str) {
-        let status = match crate::util::open_url::open_url(url) {
-            Ok(()) => format!("opened {what}"),
-            Err(e) => {
-                crate::tui::clipboard::copy_to_clipboard(url);
-                format!("{e}; copied the link to {what}")
-            }
-        };
-        self.flash_status(status);
-    }
-
-    /// Whether the sidebar header's web link takes clicks and shows hover; gated like the
-    /// tips badge.
-    pub(super) fn web_link_clickable(&self) -> bool {
-        !self.has_non_live_send_overlay() && self.diff_view.is_none()
-    }
-
-    /// Click on the sidebar header's web link.
-    pub fn handle_web_link_click(&mut self, col: u16, row: u16) -> bool {
-        if !self.web_link_clickable() {
-            return false;
-        }
-        let hit = self
-            .web_link_rect
-            .is_some_and(|r| r.contains(Position::from((col, row))));
-        if hit {
-            self.open_web_dashboard();
         }
         hit
     }
@@ -2238,10 +2180,9 @@ impl HomeView {
         false
     }
 
-    /// Act on the first-run welcome. Any answer, even Skip, ends first run on both surfaces
-    /// through the Daemon's setup record; Start opens the new-session form or hands off to
-    /// the dashboard.
-    pub(super) fn apply_welcome_result(&mut self, result: DialogResult<Surface>) -> Option<Action> {
+    /// Act on the first-run welcome. Any answer, even Skip, ends first run through the
+    /// Daemon's setup record; Start opens the new-session form.
+    pub(super) fn apply_welcome_result(&mut self, result: DialogResult<()>) -> Option<Action> {
         if matches!(result, DialogResult::Continue) {
             return None;
         }
@@ -2251,24 +2192,16 @@ impl HomeView {
         if let Err(e) = update_app_state(|state| state.has_seen_welcome = true) {
             tracing::warn!(target: "tui.input", error = %e, "Failed to mark the welcome answered");
         }
-        let DialogResult::Submit(surface) = result else {
+        let DialogResult::Submit(()) = result else {
             crate::tui::first_run::report(serde_json::json!({ "deferred": true }));
             return None;
         };
         let project_path = std::env::current_dir()
             .map(|p| p.to_string_lossy().into_owned())
             .unwrap_or_default();
-        match surface {
-            Surface::Terminal => {
-                crate::tui::first_run::report_terminal_pick(project_path);
-                self.open_new_session_dialog();
-                None
-            }
-            Surface::Browser => {
-                self.browser_handoff = Some(crate::tui::first_run::BrowserHandoff { project_path });
-                Some(Action::Quit)
-            }
-        }
+        crate::tui::first_run::report_terminal_pick(project_path);
+        self.open_new_session_dialog();
+        None
     }
 
     fn handle_info_dialog_click(&mut self, col: u16, row: u16) -> bool {
@@ -4686,9 +4619,7 @@ impl HomeView {
         known: Option<&crate::tui::dialogs::WebState>,
     ) -> crate::tui::dialogs::WebState {
         use crate::tui::dialogs::{served_via, WebState};
-        if web_plugin_disabled() {
-            WebState::Disabled
-        } else if !self.serve_running {
+        if !self.serve_running {
             // A dashboard that came up another way since outranks a stored failure.
             if matches!(self.dashboard_launch, Some(DashboardLaunch::Failed { .. })) {
                 WebState::Failed
@@ -4705,16 +4636,6 @@ impl HomeView {
     pub(crate) fn open_serve(&mut self) {
         if let Some(stop) = &self.dashboard_stop {
             self.serve_view = Some(ServeView::for_stop(stop.clone(), &mut self.serve_jobs));
-            return;
-        }
-        if web_plugin_disabled() {
-            self.info_dialog = Some(InfoDialog::new(
-                "Web dashboard disabled",
-                "The aoe.web plugin is disabled, so the web dashboard cannot \
-                     be served.\n\n\
-                     Re-enable it in Settings > Plugins (or run \
-                     `aoe plugin enable aoe.web`), then open it again from R.",
-            ));
             return;
         }
         let launch = self.dashboard_launch.take();
@@ -4956,17 +4877,6 @@ impl HomeView {
             });
         }
 
-        if self.web_dashboard_link().is_some() {
-            entries.push(PaletteCommand {
-                id: "open-web-dashboard",
-                title: "Open web dashboard".to_string(),
-                group: PaletteGroup::Actions,
-                keywords: vec!["web", "dashboard", "browser", "serve"],
-                hotkey: String::new(),
-                payload: PaletteAction::OpenWebDashboard,
-            });
-        }
-
         self.command_palette = Some(CommandPaletteDialog::new(entries));
     }
 
@@ -5032,10 +4942,6 @@ impl HomeView {
                 } else {
                     self.flash_status("That link is no longer available");
                 }
-                None
-            }
-            PaletteAction::OpenWebDashboard => {
-                self.open_web_dashboard();
                 None
             }
             PaletteAction::Cheat(message) => Some(Action::SetTransientStatus(message)),
@@ -6143,7 +6049,6 @@ impl HomeView {
                 self.activate_plugin_page(PageIntent::Live);
             }
             ContextMenuAction::RestartPluginView => self.restart_plugin_view(),
-            ContextMenuAction::OpenPluginPage => self.open_plugin_page_in_browser(),
             ContextMenuAction::PluginSettings => self.open_plugin_settings_at_cursor(),
             ContextMenuAction::TogglePin => {
                 // The right-click already moved the cursor onto the project header, so
@@ -7135,18 +7040,10 @@ impl HomeView {
         let badge_changed = badge_hover != self.tips_badge_hovered;
         self.tips_badge_hovered = badge_hover;
 
-        // Tracked under overlays too, so the highlight is right the instant one closes;
-        // `render_web_link` paints it only while the link is clickable.
-        let web_link_changed = self
-            .web_link_hover
-            .update(col, row, self.web_link_rect.as_slice())
-            && self.web_link_clickable();
-
         overlay_changed
             || footer_changed
             || diagnostics_changed
             || badge_changed
-            || web_link_changed
             || preview_changed
             || prev_idx != new_idx
     }

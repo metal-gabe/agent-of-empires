@@ -1,6 +1,5 @@
 //! The rows of plugin pages with a terminal view.
 
-use super::suggested_group::recorded_opens;
 use super::*;
 use crate::session::Item;
 use crate::tmux::test_helpers::{require_tmux, TmuxTestSession};
@@ -65,12 +64,7 @@ fn a_row_opens_in_the_browser_or_leads_to_the_approval() {
     env.view
         .set_sidebar_source(crate::tui::session_feed::SidebarSource::Daemon, None);
     env.view.serve_running = true;
-    env.view.serve_url = Some("http://127.0.0.1:8080/?token=secret".to_owned());
     env.view.refresh_projection_presentation();
-    select_row(&mut env, "Desks");
-    let opened = recorded_opens(|| env.view.open_plugin_page_in_browser());
-    let url = "http://127.0.0.1:8080/plugins/acme.desks/desks?token=secret";
-    assert_eq!(opened, [url]);
     select_row(&mut env, "Board");
     env.view.handle_key(key(KeyCode::Enter), None);
     assert!(env.view.plugin_manager_dialog.is_some());

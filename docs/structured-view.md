@@ -160,7 +160,7 @@ If the agent cannot resume a prior conversation, the transcript reports a contex
 
 Non-ACP tools always run in the terminal view.
 
-See the [local Daemon workflow](guides/web-dashboard.md#starting-the-server) for startup, shutdown, and recovery. Structured sidebar statuses arrive through the runtime WebSocket. Reconnecting restores live state.
+Structured sidebar statuses arrive through the runtime WebSocket. Reconnecting restores live state.
 
 In the native TUI, wrapping and copying keep Unicode grapheme clusters intact
 across ANSI style changes. A cluster uses its first code point's style.
@@ -282,7 +282,7 @@ The remote picker uses bearer authentication only. Credentials require HTTPS out
 
 With no explicit remote or TCP endpoint, native clients use the local owner-verified Unix API and need neither credential variable. The kernel peer identity authorizes the connection, including when the dashboard runs with `--behind-proxy`. This is a same-OS-user trust boundary, not daemon-instance authentication; namespace and tmux checks establish runtime consistency. See the [native transport trust model](api.md#authentication).
 
-For runtime reads and ACP requests to a daemon running `--auth=passphrase`, use `AOE_DAEMON_PASSPHRASE` instead of a bearer token. These clients share the `/api/login` handshake, device binding, and persisted session cache. Login secrets never follow redirects; loopback login bypasses environment proxies. ACP TCP discovery can also read the saved `serve.passphrase` file. A revoked cached session triggers a fresh login; failed authentication never substitutes local rows. TCP loopback clients must authenticate and step up for sensitive writes, with or without a proxy. See [dashboard authentication](guides/web-dashboard.md#authentication).
+For runtime reads and ACP requests to a daemon running `--auth=passphrase`, use `AOE_DAEMON_PASSPHRASE` instead of a bearer token. These clients share the `/api/login` handshake, device binding, and persisted session cache. Login secrets never follow redirects; loopback login bypasses environment proxies. ACP TCP discovery can also read the saved `serve.passphrase` file. A revoked cached session triggers a fresh login; failed authentication never substitutes local rows. TCP loopback clients must authenticate and step up for sensitive writes, with or without a proxy. See the [`aoe serve` reference](cli/reference.md#aoe-serve).
 
 ## Headless CLI verbs
 

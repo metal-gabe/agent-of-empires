@@ -147,7 +147,7 @@ pub fn node_available() -> bool {
 }
 
 /// Skip the calling test if Node.js is not installed. Acp e2e tests
-/// drive the shared `web/tests/helpers/fakeAcpAgent.mjs` fake agent, which
+/// drive the shared `tests/fixtures/fakeAcpAgent.mjs` fake agent, which
 /// is a Node script; without Node the worker can't speak ACP.
 macro_rules! require_node {
     () => {
@@ -686,7 +686,7 @@ last_seen_version = "{}"
         let bin = self.home_dir.path().join("acp-bin");
         std::fs::create_dir_all(&bin).expect("create acp-bin dir");
         let fake_agent =
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("web/tests/helpers/fakeAcpAgent.mjs");
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fakeAcpAgent.mjs");
         assert!(
             fake_agent.exists(),
             "fake ACP agent not found at {}",

@@ -2,7 +2,7 @@
 //! the real `session/fork` handshake, leaving the parent untouched.
 //!
 //! This drives a real `aoe serve`, the shared Node fake-ACP agent
-//! (`web/tests/helpers/fakeAcpAgent.mjs`, which advertises the `fork`
+//! (`tests/fixtures/fakeAcpAgent.mjs`, which advertises the `fork`
 //! capability and mints a distinct id for `session/fork`), and the structured
 //! view supervisor. The parent is created with `aoe add --structured-view`; its
 //! worker handshakes via `session/new` and captures an `acp_session_id`. The

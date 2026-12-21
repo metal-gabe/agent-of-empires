@@ -107,8 +107,8 @@ pub struct ChangedFiles {
 /// diff vs full-file fallback.
 pub const CHANGED_FILES_CONTENTS_TTL: std::time::Duration = std::time::Duration::from_millis(1500);
 
-/// Freshness for the list endpoint, just above the web client's 10 s poll
-/// (`web/src/hooks/useDiffFiles.ts`) so a single viewer's polls mostly hit.
+/// Freshness for the list endpoint, just above a 10 s client poll so a single
+/// viewer's polls mostly hit.
 pub const CHANGED_FILES_LIST_TTL: std::time::Duration = std::time::Duration::from_secs(11);
 
 /// Per-profile entry tracking a live `FileWatchService` subscription and the

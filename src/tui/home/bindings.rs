@@ -1044,32 +1044,11 @@ pub static BINDINGS: &[Binding] = &[
         context: Context::Always,
         help: Some(HelpMeta {
             section: HelpSection::Other,
-            desc: if cfg!(feature = "web") {
-                "Connections; twice for the Web dashboard"
-            } else {
-                "Connections; twice for the API server"
-            },
+            desc: "Connections; twice for the API server",
         }),
         palette: Some(PaletteMeta {
-            title: if cfg!(feature = "web") {
-                "Open Connections: Web dashboard (browser / phone)"
-            } else {
-                "Open Connections: API server (LAN / Tunnel)"
-            },
-            keywords: &[
-                "connections",
-                "daemon",
-                "serve",
-                "web",
-                "dashboard",
-                "browser",
-                "remote",
-                "phone",
-                "mobile",
-                "qr",
-                "tunnel",
-                "lan",
-            ],
+            title: "Open Connections: API server (LAN / Tunnel)",
+            keywords: &["connections", "daemon", "serve", "remote", "tunnel", "lan"],
             group: PaletteGroup::Settings,
         }),
     },

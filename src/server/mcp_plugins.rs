@@ -807,11 +807,7 @@ mod tests {
 
         // `mcp.enabled` off: the plugin endpoint is served while the secret exists, `/mcp`
         // is not, and the plain session credential authenticates nothing.
-        let unmounted = if cfg!(feature = "web") {
-            StatusCode::METHOD_NOT_ALLOWED
-        } else {
-            StatusCode::NOT_FOUND
-        };
+        let unmounted = StatusCode::NOT_FOUND;
         let inst = live_session();
         let id = inst.id.clone();
         let (state, secret) = build_state_with(vec![inst], Some(TOKEN), |state| {

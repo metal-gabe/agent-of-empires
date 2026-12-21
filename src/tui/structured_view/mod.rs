@@ -1,7 +1,6 @@
 //! Native ratatui rendering of a structured view session.
 //!
-//! Consumes the same daemon HTTP / WebSocket surface as the web frontend; the
-//! per-frame reducer mirrors the activity semantics of `web/src/hooks/useAcp.ts`.
+//! Consumes the daemon's HTTP / WebSocket surface.
 
 mod dashboard_href;
 pub mod embedded;

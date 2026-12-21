@@ -8,7 +8,7 @@ dashboard uses the same API surface plus additional internal routes.
 ## Authentication
 
 TCP endpoints require authentication unless the server was started with
-`--no-auth`; see [dashboard security](guides/web-dashboard.md#security) for
+`--no-auth`; see the [`aoe serve` reference](cli/reference.md#aoe-serve) for
 token and passphrase modes. Token authentication accepts three transports:
 
 | Transport | Example |
@@ -184,30 +184,6 @@ are plugin-served; every other key is a server name.
 `PATCH /api/projects/{name}?scope=global` (or `?scope=profile&profile=<name>`; the
 scope is required) takes `overrides.mcp_toggles` as a map of key to a boolean or
 `null`, which writes the project layer the same way.
-
-## Speech input
-
-The Daemon turns a recording into text through one Speech server: the user's own, OpenAI, ElevenLabs
-or xAI.
-Address, model and sign-in are stored in `speech.json` in the app directory, readable by the
-owner only. Any Client can use these endpoints; nothing in them is particular to the dashboard. No
-response carries the sign-in.
-
-| Endpoint | What it does |
-| --- | --- |
-| `GET /api/speech` | `{"connection", "local_server", "cloud_providers"}`. `connection` is `null` or `{"provider", "address", "model", "signed_in"}`. `local_server` is an address on the Daemon's computer where a server answered, looked for only while nothing is set up and never on a read-only Daemon. `cloud_providers` lists `{"id", "name", "keys_at"}`; `id` is the `provider` to connect with. |
-| `GET /api/speech/models` | `{"models": [...]}`, as the Speech server lists them. |
-| `PUT /api/speech` | Body `{"provider": "own" \| "openai" \| "elevenlabs" \| "xai", "address"?, "model"?, "sign_in"?}`. `sign_in` is `{"kind": "none"}`, `{"kind": "key", "key"}`, `{"kind": "basic", "user", "password"}` or `{"kind": "header", "name", "value"}`; without it the saved one is kept while provider and address stay the same. An address needs no scheme, port or `/v1`. The connection is tested and saved only when it works: `{"connection", "seconds"}`. Needs an elevated session and a read-write Daemon. |
-| `DELETE /api/speech` | Forgets the connection and its sign-in (`204`). Same requirements as `PUT`. |
-| `POST /api/speech/transcriptions` | The body is a WAV file of at most 10 MB. `AoE-Speech-Hints` may carry words to expect, one per line, percent-encoded. Answers `{"text"}`. Nothing of the recording, the hints or the text is stored or logged. Refused on a read-only Daemon. |
-
-Over plain `http` the Daemon connects only to this computer, a private network or a tailnet.
-
-Speech failures carry an `AoE-Error-Code`: `speech_not_configured`, `speech_address_refused`,
-`speech_sign_in_refused` (also when the server wants a sign-in and none was given),
-`speech_unreachable`, `speech_failed`, `speech_changed` (the connection was changed or forgotten
-while a new one was tested) or `speech_busy` (too many recordings are waiting). Two failures are
-named only in the body: `not_wav` (`415`) and `speech_store_failed` (`500`).
 
 ## MCP server login
 
@@ -1412,7 +1388,7 @@ PUT accepts `{ "path", "version", "content" }` for an existing project UTF-8 tex
 - A writer holding an old open file handle can still write after final verification. Path-level exchange does not cover that case.
 - A failure after publication, such as a directory-sync error, returns 500 with an uncertain-save message. The write may already be applied; check the disk file before retrying.
 
-Read-only mode returns 403, and archived or trashed sessions return 409 `session_archived` or `session_trashed`. Escaping paths, binary files, and unverified or separate Sandbox volumes cannot be edited. The browser's opt-in setting and workflow are described in [Editing project files](guides/web/dashboard.md#editing-project-files).
+Read-only mode returns 403, and archived or trashed sessions return 409 `session_archived` or `session_trashed`. Escaping paths, binary files, and unverified or separate Sandbox volumes cannot be edited.
 
 ## /api/sessions/{id}/files
 

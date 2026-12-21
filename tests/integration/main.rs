@@ -77,7 +77,6 @@ mod acp_runner_orphan;
 mod agent_lifecycle_cli;
 mod build_version_rerun;
 #[cfg(debug_assertions)]
-mod daemon_core_web_optional;
 mod plugin_install;
 #[cfg(debug_assertions)]
 mod project_create_dedupe;

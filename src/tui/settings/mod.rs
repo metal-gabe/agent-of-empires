@@ -367,7 +367,7 @@ impl SettingsView {
             let section = rows.len();
             rows.push(CategoryRow::Section(group.label));
             for page in group.pages {
-                if page.tui && visible(page.id) {
+                if visible(page.id) {
                     rows.push(CategoryRow::Tab(SettingsCategory::from_page(page)));
                 }
             }
@@ -552,11 +552,10 @@ impl SettingsView {
                     .schema_section()
                     .and_then(crate::session::config::settings_schema::section_plugin_id);
                 let valid = owner.is_none_or(|id| {
-                    crate::plugin::registry::is_builtin_id(id)
-                        || old_baseline
-                            .get(id)
-                            .zip(disk.plugins.get(id))
-                            .is_some_and(|(base, current)| same_plugin_lifecycle(base, current))
+                    old_baseline
+                        .get(id)
+                        .zip(disk.plugins.get(id))
+                        .is_some_and(|(base, current)| same_plugin_lifecycle(base, current))
                 });
                 (field.ident(), valid)
             })
@@ -1166,14 +1165,11 @@ fn merge_staged_plugins(
         if edited.enabled == base.enabled && edited.settings == base.settings {
             continue;
         }
-        let builtin = crate::plugin::registry::is_builtin_id(id);
-        if !builtin {
-            let Some(current) = fresh.get(id) else {
-                continue;
-            };
-            if !baseline.contains_key(id) || !same_plugin_lifecycle(base, current) {
-                continue;
-            }
+        let Some(current) = fresh.get(id) else {
+            continue;
+        };
+        if !baseline.contains_key(id) || !same_plugin_lifecycle(base, current) {
+            continue;
         }
         let current = fresh.entry(id.clone()).or_default();
         if edited.enabled != base.enabled {
@@ -1514,19 +1510,5 @@ mod dirty_tracking_tests {
         assert!(!view.global_config.plugins["acme.staged"].enabled);
         assert!(view.has_changes);
         drop(lease);
-        for builtin in crate::plugin::registry::builtins() {
-            let manifest =
-                aoe_plugin_api::PluginManifest::from_toml_str(builtin.manifest_toml).unwrap();
-            let id = manifest.id.as_str().to_owned();
-            view.global_config.plugins.clear();
-            view.snapshot_baseline();
-            view.global_config
-                .plugins
-                .entry(id.clone())
-                .or_default()
-                .enabled = false;
-            view.save().unwrap();
-            assert!(!Config::load().unwrap().plugins[&id].enabled);
-        }
     }
 }

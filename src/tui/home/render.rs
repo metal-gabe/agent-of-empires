@@ -20,7 +20,6 @@ use super::{
 use crate::plugin::ui_state::TerminalPageState;
 use crate::session::config::{GroupByMode, NarrowLayout, RowTagMode, SidebarPosition, SortOrder};
 use crate::session::{Item, Status};
-use crate::tui::components::hover::paint_hover_bg;
 use crate::tui::components::preview::{self, CachedPreview};
 use crate::tui::components::{
     format_scroll_indicator, prefix_within_width, rendered_width,
@@ -1087,7 +1086,6 @@ impl HomeView {
         // Hidden bars and takeover views must not retain clickable regions.
         self.footer_buttons.clear();
         self.tips_badge_rect = None;
-        self.web_link_rect = None;
         self.setting_notice_dismiss = None;
         self.update_bar_drawn = false;
         if !self.show_shortcut_bar {
@@ -1577,47 +1575,6 @@ impl HomeView {
         frame.render_widget(Paragraph::new(lines).alignment(Alignment::Center), inner);
     }
 
-    /// The `web ↗` link on the list's top border, right-aligned before the collapse button,
-    /// drawn only where it clears the title. aoe's click handler opens it, so the token-bearing
-    /// URL stays out of the cells, unlike an OSC 8 target a terminal would show on hover.
-    fn render_web_link(
-        &mut self,
-        frame: &mut Frame,
-        area: Rect,
-        borders: Borders,
-        title_end: u16,
-        theme: &Theme,
-    ) {
-        const LABEL: &str = "web \u{2197}";
-        if self.web_dashboard_link().is_none() {
-            return;
-        }
-        let label_width = unicode_width::UnicodeWidthStr::width(LABEL) as u16;
-        // One blank column each side, the right one shared with the collapse button's.
-        let end = if self.collapse_button_area.is_empty() {
-            area.right()
-                .saturating_sub(u16::from(borders.contains(Borders::RIGHT)) + 1)
-        } else {
-            self.collapse_button_area.x
-        };
-        let x = end.saturating_sub(label_width);
-        if x <= title_end || area.height == 0 {
-            return;
-        }
-        let rect = Rect::new(x, area.y, label_width, 1);
-        let buf = frame.buffer_mut();
-        buf.set_string(x - 1, area.y, " ", Style::default());
-        let hovered =
-            self.web_link_clickable() && self.web_link_hover.current_in(&[rect]).is_some();
-        // Hint is too faint on some themes' selection background, so hover lifts it to text.
-        let fg = if hovered { theme.text } else { theme.hint };
-        buf.set_string(x, area.y, LABEL, Style::default().fg(fg));
-        if hovered {
-            paint_hover_bg(frame, rect, theme.selection);
-        }
-        self.web_link_rect = Some(rect);
-    }
-
     /// Paint list rows and record hit regions, leaving the shared border to the preview.
     fn render_list(&mut self, frame: &mut Frame, area: Rect, theme: &Theme, layout: ListLayout) {
         self.list_area = area;
@@ -1664,9 +1621,6 @@ impl HomeView {
         // Sort indicator rides `title_bottom`; ratatui only renders it when the
         // BOTTOM border exists, so it yields in stacked mode (still reachable via `s`).
         let sort_indicator = format!(" sort: {} ", self.sort_order.label());
-        let title_end = area.x
-            + u16::from(borders.contains(Borders::LEFT))
-            + unicode_width::UnicodeWidthStr::width(title.as_str()) as u16;
         let mut block = Block::default()
             .borders(borders)
             .border_type(BorderType::Rounded)
@@ -1724,7 +1678,6 @@ impl HomeView {
                 btn_rect,
             );
         }
-        self.render_web_link(frame, area, borders, title_end, theme);
 
         let plugin_rows_only =
             (self.flat_items.iter()).all(|i| matches!(i, Item::PluginPage { .. }));
@@ -5271,15 +5224,13 @@ impl HomeView {
                 let (click, key) = bound(ActionId::Diff);
                 groups.push((4, click, mk(&key, "Diff")));
             }
-            // The R entry carries one state: a Daemon problem or limit, else the Web dashboard.
+            // The R entry carries one state: a Daemon problem or limit, else the API server.
             let attention = self.daemon_attention();
-            if attention.is_some() || !super::input::web_plugin_disabled() {
-                let (click, key) = bound(ActionId::Serve);
-                let (priority, spans) =
-                    runtime_footer_entry(attention, &key, self.serve_running, theme);
-                serving_status = (priority == 0).then_some(groups.len());
-                groups.push((priority, click, spans));
-            }
+            let (click, key) = bound(ActionId::Serve);
+            let (priority, spans) =
+                runtime_footer_entry(attention, &key, self.serve_running, theme);
+            serving_status = (priority == 0).then_some(groups.len());
+            groups.push((priority, click, spans));
             let (click, key) = bound(ActionId::OpenCommandPalette);
             groups.push((1, click, mk(&key, "Cmds")));
             let (click, key) = bound(ActionId::Help);
@@ -5600,15 +5551,15 @@ pub(super) fn live_pane_origin(
 }
 
 /// The footer's R entry: the Daemon's problem (red) or limit (dim) when it has one, else
-/// the Web dashboard's status or hint ("API" in a build without the dashboard bundle). A
-/// state is priority 0 and the hint 1, so a state is the last thing dropped at narrow widths.
+/// the API server's status or hint. A state is priority 0 and the hint 1, so a state is the
+/// last thing dropped at narrow widths.
 fn runtime_footer_entry(
     attention: Option<crate::tui::dialogs::DaemonAttention>,
     key: &str,
     running: bool,
     theme: &Theme,
 ) -> (u8, Vec<Span<'static>>) {
-    let what = if cfg!(feature = "web") { "Web" } else { "API" };
+    let what = "API";
     let key = Span::styled(format!("{key} "), Style::default().fg(theme.accent).bold());
     if let Some(attention) = attention {
         let color = if attention.is_problem() {

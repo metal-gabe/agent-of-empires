@@ -389,7 +389,6 @@ pub(crate) struct ServerConfig<'a> {
     pub behind_proxy: bool,
     /// Per-bind opt-out of the 426 plaintext-remote gate.
     pub allow_plaintext_remote: bool,
-    pub open_browser: bool,
     /// Operator-supplied `--allowed-host` entries, merged with the derived
     /// loopback/bind/tunnel set by `resolve_access_policy`. See #2735.
     pub extra_allowed_hosts: Vec<String>,
@@ -583,7 +582,6 @@ pub(crate) async fn start_server(
         passphrase,
         behind_proxy,
         allow_plaintext_remote,
-        open_browser,
         extra_allowed_hosts,
         extra_allowed_origins,
     } = config;
@@ -955,7 +953,7 @@ pub(crate) async fn start_server(
                     "temporary; rotates on restart"
                 }
             );
-            tunnel::print_qr_code(&tunnel_url_with_token);
+            tunnel::print_open_url(&tunnel_url_with_token);
             if !handle.is_stable_origin() {
                 eprintln!(
                     "\nNote: this Cloudflare quick tunnel URL changes on every restart.\n\
@@ -1024,44 +1022,10 @@ pub(crate) async fn start_server(
 
         // The daemon child's stdout is the log file, which must never hold the token.
         if !is_daemon {
-            // A build without the dashboard bundle still serves the API, so the
-            // banner must not promise a page that is not there.
-            if cfg!(feature = "web") {
-                println!("aoe web dashboard running at:");
-            } else {
-                println!("aoe daemon running at (API only, no dashboard bundle):");
-            }
+            println!("aoe daemon running at:");
             for (_, u) in &labeled_urls {
                 println!("  {}", u);
             }
-            if auth_token.is_some() && cfg!(feature = "web") {
-                println!();
-                if allow_plaintext_remote {
-                    println!(
-                        "Open any URL above in a browser. Share it to access from other devices on your network."
-                    );
-                } else {
-                    println!(
-                        "Open the localhost URL in a browser. Other devices are refused until you front aoe with HTTPS, or pass --dangerously-allow-plaintext-remote."
-                    );
-                }
-            }
-        }
-
-        let gates = OpenGates {
-            requested: open_browser,
-            is_daemon,
-            has_dashboard: cfg!(feature = "web"),
-        };
-        if let Some(url) = browser_url(gates, allow_plaintext_remote, &labeled_urls) {
-            // A text browser from `BROWSER` blocks until it exits, and its request
-            // waits on the serve loop started below.
-            let url = url.to_owned();
-            std::thread::spawn(move || {
-                if let Err(e) = crate::util::open_url::open_url(&url) {
-                    tracing::info!(target: "http.middleware", "browser open skipped: {e}");
-                }
-            });
         }
 
         // serve.url: primary URL on line 1 (unlabeled, backward-compatible with any `head
@@ -1752,34 +1716,6 @@ fn dashboard_url(host: &str, port: u16, token: Option<&str>) -> String {
     }
 }
 
-/// Whether this startup may open a browser at all.
-#[derive(Clone, Copy)]
-struct OpenGates {
-    requested: bool,
-    is_daemon: bool,
-    has_dashboard: bool,
-}
-
-/// The startup URL to open, if any. An API-only build would land on a 404,
-/// and the gate refuses plaintext LAN and tailnet URLs, so only loopback opens
-/// unless plaintext remote is allowed.
-fn browser_url(
-    gates: OpenGates,
-    allow_plaintext_remote: bool,
-    urls: &[(IpKind, String)],
-) -> Option<&str> {
-    if !gates.requested || gates.is_daemon || !gates.has_dashboard {
-        return None;
-    }
-    let mut candidates = urls.iter();
-    let chosen = if allow_plaintext_remote {
-        candidates.next()
-    } else {
-        candidates.find(|(kind, _)| *kind == IpKind::Loopback)
-    };
-    chosen.map(|(_, url)| url.as_str())
-}
-
 /// Only `--remote` rotates: tailnet-only serving is not public exposure and
 /// reuses its token across restarts while its file is fresh.
 fn dashboard_token_rotates(remote: bool, tailnet: bool) -> bool {
@@ -1948,52 +1884,6 @@ mod tests {
             ("fd00::1", None, "http://[fd00::1]:9/"),
         ] {
             assert_eq!(dashboard_url(host, 9, token), want, "{host}");
-        }
-    }
-
-    #[test]
-    fn browser_url_opens_only_a_reachable_dashboard_url() {
-        let all = [
-            (IpKind::Tailscale, "http://ts/".to_string()),
-            (IpKind::Lan, "http://lan/".to_string()),
-            (IpKind::Loopback, "http://lo/".to_string()),
-        ];
-        let lan = [(IpKind::Lan, "http://lan/".to_string())];
-        let on = OpenGates {
-            requested: true,
-            is_daemon: false,
-            has_dashboard: true,
-        };
-        let no_open = OpenGates {
-            requested: false,
-            ..on
-        };
-        let daemon = OpenGates {
-            is_daemon: true,
-            ..on
-        };
-        let no_bundle = OpenGates {
-            has_dashboard: false,
-            ..on
-        };
-        type Case<'a> = (
-            &'a str,
-            OpenGates,
-            bool,
-            &'a [(IpKind, String)],
-            Option<&'a str>,
-        );
-        let cases: [Case; 7] = [
-            ("loopback", on, false, &all, Some("http://lo/")),
-            ("plaintext remote", on, true, &all, Some("http://ts/")),
-            ("--no-open", no_open, false, &all, None),
-            ("daemon child", daemon, false, &all, None),
-            ("no bundle", no_bundle, false, &all, None),
-            ("no loopback url", on, false, &lan, None),
-            ("no urls", on, true, &[], None),
-        ];
-        for (case, gates, plaintext, urls, want) in cases {
-            assert_eq!(browser_url(gates, plaintext, urls), want, "{case}");
         }
     }
 

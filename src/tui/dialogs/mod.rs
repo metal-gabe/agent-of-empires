@@ -89,7 +89,7 @@ pub use snooze_duration::SnoozeDurationDialog;
 pub use tips::{TipsDialog, TipsOutcome};
 pub use tool_picker::ToolPickerDialog;
 pub use update_confirm::UpdateConfirmDialog;
-pub use welcome::{Surface, WelcomeDialog};
+pub use welcome::WelcomeDialog;
 pub use worktree_name::{WorktreeNameData, WorktreeNameDialog};
 
 #[cfg_attr(test, derive(Debug, PartialEq))]

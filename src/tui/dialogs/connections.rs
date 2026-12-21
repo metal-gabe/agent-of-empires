@@ -181,7 +181,6 @@ pub enum WebState {
     Off,
     /// Served, with how it's reachable ("Tailscale", "Cloudflare", "Local network").
     On(Option<&'static str>),
-    Disabled,
     NeedsDaemon,
     /// A launch failed while no view was open; Enter on the row shows why, once.
     Failed,
@@ -386,11 +385,7 @@ impl ConnectionsView {
                     )
                 }
                 Row::Web => {
-                    let name = if cfg!(feature = "web") {
-                        "Web dashboard"
-                    } else {
-                        "API server"
-                    };
+                    let name = "API server";
                     let (dot, color, status, style) = match &self.web {
                         WebState::On(via) => (
                             "\u{25CF}",
@@ -401,18 +396,8 @@ impl ConnectionsView {
                         WebState::Off => (
                             "\u{25CB}",
                             theme.dimmed,
-                            if cfg!(feature = "web") {
-                                "Off \u{00B7} use AoE in a browser or on your phone".to_string()
-                            } else {
-                                "Off".to_string()
-                            },
+                            "Off".to_string(),
                             Style::default().fg(theme.text),
-                        ),
-                        WebState::Disabled => (
-                            "\u{25CB}",
-                            theme.dimmed,
-                            "Off \u{00B7} the aoe.web plugin is disabled".to_string(),
-                            dim,
                         ),
                         WebState::NeedsDaemon => (
                             "\u{25CB}",

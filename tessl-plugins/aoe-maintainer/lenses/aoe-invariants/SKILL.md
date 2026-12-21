@@ -25,7 +25,7 @@ Report when the change breaks one of these invariants and you can name both the 
 
 Do not report:
 - Rules a single line shows (em dashes, `#[allow(dead_code)]`, OS-specific code placement, fixed sleeps in tests); the repository verifiers and `review-maintainability-and-code-quality` own them.
-- Artifacts CI already regenerates or checks: `docs/cli/reference.md`, `web/src/lib/generated/settingsKeys.ts`, `DEFAULT_TARGET_ROOTS` and the logging target mirror, and `flake.nix` embedded assets.
+- Artifacts CI already regenerates or checks: `docs/cli/reference.md`, `DEFAULT_TARGET_ROOTS` and the logging target mirror, and `flake.nix` embedded assets.
 - Secrets in logs, injection and authorization; `review-security-and-privacy` owns them.
 - Claims in Markdown the change itself edits; `review-markdown` checks them against the code.
 - Coverage-matrix entries: `validate-coverage-matrix.mjs` checks their structure, and `aoe-test-evidence` whether a new feature has one.

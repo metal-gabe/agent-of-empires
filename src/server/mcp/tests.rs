@@ -294,13 +294,7 @@ async fn route_exists_only_when_setting_is_on() {
         .unwrap();
     let nope = send(&off, unrouted).await.status();
     assert_eq!(status, nope, "off behaves like any unrouted path");
-    // The dashboard build answers unknown paths from a GET-only SPA fallback.
-    let expected = if cfg!(feature = "web") {
-        StatusCode::METHOD_NOT_ALLOWED
-    } else {
-        StatusCode::NOT_FOUND
-    };
-    assert_eq!(status, expected);
+    assert_eq!(status, StatusCode::NOT_FOUND);
 
     assert_serves_tools(&app(true, vec![])).await;
 }

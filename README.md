@@ -42,7 +42,7 @@ Or with Homebrew:
 brew install aoe
 ```
 
-Then run `aoe` for the terminal UI, or `aoe serve` for the web UI. Nix, source
+Then run `aoe` for the terminal UI. Nix, source
 builds and the nightly channel are covered in
 [Installation](https://www.agent-of-empires.com/docs/installation/).
 
@@ -51,21 +51,6 @@ builds and the nightly channel are covered in
   <br>
   <a href="https://www.youtube.com/watch?v=Kk8dX_F-P4E">Watch the getting started video</a>
 </p>
-
-<p align="center"><sub>The same agents, from any browser:</sub></p>
-
-<table align="center">
-  <tr>
-    <td align="center" valign="middle">
-      <img src="docs/assets/web-desktop.gif" alt="Web dashboard on a laptop" width="560">
-      <br><sub><b>Desktop</b>: full dashboard, terminal, and diffs</sub>
-    </td>
-    <td align="center" valign="middle">
-      <img src="docs/assets/web-mobile.gif" alt="Web dashboard on a phone" width="200">
-      <br><sub><b>Phone</b>: Claude Code in the terminal view</sub>
-    </td>
-  </tr>
-</table>
 
 ## Documentation
 

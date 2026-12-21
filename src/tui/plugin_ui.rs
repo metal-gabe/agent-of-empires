@@ -1,11 +1,11 @@
 //! Pure selectors for rendering the daemon's plugin UI-state snapshot in the
-//! native TUI (#2402), mirroring `web/src/lib/pluginUi.ts` but narrowed to what
-//! a terminal can render: structured-view `StatusBar` / `DetailBadge` text,
-//! `Notification` toasts, and `Pane` / `HomePane` blocks in a toggleable
-//! overlay (#2467); session-scoped `RowColumn` text and `RowBadge` labels,
-//! including itemized badges, in both home session lists; and `SortKey`
-//! ordering in the remote-home picker. Icon glyphs are omitted; tooltips are
-//! fallback labels for icon-only badges. Other slots have no native TUI surface.
+//! native TUI (#2402), narrowed to what a terminal can render: structured-view
+//! `StatusBar` / `DetailBadge` text, `Notification` toasts, and `Pane` /
+//! `HomePane` blocks in a toggleable overlay (#2467); session-scoped
+//! `RowColumn` text and `RowBadge` labels, including itemized badges, in both
+//! home session lists; and `SortKey` ordering in the remote-home picker. Icon
+//! glyphs are omitted; tooltips are fallback labels for icon-only badges. Other
+//! slots have no native TUI surface.
 //!
 //! Side-effect-free, so the render layer can borrow the snapshot and the
 //! filtering / tone-mapping is unit-testable without a daemon.

@@ -16,9 +16,7 @@ use crate::tui::components::hover::paint_hover_bg;
 use crate::tui::dialogs::centered_rect;
 use crate::tui::styles::Theme;
 
-/// Shown in place of the QR when the dashboard bundle is not embedded.
-const API_ONLY_NOTICE: &str =
-    "No dashboard bundle in this build: the URL serves the REST API only, and a browser gets a 404.";
+const API_ONLY_NOTICE: &str = "The URL serves the REST API only, and a browser gets a 404.";
 const API_ONLY_ROWS: u16 = 2;
 
 pub(super) fn render(view: &ServeView, frame: &mut Frame, area: Rect, theme: &Theme) {
@@ -146,15 +144,8 @@ fn flash_text(flash: &Flash) -> &str {
     flash.as_ref().map_or("", |(m, _)| m.as_str())
 }
 
-/// The view's name, matching the footer's web entry. A build without the dashboard bundle
-/// serves the API only.
-fn view_title() -> &'static str {
-    if cfg!(feature = "web") {
-        "Web dashboard"
-    } else {
-        "Remote API access"
-    }
-}
+/// The view's name, matching the footer's API entry.
+const VIEW_TITLE: &str = "Remote API access";
 
 /// Clear `area`, draw a titled rounded border, and return the inner area.
 fn render_page(
@@ -243,7 +234,7 @@ fn render_mode_picker(
     local_primary: &str,
     flash: &str,
 ) {
-    let title = format!(" {} ", view_title());
+    let title = format!(" {VIEW_TITLE} ");
     let inner = render_page(frame, area, &title, theme.accent, theme.accent);
     // The head is the question plus a spacer row.
     let (question, [local, tunnel], flash_area, keys) = card_page(inner, (72, 13), 2, 7);
@@ -543,45 +534,6 @@ fn render_starting(
     record_hints(frame, mouse, keys_row);
 }
 
-/// The scannable block for `url`. Empty without the dashboard bundle: a scan would reach no page.
-#[cfg(feature = "web")]
-fn render_qr(url: &str) -> String {
-    use qrcode::render::unicode::Dense1x2;
-    use qrcode::QrCode;
-
-    match QrCode::new(url.as_bytes()) {
-        Ok(code) => code
-            .render::<Dense1x2>()
-            .quiet_zone(true)
-            .dark_color(Dense1x2::Dark)
-            .light_color(Dense1x2::Light)
-            .build(),
-        Err(_) => String::from("(QR unavailable; use the URL below)"),
-    }
-}
-
-#[cfg(not(feature = "web"))]
-fn render_qr(_url: &str) -> String {
-    String::new()
-}
-
-const HANDOFF_INSTALL: &str = "Scan with your phone's camera, or open the link on any phone or computer. For notifications, install it (iPhone: Share › Add to Home Screen; Android and desktop: the browser's Install app), open it, sign in with the passphrase, and turn them on.";
-const HANDOFF_QUICK_TUNNEL: &str = "Scan with your phone's camera, or open the link on any phone or computer. The address changes on restart, so an installed app stops working; use Tailscale Funnel for that.";
-
-/// The line above the QR code. Tunnel only, because install and push need HTTPS. The host
-/// rather than the transport spots a quick tunnel, since a reattached Daemon has no transport.
-fn handoff_line(mode: ServeMode, url: &str, scannable: bool) -> Option<&'static str> {
-    if mode != ServeMode::Tunnel || !scannable || !cfg!(feature = "web") {
-        return None;
-    }
-    let quick = super::link_host(url).is_some_and(|host| host.ends_with(".trycloudflare.com"));
-    Some(if quick {
-        HANDOFF_QUICK_TUNNEL
-    } else {
-        HANDOFF_INSTALL
-    })
-}
-
 fn render_active(
     view: &ServeView,
     frame: &mut Frame,
@@ -655,7 +607,7 @@ fn render_active(
         theme.title
     };
     let mode_label = if is_tunnel { "tunnel" } else { "local" };
-    let title = format!(" {} ({mode_label})", view_title());
+    let title = format!(" {VIEW_TITLE} ({mode_label})");
     let mut header_spans = vec![
         Span::styled(title, Style::default().fg(title_color).bold()),
         Span::styled(format!("  open {}", format_elapsed(elapsed)), dimmed),
@@ -690,8 +642,7 @@ fn render_active(
 
     // Each row may carry `(label, drawn value width, value a click copies)`.
     type Copy = Option<(&'static str, u16, String)>;
-    // A withdrawn Funnel leaves only a loopback URL, which no phone can scan. A tailnet-only URL
-    // still scans from a phone on the tailnet.
+    // A withdrawn Funnel leaves only a loopback URL.
     let withdrawn = notice.is_some() && *funnel != crate::server::tunnel::FunnelReach::Tailnet;
     let mut rows: Vec<(u16, Paragraph, Copy)> = Vec::new();
     if let Some(text) = notice {
@@ -705,27 +656,14 @@ fn render_active(
             None,
         ));
     }
-    if !withdrawn {
-        let qr_lines: Vec<Line> = render_qr(url)
-            .lines()
-            .map(|l| Line::styled(l.to_owned(), Style::default().fg(theme.text)))
-            .collect();
-        rows.push((
-            qr_lines.len() as u16,
-            Paragraph::new(qr_lines).alignment(Alignment::Center),
-            None,
-        ));
-    }
-    if !cfg!(feature = "web") {
-        rows.push((
-            API_ONLY_ROWS,
-            Paragraph::new(API_ONLY_NOTICE)
-                .style(dimmed)
-                .wrap(Wrap { trim: true })
-                .alignment(Alignment::Center),
-            None,
-        ));
-    }
+    rows.push((
+        API_ONLY_ROWS,
+        Paragraph::new(API_ONLY_NOTICE)
+            .style(dimmed)
+            .wrap(Wrap { trim: true })
+            .alignment(Alignment::Center),
+        None,
+    ));
     rows.push((1, Paragraph::new(""), None));
     if let Some(label) = active_url
         .label
@@ -772,30 +710,7 @@ fn render_active(
         rows.push((1, labeled("Passphrase: ", value, style), copy));
     }
 
-    let mut total: u16 = rows.iter().map(|(h, _, _)| h).sum();
-    // Drawn only when it fits, so a short terminal drops it before the QR code.
-    if let Some(text) = handoff_line(*mode, url, !withdrawn) {
-        let line = Line::from(text);
-        let height = crate::tui::components::text::wrapped_line_count(
-            &line,
-            content.width.saturating_sub(2),
-        ) as u16
-            + 1;
-        if total + height <= content.height {
-            total += height;
-            rows.insert(
-                0,
-                (
-                    height,
-                    Paragraph::new(line)
-                        .style(dimmed)
-                        .wrap(Wrap { trim: true })
-                        .alignment(Alignment::Center),
-                    None,
-                ),
-            );
-        }
-    }
+    let total: u16 = rows.iter().map(|(h, _, _)| h).sum();
     let top_pad = Constraint::Length(content.height.saturating_sub(total) / 2);
     let constraints = std::iter::once(top_pad)
         .chain(rows.iter().map(|(h, _, _)| Constraint::Length(*h)))
@@ -967,7 +882,7 @@ fn render_help_overlay(
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(theme.border))
-        .title(format!(" {} help ", view_title()))
+        .title(format!(" {VIEW_TITLE} help "))
         .title_style(heading);
     let inner = block.inner(dialog_area);
     frame.render_widget(block, dialog_area);
@@ -1191,7 +1106,6 @@ mod tests {
         use crate::server::tunnel::FunnelReach;
         let loopback = "http://127.0.0.1:8080/?token=t";
         let funnel = "https://host.tailnet.ts.net/?token=t";
-        let qr = draws_qr;
         // (Funnel state, the URL serve.url leads with)
         for (reach, url) in [
             (FunnelReach::Lost, loopback),
@@ -1228,11 +1142,7 @@ mod tests {
                     "{reach:?} at {width}: {screen}"
                 );
                 assert!(screen.contains(url), "{reach:?} at {width}: {screen}");
-                assert_eq!(
-                    qr(&buf),
-                    notice.is_none() && cfg!(feature = "web"),
-                    "{reach:?} at {width}"
-                );
+                assert!(!draws_qr(&buf), "{reach:?} at {width}");
             }
         }
     }
@@ -1274,11 +1184,7 @@ mod tests {
             }
             assert!(screen.contains(shown), "{reach:?}: {screen}");
             assert!(!screen.contains("Funnel is off"), "{reach:?}: {screen}");
-            assert_eq!(
-                draws_qr(&buf),
-                !notice && cfg!(feature = "web"),
-                "{reach:?}"
-            );
+            assert!(!draws_qr(&buf), "{reach:?}");
         }
     }
 

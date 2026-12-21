@@ -395,9 +395,6 @@ fn held_work_leaves_keys_clicks_ticks_and_render_usable() {
                 for expected in ["https://host.tailnet.ts.net/", "running daemon phrase"] {
                     assert!(mouse.copies.iter().any(|((_, value), _)| value == expected));
                 }
-                if cfg!(feature = "web") {
-                    assert!(text.chars().any(|cell| matches!(cell, '▀' | '▄' | '█')));
-                }
             }
             let close_hint = if matches!(held, Held::Active | Held::Restart) {
                 "Esc: close"
