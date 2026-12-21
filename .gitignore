@@ -8,6 +8,7 @@ node_modules/
 .venv/
 # Documentation build output
 /book/
+/notes/
 
 # Website build output
 /dist/
