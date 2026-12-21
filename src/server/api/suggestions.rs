@@ -213,13 +213,7 @@ pub async fn get_suggestions(State(state): State<Arc<AppState>>) -> impl IntoRes
         Ok(Ok((mut snapshot, links))) => {
             let started = {
                 let instances = state.instances.read().await;
-                // Same visibility as the CityHall session list: terminal sessions stay hidden.
-                suggestions::started_sessions(
-                    &links,
-                    instances
-                        .iter()
-                        .filter(|inst| !state.cityhall_mode || inst.is_structured()),
-                )
+                suggestions::started_sessions(&links, instances.iter())
             };
             suggestions::attach_started(&mut snapshot, &started);
             suggestions::attach_refreshing(&mut snapshot, &refreshing);

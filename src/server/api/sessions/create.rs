@@ -255,7 +255,7 @@ pub(super) async fn resolve_canonical_fork_seed(
                 )
             })?
             .map_err(|error| {
-                super::lifecycle::lifecycle_rejection(state, &error).unwrap_or_else(|| {
+                super::lifecycle::lifecycle_rejection(&error).unwrap_or_else(|| {
                     api_error(
                         StatusCode::SERVICE_UNAVAILABLE,
                         "fork_source_unavailable",
@@ -555,9 +555,7 @@ async fn missing_structured_adapter(body: &CreateSessionBody, profile: &str) -> 
 
 /// True iff the agent can run a structured (ACP) session in this project: a
 /// built-in ACP agent in the registry, or a custom tool with a valid
-/// `agent_acp_cmd`. Mirrors the post-build capability check (below) so
-/// CityHall mode can reject a non-ACP agent up front instead of letting the
-/// session silently downgrade to the terminal view. See #7.
+/// `agent_acp_cmd`. Mirrors the post-build capability check (below).
 pub(crate) fn agent_is_acp_capable(
     profile: &str,
     project_path: &std::path::Path,
@@ -731,15 +729,6 @@ pub async fn cancel_creation(
     if state.read_only {
         return crate::server::api::read_only_response();
     }
-    // A creation publishes its id and its Reserving event before it writes the
-    // row, so the stored-row check cannot see it and would refuse the cancel
-    // with 403. In CityHall mode that creation is this client's own, and
-    // therefore structured by policy, so cancelling it stays in policy.
-    if !state.session_service.has_active_creation(&id) {
-        if let Some(response) = cityhall_block_non_structured(&state, &id).await {
-            return response;
-        }
-    }
     if state.session_service.cancel_creation(&id) {
         tracing::info!(target: "session.create", session = %id, "creation cancelled");
         // The acknowledgement is a mutation response like any other, so the
@@ -772,9 +761,6 @@ pub async fn creation_outcome(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> axum::response::Response {
-    if let Some(response) = cityhall_block_non_structured(&state, &id).await {
-        return response;
-    }
     // A create registers before it adds its row and drops the registration only after the row
     // leaves Creating, so: Creating, then unregistered, then still Creating is an orphan.
     let creating = || async {
@@ -887,9 +873,6 @@ pub async fn review_creation_trust(
 ) -> axum::response::Response {
     if state.read_only {
         return crate::server::api::read_only_response();
-    }
-    if state.cityhall_mode {
-        return crate::server::api::cityhall_response();
     }
     let Json(body) = match body {
         Ok(body) => body,
@@ -1164,52 +1147,6 @@ pub(crate) fn run_create_hooks(
     Ok(())
 }
 
-/// CityHall structured-target gate for per-session lifecycle / metadata routes.
-/// CityHall only ever creates structured sessions and `list_sessions` hides
-/// everything else, so a mutation must refuse any non-structured target (or an
-/// unknown id): otherwise a locked-down client could enumerate a pre-existing
-/// plain/terminal session (from the TUI, `aoe add`, or another client on the
-/// same daemon) and respawn it (re-running its stored `command_override` host
-/// binary via `build_host_command`), destroy it, or edit it. Returns the
-/// canonical CityHall 403 (never a 404, so the mode does not leak which ids
-/// exist); `None` in normal mode or for a genuine structured target. See #7.
-pub(crate) async fn cityhall_block_non_structured(
-    state: &AppState,
-    id: &str,
-) -> Option<axum::response::Response> {
-    if !state.cityhall_mode {
-        return None;
-    }
-    let is_structured_target = state
-        .instances
-        .read()
-        .await
-        .iter()
-        .find(|i| i.id == id)
-        .is_some_and(|i| i.is_structured());
-    (!is_structured_target).then(crate::server::api::cityhall_response)
-}
-
-/// Plural [`cityhall_block_non_structured`]: refuse unless EVERY id resolves to
-/// a structured session this mode created. Used by multi-session teardown
-/// (`delete_workspace`), which acts on all ids, not just the owner. See #7.
-pub(super) async fn cityhall_block_any_non_structured(
-    state: &AppState,
-    ids: &[String],
-) -> Option<axum::response::Response> {
-    if !state.cityhall_mode {
-        return None;
-    }
-    let instances = state.instances.read().await;
-    let all_structured = ids.iter().all(|id| {
-        instances
-            .iter()
-            .find(|i| &i.id == id)
-            .is_some_and(|i| i.is_structured())
-    });
-    (!all_structured).then(crate::server::api::cityhall_response)
-}
-
 /// Query params for `POST /api/sessions`. `wait=ready` blocks the response
 /// until the new session's status leaves `Starting` (or a bounded timeout
 /// elapses), so a caller that sends a message immediately after create
@@ -1305,7 +1242,6 @@ pub(super) async fn claim_suggestion_link(
         return Ok(None);
     };
     let instances = Arc::clone(&state.instances);
-    let cityhall = state.cityhall_mode;
     let starting = crate::plugin::suggestions::mark_starting(session_id);
     let (item, claim_id) = (origin.clone(), session_id.to_owned());
     let auto_start = auto_start.cloned();
@@ -1349,15 +1285,9 @@ pub(super) async fn claim_suggestion_link(
             }
             Ok::<_, rusqlite::Error>(claim)
         })?;
-        // The holder's id is named only to a caller that can see that Session, by
-        // the rule the Suggestions feed and the session list use. One still being
-        // created has no row to judge, so CityHall is not told its id.
         let visible = match &claim {
-            Claim::Won => true,
-            Claim::Starting(_) => !cityhall,
-            Claim::Session(id) => rows
-                .iter()
-                .any(|i| i.id == *id && (!cityhall || i.is_structured())),
+            Claim::Won | Claim::Starting(_) => true,
+            Claim::Session(id) => rows.iter().any(|i| i.id == *id),
         };
         Ok::<_, rusqlite::Error>((claim, visible, source_url))
     })
@@ -1731,7 +1661,7 @@ pub(crate) async fn create_session_with(
             return api_error(StatusCode::BAD_REQUEST, code, error.to_string());
         }
     };
-    if sandbox_omitted && !state.cityhall_mode {
+    if sandbox_omitted {
         let profile = body.profile.clone().unwrap_or(default_profile.clone());
         let path = std::path::PathBuf::from(&body.path);
         body.sandbox = match tokio::task::spawn_blocking(move || {
@@ -1752,73 +1682,6 @@ pub(crate) async fn create_session_with(
         };
     }
 
-    if state.cityhall_mode {
-        // CityHall derives execution and outbound effects from operator policy.
-        if body
-            .fork_session_id
-            .as_deref()
-            .is_some_and(|id| !id.trim().is_empty())
-        {
-            return (
-                StatusCode::FORBIDDEN,
-                crate::daemon::ApiErrorCode::CityhallMode.header(),
-            )
-                .into_response();
-        }
-        let projects = crate::session::projects::load_merged(&default_profile).unwrap_or_default();
-        if projects.is_empty() {
-            return api_error(
-                StatusCode::BAD_REQUEST,
-                "cityhall_no_projects",
-                "CityHall mode requires at least one configured project",
-            );
-        }
-        body.scratch = false;
-        body.callback_url = None;
-        body.command_override = String::new();
-        body.extra_args = String::new();
-        body.extra_env = Vec::new();
-        body.hook_env = Vec::new();
-        body.yolo_mode = false;
-        body.worktree_enabled = false;
-        body.worktree_branch = None;
-        body.create_new_branch = false;
-        body.base_branch = None;
-        body.sandbox = false;
-        body.sandbox_image = None;
-        body.pull_latest_image = false;
-        // Hook approval and skipping setup remain operator-owned.
-        body.trust_hooks = None;
-        body.trust_review = None;
-        body.skip_on_create = false;
-        // Registry order selects the primary project.
-        let mut paths = projects.into_iter().map(|p| p.path);
-        body.path = paths.next().unwrap();
-        body.extra_repo_paths = paths.collect();
-        body.workspace = false;
-        // CityHall owns the view, so the caller cannot leave it unset and have it fall back.
-        body.view = Some(crate::session::View::Structured);
-        // Fork and import resume an existing agent session and would bypass the
-        // server-derived path and ACP gate, so they are not honored here.
-        body.fork_from = None;
-        body.import_acp_session_id = None;
-        let profile = body
-            .profile
-            .clone()
-            .unwrap_or_else(|| default_profile.clone());
-        if !agent_is_acp_capable(
-            &profile,
-            std::path::Path::new(&body.path),
-            &body.tool,
-            body.agent_name.as_deref(),
-        ) {
-            return api_error(
-                StatusCode::BAD_REQUEST,
-                "cityhall_agent_not_acp",
-                "CityHall mode requires an ACP-capable agent",
-            );
-        }
-    }
     let _creation_profile = state
         .session_service
         .claim_creation_profile(body.profile.as_deref().unwrap_or(&default_profile));
@@ -2096,8 +1959,7 @@ pub(crate) async fn create_session_with(
     }
 
     // Operator agent allowlist (#3241), answered here rather than failing at
-    // spawn. Applies outside CityHall too, whose create path only proves the
-    // agent is ACP-capable, not that the operator permits it. Placed after the
+    // spawn. Placed after the
     // tool-identity check so an unknown agent reports a 400 about the request
     // rather than a 403 about policy, and gated on the session actually running
     // ACP, since terminal sessions are out of scope.
@@ -2143,21 +2005,14 @@ pub(crate) async fn create_session_with(
     // A sub-session defaults to its parent's group; an explicit group wins.
     if let Some(parent_id) = body.parent_session_id.as_deref() {
         // The parent must be a live session in the profile this one is created in, as
-        // the CLI resolves it; the sidebar links parents by (profile, id). CityHall
-        // answers a terminal parent like a missing one, so the mode does not reveal
-        // which ids exist.
+        // the CLI resolves it; the sidebar links parents by (profile, id).
         let profile = body.profile.as_deref().unwrap_or(&default_profile);
         let parent = state
             .instances
             .read()
             .await
             .iter()
-            .find(|i| {
-                i.id == parent_id
-                    && i.source_profile == profile
-                    && !i.is_trashed()
-                    && (!state.cityhall_mode || i.is_structured())
-            })
+            .find(|i| i.id == parent_id && i.source_profile == profile && !i.is_trashed())
             .cloned();
         let Some(parent) = parent else {
             return api_error(
@@ -2737,11 +2592,9 @@ pub async fn create_session_progress(
     }
     // A create registers before it adds its row and drops the registration only after the row
     // leaves Creating, so: Creating, then unregistered, then still Creating is an orphan.
-    // CityHall hides terminal rows, so it can't tell their orphans apart either.
     let creating = || async {
-        find_by_idempotency_key(&state.instances.read().await, &key).is_some_and(|row| {
-            row.status == Status::Creating && (!state.cityhall_mode || row.is_structured())
-        })
+        find_by_idempotency_key(&state.instances.read().await, &key)
+            .is_some_and(|row| row.status == Status::Creating)
     };
     if creating().await && !state.create_progress.is_registered(&key) && creating().await {
         return crate::server::api::api_error_with_code_header(

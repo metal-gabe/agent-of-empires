@@ -340,7 +340,6 @@ impl ServeDaemon {
         cmd.env("HOME", daemon.home.path());
         cmd.env("XDG_CONFIG_HOME", daemon.home.path().join(".config"));
         cmd.env_remove("AOE_SERVE_PASSPHRASE");
-        cmd.env_remove("AOE_CITYHALL_MODE");
         cmd.env_remove("AGENT_OF_EMPIRES_DEBUG");
 
         daemon.child = Some(cmd.spawn().expect("spawn aoe serve"));

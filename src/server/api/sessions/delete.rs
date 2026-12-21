@@ -56,9 +56,6 @@ async fn purge_session_artifacts_inner(
     #[cfg(test)] observe: PurgeObserver<'_>,
 ) -> anyhow::Result<PurgeOutcome> {
     use crate::session::deletion::{DeletionDisposition, PurgeTransaction};
-    if state.cityhall_mode && !instance.is_structured() {
-        anyhow::bail!(super::lifecycle::LifecycleTargetError::CityHall);
-    }
     if body.expected_trash && !instance.is_trashed() {
         return Ok(PurgeOutcome::Kept {
             messages: vec!["Session was restored before trash purge".into()],
@@ -649,7 +646,6 @@ pub(crate) async fn reconcile_worktree_paths(
         };
         let worker_state = state.clone();
         let worker_id = id.clone();
-        let cityhall = state.cityhall_mode;
         let result = tokio::task::spawn_blocking(move || -> anyhow::Result<()> {
             let _identity = crate::session::acquire_session_identity_lock()?;
             anyhow::ensure!(!profile.is_empty(), "session has no source profile");
@@ -661,9 +657,6 @@ pub(crate) async fn reconcile_worktree_paths(
             let Some(mut row) = store.load()?.into_iter().find(|row| row.id == worker_id) else {
                 return Ok(());
             };
-            if cityhall && !row.is_structured() {
-                anyhow::bail!(super::lifecycle::LifecycleTargetError::CityHall);
-            }
             crate::session::worktree_reconcile::reconcile_and_persist_locked(
                 &store,
                 &mut row,
@@ -721,9 +714,6 @@ pub(crate) async fn reconcile_trashed_worktrees(
             let Some(row) = rows.iter().find(|row| row.id == id && row.is_trashed()) else {
                 continue;
             };
-            if state.cityhall_mode && !row.is_structured() {
-                continue;
-            }
             row.source_profile.clone()
         };
         let worker_state = state.clone();
@@ -924,9 +914,6 @@ pub async fn delete_session(
             .runtime
             .purge_namespace_lease(&state.profile_namespace)
             .await;
-        if let Some(response) = cityhall_block_non_structured(&state, &id).await {
-            return response;
-        }
         let Some(submission) = state
             .session_service
             .prompt_submission_for_session(&id)
@@ -977,7 +964,7 @@ pub async fn delete_session(
         {
             Ok(Ok(instance)) => instance,
             Ok(Err(error)) => {
-                if let Some(response) = super::lifecycle::lifecycle_rejection(&state, &error) {
+                if let Some(response) = super::lifecycle::lifecycle_rejection(&error) {
                     return response;
                 }
                 return StatusCode::SERVICE_UNAVAILABLE.into_response();
@@ -996,7 +983,7 @@ pub async fn delete_session(
         let outcome = match result {
             Ok(outcome) => outcome,
             Err(error) => {
-                if let Some(response) = super::lifecycle::lifecycle_rejection(&state, &error) {
+                if let Some(response) = super::lifecycle::lifecycle_rejection(&error) {
                     return response;
                 }
                 if *state.canonical_health.read().await != crate::daemon::RuntimeHealth::Healthy {
@@ -1225,9 +1212,6 @@ pub async fn abandon_purge(
         .runtime
         .abandon_namespace_lease(&state.profile_namespace)
         .await;
-    if let Some(response) = cityhall_block_non_structured(&state, &id).await {
-        return response;
-    }
     let profile = {
         let rows = state.instances.read().await;
         let Some(row) = rows.iter().find(|row| row.id == id) else {
@@ -1246,7 +1230,6 @@ pub async fn abandon_purge(
     let persist_id = id.clone();
     let committed = tokio::task::spawn_blocking(move || -> anyhow::Result<Instance> {
         anyhow::ensure!(!profile.is_empty(), "Session has no source profile");
-        let cityhall = worker_state.cityhall_mode;
         let store =
             crate::server::session_store::NativeSessionStore::open(worker_state, &profile, None)?;
         let mut removed = None;
@@ -1257,10 +1240,6 @@ pub async fn abandon_purge(
                 .position(|row| row.id == persist_id)
                 .ok_or(LifecycleTargetError::Missing)?;
             let row = &rows[index];
-            anyhow::ensure!(
-                !cityhall || row.is_structured(),
-                LifecycleTargetError::CityHall
-            );
             if !row.lifecycle_reservation_is_owned(
                 LifecycleOperation::Purge,
                 body.expected_generation.get(),
@@ -1289,7 +1268,7 @@ pub async fn abandon_purge(
     let instance = match committed {
         Ok(Ok(instance)) => instance,
         Ok(Err(error)) => {
-            if let Some(response) = lifecycle_rejection(&state, &error) {
+            if let Some(response) = lifecycle_rejection(&error) {
                 return response;
             }
             tracing::error!(target: "http.api.sessions", session = %id, %error, "purge abandon commit failed");
@@ -1646,9 +1625,6 @@ pub async fn delete_workspace(
     let owner_id = session_ids[0].clone();
 
     // Structured mode must reject every foreign sibling before teardown.
-    if let Some(resp) = cityhall_block_any_non_structured(&state, &session_ids).await {
-        return resp;
-    }
 
     let owner_needs_dirty_check = body.delete_worktree && !body.force_delete;
 

@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 // Tokio's, so tests can drive overlapping checks on a paused clock.
 use tokio::time::Instant;
 
-use super::{api_error, api_error_with_code_header, cityhall_block, read_only_block};
+use super::{api_error, api_error_with_code_header, read_only_block};
 use crate::containers::image_pull::PullState;
 use crate::containers::image_update::{self, ImageCheck};
 use crate::containers::ContainerRuntime;
@@ -262,8 +262,6 @@ fn resolve_image(
 fn pull_blocked(state: &AppState, configured: &Configured) -> Option<&'static str> {
     if state.read_only {
         Some("read_only")
-    } else if state.cityhall_mode {
-        Some("cityhall")
     } else if !configured.allow_image_pull {
         Some("disabled")
     } else {
@@ -285,7 +283,7 @@ pub(crate) async fn create_pull_refusal(
     requested: Option<&str>,
     profile: Option<&str>,
 ) -> Option<Response> {
-    if let Some(resp) = read_only_block(state).or_else(|| cityhall_block(state)) {
+    if let Some(resp) = read_only_block(state) {
         return Some(resp);
     }
     let configured = match configured().await {
@@ -349,7 +347,7 @@ pub struct ImageStatusResponse {
     /// The id of the pull an outcome in `pull` is of, so a client can tell it from another's.
     #[serde(skip_serializing_if = "Option::is_none")]
     outcome_flight: Option<u64>,
-    /// `read_only`, `cityhall` or `disabled` when the dashboard can't pull; `pull_command` is
+    /// `read_only` or `disabled` when the dashboard can't pull; `pull_command` is
     /// then what to run instead.
     pull_blocked: Option<&'static str>,
     pull_command: String,
@@ -460,7 +458,7 @@ async fn pull_request(
     body: &[u8],
     takes_flight: bool,
 ) -> Result<(Configured, String, Option<u64>), Response> {
-    if let Some(resp) = read_only_block(state).or_else(|| cityhall_block(state)) {
+    if let Some(resp) = read_only_block(state) {
         return Err(resp);
     }
     let configured = configured().await?;
@@ -594,7 +592,7 @@ pub async fn sandbox_image_dismiss(
     State(state): State<Arc<AppState>>,
     body: Result<Json<ImageDismissBody>, JsonRejection>,
 ) -> Response {
-    if let Some(resp) = read_only_block(&state).or_else(|| cityhall_block(&state)) {
+    if let Some(resp) = read_only_block(&state) {
         return resp;
     }
     let digest = match body {

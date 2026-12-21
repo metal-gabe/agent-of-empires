@@ -86,20 +86,6 @@ pub(crate) async fn sandbox_without_its_container(
     crate::session::test_support::missing_container_runtime(home).0
 }
 
-/// Like [`build_test_app_state`] but with CityHall client mode on, so route
-/// tests can assert the mode's 403/400 guards fire (#7).
-pub fn build_test_app_state_cityhall(prior: Vec<Instance>) -> Arc<AppState> {
-    build_test_app_state_impl(
-        prior,
-        Vec::new(),
-        Vec::new(),
-        None,
-        true,
-        |_| {},
-        std::convert::identity,
-    )
-}
-
 /// Like [`build_test_app_state`] but seeds the DNS-rebinding allowlist and,
 /// optionally, a real auth token so tests can exercise `access_policy` and
 /// the router layering, including the before-auth ordering (#2735).
@@ -114,7 +100,6 @@ pub fn build_test_app_state_with_policy(
         allowed_hosts,
         allowed_origins,
         token,
-        false,
         |_| {},
         std::convert::identity,
     )
@@ -132,7 +117,6 @@ pub fn build_test_app_state_with_policy_configured(
         allowed_hosts,
         allowed_origins,
         token,
-        false,
         configure,
         std::convert::identity,
     )
@@ -147,7 +131,6 @@ pub fn build_test_app_state_configured(
         Vec::new(),
         Vec::new(),
         None,
-        false,
         configure,
         std::convert::identity,
     )
@@ -187,7 +170,6 @@ pub(crate) fn build_test_app_state_with_launcher(
         Vec::new(),
         Vec::new(),
         None,
-        false,
         |_| {},
         |s| s.with_launcher(launcher),
     )
@@ -198,7 +180,6 @@ pub(crate) fn build_test_app_state_impl(
     allowed_hosts: Vec<String>,
     allowed_origins: Vec<String>,
     token: Option<String>,
-    cityhall_mode: bool,
     configure: impl FnOnce(&mut AppState),
     customize: impl FnOnce(
         crate::acp::supervisor::Supervisor<crate::acp::supervisor::ChannelSink>,
@@ -211,10 +192,7 @@ pub(crate) fn build_test_app_state_impl(
         allowed_origins,
         token,
         None,
-        |state| {
-            state.cityhall_mode = cityhall_mode;
-            configure(state);
-        },
+        configure,
         customize,
     )
 }
@@ -267,7 +245,6 @@ pub(crate) fn build_test_app_state_impl_with_event_store(
         profile: "test".to_owned().into(),
         core_only: false,
         read_only: false,
-        cityhall_mode: false,
         instances,
         profile_namespace: Arc::new(RwLock::new(())),
         publication: Arc::new(RwLock::new(())),

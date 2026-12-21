@@ -305,15 +305,15 @@ pub fn discover_repo_config_source(project_path: &Path) -> Option<PathBuf> {
     Some(project_path.to_path_buf())
 }
 
-/// Global, then profile, then repo; CityHall overrides are re-pinned last.
+/// Global, then profile, then repo.
 pub fn resolve_config_with_repo(profile: &str, project_path: &Path) -> Result<Config> {
     let config = profile_config::resolve_config(profile)?;
-    let mut merged = match load_repo_config(&repo_config_source_path(project_path))? {
-        Some(repo_config) => merge_repo_config(config, &repo_config),
-        None => config,
-    };
-    profile_config::apply_cityhall_overrides(&mut merged);
-    Ok(merged)
+    Ok(
+        match load_repo_config(&repo_config_source_path(project_path))? {
+            Some(repo_config) => merge_repo_config(config, &repo_config),
+            None => config,
+        },
+    )
 }
 
 /// Like [`resolve_config_with_repo`], degrading a bad repo config to the
@@ -334,7 +334,7 @@ pub fn resolve_config_with_repo_source_or_warn(
     read: super::ReadFile,
 ) -> Config {
     let base = profile_config::resolve_config_or_warn_via(profile, read);
-    let mut merged = match load_repo_config_via(source, read) {
+    match load_repo_config_via(source, read) {
         Ok(Some(repo_config)) => merge_repo_config(base, &repo_config),
         Ok(None) => base,
         Err(e) => {
@@ -344,9 +344,7 @@ pub fn resolve_config_with_repo_source_or_warn(
             );
             base
         }
-    };
-    profile_config::apply_cityhall_overrides(&mut merged);
-    merged
+    }
 }
 
 /// Canonical path string, or the raw path when it cannot be canonicalized.

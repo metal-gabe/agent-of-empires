@@ -197,7 +197,7 @@ pub async fn agent_install_info(
     // A stopped container outranks the install setting: the screen offers to
     // start it even when installs are off. Only dashboards that can't respawn come first.
     let install_blocked = match install_block(&state) {
-        block @ Some(InstallBlock::ReadOnly | InstallBlock::Cityhall) => block,
+        block @ Some(InstallBlock::ReadOnly) => block,
         _ if managed => managed_by,
         _ if instance.is_sandboxed() && !container_running(&id).await => {
             Some(InstallBlock::ContainerNotRunning)
@@ -231,7 +231,6 @@ pub async fn agent_install_info(
 #[serde(rename_all = "snake_case")]
 pub enum InstallBlock {
     ReadOnly,
-    Cityhall,
     SettingOff,
     ContainerNotRunning,
     /// aoe installs its own copy when the Session starts.
@@ -265,8 +264,6 @@ fn managed_block() -> InstallBlock {
 fn install_block(state: &AppState) -> Option<InstallBlock> {
     if state.read_only {
         Some(InstallBlock::ReadOnly)
-    } else if state.cityhall_mode {
-        Some(InstallBlock::Cityhall)
     } else if !crate::session::Config::load_or_warn()
         .acp
         .allow_agent_install
@@ -289,7 +286,6 @@ fn install_gate(state: &AppState) -> Result<(), Response> {
 fn refusal(block: InstallBlock, adapter: Option<&str>) -> Response {
     match block {
         InstallBlock::ReadOnly => crate::server::api::read_only_response(),
-        InstallBlock::Cityhall => crate::server::api::cityhall_response(),
         InstallBlock::SettingOff => api_error(
             StatusCode::FORBIDDEN,
             "install_disabled",
@@ -539,10 +535,6 @@ mod tests {
         assert_eq!(get("missing").await.0, StatusCode::NOT_FOUND);
 
         // `install_allowed` is false exactly where `install-agent` refuses.
-        let cityhall = crate::server::test_support::build_test_app_state_cityhall(vec![
-            session("opencode", "opencode", None, false),
-            session("sandboxed", "claude", None, true),
-        ]);
         let read_only = crate::server::test_support::build_test_app_state_configured(
             vec![
                 session("opencode", "opencode", None, false),
@@ -567,20 +559,6 @@ mod tests {
                 Some("container_not_running"),
             ),
             ("setting on", true, state.clone(), "opencode", None),
-            (
-                "CityHall",
-                true,
-                cityhall.clone(),
-                "opencode",
-                Some("cityhall"),
-            ),
-            (
-                "CityHall, stopped container",
-                true,
-                cityhall,
-                "sandboxed",
-                Some("cityhall"),
-            ),
             (
                 "read-only",
                 true,

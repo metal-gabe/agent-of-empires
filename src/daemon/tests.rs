@@ -26,7 +26,6 @@ async fn native_admission_preserves_degraded_reads_without_relaxing_identity() {
         local_owner: true,
         profiles: vec!["healthy".into()],
         read_only: false,
-        cityhall_mode: false,
         health: RuntimeHealth::Degraded {
             code: ReloadFailureCode::ProfileData,
             profiles: vec!["damaged".into()],

@@ -288,7 +288,6 @@ async fn committed_structured_purge_releases_admission_exclusion_before_retireme
             Vec::new(),
             Vec::new(),
             None,
-            false,
             |_| {},
             |supervisor| {
                 supervisor
@@ -606,21 +605,6 @@ async fn canonical_fork_refusals_do_not_create_sessions() -> anyhow::Result<()> 
             .collect::<Vec<_>>(),
         vec![id.as_str()]
     );
-    let cityhall = crate::server::test_support::build_test_app_state_cityhall(vec![source]);
-    for parent in [id.as_str(), "missing-parent"] {
-        let response = request(
-            cityhall.clone(),
-            serde_json::json!({
-                "path": project.path(), "tool": "claude", "fork_session_id": parent,
-            }),
-        )
-        .await;
-        assert_eq!(response.status(), StatusCode::FORBIDDEN);
-        assert_eq!(
-            crate::daemon::ApiErrorCode::from_headers(response.status(), response.headers(), false),
-            Some(crate::daemon::ApiErrorCode::CityhallMode)
-        );
-    }
     Ok(())
 }
 
@@ -693,29 +677,20 @@ async fn auxiliary_ensure_returns_the_pane_it_prepared() -> anyhow::Result<()> {
 #[serial_test::serial]
 async fn tool_ensure_refuses_restricted_or_degraded_runtime() {
     let _home = crate::session::test_support::isolate_app_dir();
-    for (read_only, cityhall, degraded, status, code) in [
+    for (read_only, degraded, status, code) in [
         (
             true,
-            false,
             false,
             StatusCode::FORBIDDEN,
             Some(crate::daemon::ApiErrorCode::ReadOnly),
         ),
-        (
-            false,
-            true,
-            false,
-            StatusCode::FORBIDDEN,
-            Some(crate::daemon::ApiErrorCode::CityhallMode),
-        ),
-        (false, false, true, StatusCode::SERVICE_UNAVAILABLE, None),
+        (false, true, StatusCode::SERVICE_UNAVAILABLE, None),
     ] {
         let row = Instance::new("denied tool", "/unused-tool-project");
         let id = row.id.clone();
         let state =
             crate::server::test_support::build_test_app_state_configured(vec![row], |state| {
                 state.read_only = read_only;
-                state.cityhall_mode = cityhall;
             });
         if degraded {
             *state.canonical_health.write().await = crate::daemon::RuntimeHealth::Degraded {
@@ -1504,7 +1479,6 @@ async fn lifecycle_requests_reject_a_peer_reservation_without_acknowledging_it(
 async fn restart_refusal_preserves_authoritative_launch_fields() -> anyhow::Result<()> {
     for refusal in [
         "read_only",
-        "cityhall",
         "degraded",
         "reserved",
         "profile_collision",
@@ -1615,10 +1589,7 @@ async fn restart_refusal_preserves_authoritative_launch_fields() -> anyhow::Resu
         };
         let state = crate::server::test_support::build_test_app_state_configured(
             vec![row.clone()],
-            |state| {
-                state.read_only = refusal == "read_only";
-                state.cityhall_mode = refusal == "cityhall";
-            },
+            |state| state.read_only = refusal == "read_only",
         );
         let storage = Storage::new("receipt", state.file_watch.clone())?;
         storage.update(|rows, _| {
@@ -4043,26 +4014,22 @@ async fn abandon_purge_requires_current_ownership_without_waiting_for_teardown(
 
 #[tokio::test]
 #[serial_test::serial]
-async fn pin_selector_refuses_busy_namespace_and_hidden_exact_ids() -> anyhow::Result<()> {
+async fn pin_selector_refuses_busy_namespace_and_unknown_ids() -> anyhow::Result<()> {
     use crate::daemon::{ERROR_CODE_HEADER, RUNTIME_EPOCH_HEADER};
     use crate::server::test_support;
     use tower::ServiceExt;
 
     let _home = crate::session::test_support::isolate_app_dir();
-    let mut hidden = Instance::new("Hidden terminal", "/tmp/hidden-pin");
-    hidden.view = crate::session::View::Terminal;
-    hidden.source_profile = "main".into();
-    let mut visible = Instance::new(&hidden.id, "/tmp/visible-pin");
+    let mut visible = Instance::new("Visible pin", "/tmp/visible-pin");
     visible.view = crate::session::View::Structured;
     visible.source_profile = "main".into();
-    let rows = vec![hidden.clone(), visible.clone()];
+    let rows = vec![visible.clone()];
     test_support::seed_instances_on_disk_for_test("main", rows.clone());
-    let state = test_support::build_test_app_state_with_policy_configured(
+    let state = test_support::build_test_app_state_with_policy(
         rows,
         vec!["localhost".into()],
         Vec::new(),
         None,
-        |state| state.cityhall_mode = true,
     );
     test_support::refresh_canonical_metadata_for_test(&state).await;
     let baseline = state.runtime.publish(&state).await?.value.cursor.clone();
@@ -4102,20 +4069,18 @@ async fn pin_selector_refuses_busy_namespace_and_hidden_exact_ids() -> anyhow::R
     drop(held);
 
     let absent = serde_json::to_vec(&crate::daemon::SessionLookupError::NotFound)?;
-    for selector in [hidden.id.as_str(), "not-found"] {
-        let response = app.clone().oneshot(scoped(selector)).await?;
-        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
-        assert_eq!(
-            response.headers()[ERROR_CODE_HEADER],
-            "pin_selection_refused"
-        );
-        assert_eq!(
-            axum::body::to_bytes(response.into_body(), 1024)
-                .await?
-                .as_ref(),
-            absent
-        );
-    }
+    let response = app.clone().oneshot(scoped("not-found")).await?;
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        response.headers()[ERROR_CODE_HEADER],
+        "pin_selection_refused"
+    );
+    assert_eq!(
+        axum::body::to_bytes(response.into_body(), 1024)
+            .await?
+            .as_ref(),
+        absent
+    );
     let storage = Storage::open_unwatched("main")?;
     assert!(storage.load()?.iter().all(|row| !row.is_pinned()));
     assert_eq!(state.runtime.publish(&state).await?.value.cursor, baseline);
@@ -4512,7 +4477,6 @@ mod artifact_route {
         let _tmp = isolate_app_dir();
         let id = format!("art-{}", uuid::Uuid::new_v4());
         let dir = crate::session::artifacts::session_artifact_dir(&id).unwrap();
-        let state = crate::server::test_support::build_test_app_state(Vec::new());
 
         // (file name, bytes, content type, expected Content-Disposition)
         let cases: [(&str, &[u8], &str, Option<&str>); 3] = [
@@ -4533,12 +4497,9 @@ mod artifact_route {
 
         for (name, bytes, content_type, disposition) in cases {
             std::fs::write(dir.join(name), bytes).unwrap();
-            let resp = serve_session_artifact(
-                State(std::sync::Arc::clone(&state)),
-                AxumPath((id.clone(), name.to_string())),
-            )
-            .await
-            .into_response();
+            let resp = serve_session_artifact(AxumPath((id.clone(), name.to_string())))
+                .await
+                .into_response();
             assert_eq!(resp.status(), StatusCode::OK, "{name}");
             assert_eq!(
                 resp.headers().get(header::CONTENT_TYPE).unwrap(),
@@ -4566,13 +4527,9 @@ mod artifact_route {
         let _tmp = isolate_app_dir();
         let id = format!("art-{}", uuid::Uuid::new_v4());
         crate::session::artifacts::session_artifact_dir(&id).unwrap();
-        let state = crate::server::test_support::build_test_app_state(Vec::new());
-        let resp = serve_session_artifact(
-            State(state),
-            AxumPath((id, "../../../../etc/hosts".to_string())),
-        )
-        .await
-        .into_response();
+        let resp = serve_session_artifact(AxumPath((id, "../../../../etc/hosts".to_string())))
+            .await
+            .into_response();
         assert_eq!(resp.status(), StatusCode::NOT_FOUND);
         let body = to_bytes(resp.into_body(), 1024).await.unwrap();
         assert!(body.is_empty(), "unexpected body: {body:?}");
@@ -6914,12 +6871,8 @@ mod open_file {
     use axum::extract::Query;
     use axum::http::header;
 
-    fn state_for(inst: Instance, cityhall: bool) -> Arc<crate::server::AppState> {
-        if cityhall {
-            crate::server::test_support::build_test_app_state_cityhall(vec![inst])
-        } else {
-            crate::server::test_support::build_test_app_state(vec![inst])
-        }
+    fn state_for(inst: Instance) -> Arc<crate::server::AppState> {
+        crate::server::test_support::build_test_app_state(vec![inst])
     }
 
     fn single_repo(dir: &std::path::Path) -> Instance {
@@ -6976,7 +6929,7 @@ mod open_file {
         std::fs::create_dir(dir.path().join("sub")).unwrap();
         std::fs::write(dir.path().join("a.txt"), "a").unwrap();
         let absolute = dir.path().join("a.txt");
-        let state = state_for(single_repo(dir.path()), false);
+        let state = state_for(single_repo(dir.path()));
 
         // (path, repo, status)
         for (path, repo, status) in [
@@ -6995,11 +6948,6 @@ mod open_file {
         assert_eq!(
             get(&state, "missing", "a.txt", None).await.status(),
             StatusCode::NOT_FOUND
-        );
-        let cityhall = state_for(single_repo(dir.path()), true);
-        assert_eq!(
-            get(&cityhall, "raw", "a.txt", None).await.status(),
-            StatusCode::FORBIDDEN
         );
     }
 
@@ -7020,7 +6968,7 @@ mod open_file {
         std::fs::create_dir(dir.path().join("sub")).unwrap();
         let page = dir.path().join("sub/page.html");
         std::fs::write(&page, "<script>alert(1)</script>").unwrap();
-        let state = state_for(single_repo(dir.path()), false);
+        let state = state_for(single_repo(dir.path()));
         let tool_call = crate::acp::state::ToolCall {
             prompt: None,
             id: "t1".to_string(),
@@ -7068,13 +7016,6 @@ mod open_file {
                 .await
                 .status(),
             StatusCode::NOT_FOUND
-        );
-        let cityhall = state_for(single_repo(dir.path()), true);
-        assert_eq!(
-            get_session_file(&cityhall, "raw", "sub/page.html", true)
-                .await
-                .status(),
-            StatusCode::FORBIDDEN
         );
     }
 }
@@ -9580,7 +9521,6 @@ async fn creation_progress_http_preserves_web_access_and_hides_unix_owner_entrie
         vec!["localhost".into()],
         vec![],
         Some("progress-test-token".into()),
-        false,
         |_| {},
         |supervisor| supervisor,
     );
@@ -10172,55 +10112,28 @@ fn only_a_local_owner_sees_why_the_latest_image_pull_failed() {
 #[tokio::test]
 async fn create_refuses_pull_latest_image_when_it_cannot_pull() {
     use axum::http::StatusCode;
-    // None: CityHall strips the operator-owned Sandbox fields, the pull included.
-    for (label, sandbox, cityhall, allow_image_pull, expected) in [
+    for (label, sandbox, allow_image_pull, status, code) in [
         (
             "unsandboxed",
             false,
-            false,
             true,
-            Some((StatusCode::BAD_REQUEST, "validation_failed")),
+            StatusCode::BAD_REQUEST,
+            "validation_failed",
         ),
         (
             "pull gate off",
             true,
             false,
-            false,
-            Some((StatusCode::FORBIDDEN, "pull_disabled")),
+            StatusCode::FORBIDDEN,
+            "pull_disabled",
         ),
-        ("cityhall", true, true, true, None),
     ] {
         let _home = crate::session::test_support::isolate_app_dir();
         crate::session::config::update_config(|config| {
             config.sandbox.allow_image_pull = allow_image_pull;
         })
         .unwrap();
-        let project = tempfile::tempdir().unwrap();
-        // CityHall forces Structured view, so its create needs an adapter the host may lack.
-        let _adapter =
-            cityhall.then(crate::session::test_support::stub_claude_adapter_on_agent_path);
-        if cityhall {
-            crate::session::projects::add(
-                "default",
-                crate::session::ProjectScope::Global,
-                crate::session::Project::new(
-                    "cityhall",
-                    project.path().to_string_lossy(),
-                    crate::session::ProjectScope::Global,
-                ),
-                false,
-            )
-            .unwrap();
-        }
-        let state = crate::server::test_support::build_test_app_state_impl(
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-            None,
-            cityhall,
-            |_| {},
-            |supervisor| supervisor,
-        );
+        let state = crate::server::test_support::build_test_app_state(Vec::new());
         let (got, body) = post_create(
             &state,
             serde_json::json!({
@@ -10229,21 +10142,12 @@ async fn create_refuses_pull_latest_image_when_it_cannot_pull() {
             }),
         )
         .await;
-        match expected {
-            Some((status, code)) => {
-                assert_eq!(
-                    (got, body["error"].as_str()),
-                    (status, Some(code)),
-                    "{label}: {body}"
-                );
-                assert!(state.instances.read().await.is_empty(), "{label}");
-            }
-            // Only a failure inside the spawn carries a stage.
-            None => assert!(
-                body.get("error").is_none() || body["stage"].is_string(),
-                "{label}: {got} {body}"
-            ),
-        }
+        assert_eq!(
+            (got, body["error"].as_str()),
+            (status, Some(code)),
+            "{label}: {body}"
+        );
+        assert!(state.instances.read().await.is_empty(), "{label}");
     }
     // An allowed create would spawn a real pull, so check its gate directly.
     let _home = crate::session::test_support::isolate_app_dir();
@@ -10312,7 +10216,6 @@ async fn create_rejects_hook_env_without_sandbox() {
         Vec::new(),
         Vec::new(),
         None,
-        false,
         |_| {},
         |supervisor| supervisor,
     );
@@ -10341,7 +10244,6 @@ async fn create_names_the_remote_hold_on_a_dev_plugin_agent() {
         Vec::new(),
         Vec::new(),
         None,
-        false,
         |_| {},
         |supervisor| supervisor,
     );
@@ -10422,7 +10324,6 @@ async fn create_refuses_an_agent_whose_featured_plugin_is_missing() {
         Vec::new(),
         Vec::new(),
         None,
-        false,
         |_| {},
         |supervisor| supervisor,
     );
@@ -10488,7 +10389,6 @@ async fn create_rejects_blank_or_oversized_initial_prompt() {
         Vec::new(),
         Vec::new(),
         None,
-        false,
         |_| {},
         |supervisor| supervisor,
     );
@@ -10545,7 +10445,6 @@ async fn create_persists_initial_prompt_as_pending_turn() {
         Vec::new(),
         Vec::new(),
         None,
-        false,
         |state| {
             state.profile = std::sync::RwLock::new(crate::session::config::effective_profile(""));
             state.plugin_host = Some(host);
@@ -10631,19 +10530,6 @@ pub(crate) async fn suggestion_state() -> (
     ),
     std::sync::Arc<AppState>,
 ) {
-    suggestion_state_in(false).await
-}
-
-async fn suggestion_state_in(
-    cityhall: bool,
-) -> (
-    (
-        crate::session::test_support::AppDirGuard,
-        tempfile::TempDir,
-        crate::plugin::ReloadRegistryOnDrop,
-    ),
-    std::sync::Arc<AppState>,
-) {
     let home = crate::session::test_support::isolate_app_dir();
     let adapter = crate::session::test_support::stub_claude_adapter_on_agent_path();
     crate::session::purge_owners::initialize(&crate::session::get_app_dir().unwrap()).unwrap();
@@ -10672,11 +10558,9 @@ async fn suggestion_state_in(
         Vec::new(),
         Vec::new(),
         None,
-        false,
         |state| {
             state.profile = std::sync::RwLock::new(crate::session::config::effective_profile(""));
             state.plugin_host = Some(host);
-            state.cityhall_mode = cityhall;
         },
         |supervisor| supervisor.with_launcher(launcher),
     );
@@ -10832,7 +10716,6 @@ async fn start_creates_the_session_from_the_preset_and_links_it() {
         Vec::new(),
         Vec::new(),
         None,
-        false,
         |state| {
             state.profile = std::sync::RwLock::new(crate::session::config::effective_profile(""));
             state.plugin_host = Some(host);
@@ -11000,7 +10883,6 @@ async fn create_rejects_a_suggestion_that_is_not_published() {
         Vec::new(),
         Vec::new(),
         None,
-        false,
         |state| state.plugin_host = Some(host),
         |supervisor| supervisor,
     );
@@ -11009,7 +10891,6 @@ async fn create_rejects_a_suggestion_that_is_not_published() {
         Vec::new(),
         Vec::new(),
         None,
-        false,
         |_| {},
         |supervisor| supervisor,
     );
@@ -11045,7 +10926,6 @@ async fn create_rejects_a_blank_or_oversized_suggestion_reference() {
         Vec::new(),
         Vec::new(),
         None,
-        false,
         |_| {},
         |supervisor| supervisor,
     );
@@ -11100,7 +10980,6 @@ async fn scratch_create_resolves_profile_before_publication_and_purge() {
             Vec::new(),
             Vec::new(),
             None,
-            false,
             |state| {
                 state.profile = std::sync::RwLock::new(crate::session::config::effective_profile(
                     server_profile,
@@ -12336,7 +12215,6 @@ async fn recreate_container_removes_the_container_before_the_agent_restarts() ->
             Vec::new(),
             Vec::new(),
             None,
-            false,
             |s| s.read_only = read_only,
             std::convert::identity,
         );
@@ -13165,7 +13043,6 @@ async fn create_with_a_parent_defaults_to_its_group_at_any_depth() {
         Vec::new(),
         Vec::new(),
         None,
-        false,
         |_| {},
         |supervisor| supervisor.with_launcher(launcher),
     );
@@ -13219,99 +13096,6 @@ async fn create_with_a_parent_defaults_to_its_group_at_any_depth() {
         })
         .await;
     }
-}
-
-/// CityHall answers a Terminal view parent like a missing one, so the mode doesn't reveal which
-/// ids exist, and neither refusal writes a child; a Structured view parent still works.
-#[tokio::test]
-async fn cityhall_create_hides_terminal_parents_like_missing_ones() {
-    let _home = crate::session::test_support::isolate_app_dir();
-    let _adapter = crate::session::test_support::stub_claude_adapter_on_agent_path();
-    crate::session::purge_owners::initialize(&crate::session::get_app_dir().unwrap()).unwrap();
-    crate::tmux::tool_retirement::initialize(&crate::session::get_app_dir().unwrap()).unwrap();
-    crate::session::config::update_app_state(|state| {
-        state.has_acknowledged_agent_hooks = true;
-    })
-    .expect("acknowledge the agent hook paths");
-    crate::session::Storage::new_unwatched("test").unwrap();
-    // CityHall creates only in a configured project.
-    let project = tempfile::tempdir().unwrap();
-    crate::session::projects::add(
-        "test",
-        crate::session::ProjectScope::Global,
-        crate::session::Project::new(
-            "cityhall",
-            project.path().to_string_lossy(),
-            crate::session::ProjectScope::Global,
-        ),
-        false,
-    )
-    .expect("register project");
-    let mut structured = Instance::new("structured-parent", "/tmp/aoe-structured-parent");
-    structured.id = "structured-parent".into();
-    structured.source_profile = "test".into();
-    structured.view = crate::session::View::Structured;
-    structured.group_path = "team".into();
-    let mut terminal = Instance::new("terminal-parent", "/tmp/aoe-terminal-parent");
-    terminal.id = "terminal-parent".into();
-    terminal.source_profile = "test".into();
-    crate::server::test_support::seed_instances_on_disk_for_test(
-        "test",
-        vec![structured.clone(), terminal.clone()],
-    );
-    let (launcher, _launches) = crate::server::test_support::counting_failing_launcher();
-    let state = crate::server::test_support::build_test_app_state_impl(
-        vec![structured, terminal],
-        Vec::new(),
-        Vec::new(),
-        None,
-        true,
-        |_| {},
-        |supervisor| supervisor.with_launcher(launcher),
-    );
-    crate::server::test_support::refresh_canonical_metadata_for_test(&state).await;
-
-    for parent_id in ["terminal-parent", "missing"] {
-        let (status, body) = post_create(
-            &state,
-            serde_json::json!({
-                "title": "sub", "path": "", "tool": "claude", "parent_session_id": parent_id,
-            }),
-        )
-        .await;
-        assert_eq!(status, StatusCode::BAD_REQUEST, "{parent_id}: {body}");
-        assert_eq!(body["error"], "parent_not_found", "{parent_id}");
-        assert_eq!(state.instances.read().await.len(), 2, "{parent_id}");
-    }
-
-    let (status, session) = post_create(
-        &state,
-        serde_json::json!({
-            "title": "sub", "path": "", "tool": "claude", "parent_session_id": "structured-parent",
-        }),
-    )
-    .await;
-    assert_eq!(status, StatusCode::CREATED, "{session}");
-    let id = session["id"].as_str().unwrap();
-    let row = state
-        .instances
-        .read()
-        .await
-        .iter()
-        .find(|row| row.id == id)
-        .cloned()
-        .unwrap();
-    assert_eq!(row.parent_session_id.as_deref(), Some("structured-parent"));
-    assert_eq!(row.group_path, "team");
-    assert!(row.is_structured());
-    wait_for("launcher-rejected startup", || {
-        state
-            .acp_event_store
-            .replay_from(id, 0)
-            .iter()
-            .any(|(_, event)| matches!(event, crate::acp::Event::AgentStartupError { .. }))
-    })
-    .await;
 }
 
 /// A fresh create that sets a level asks its caller's check once it holds the key lock, and is

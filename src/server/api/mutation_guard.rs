@@ -17,9 +17,6 @@ async fn mutation_gate(
     if state.read_only {
         return Err(super::read_only_response());
     }
-    if let Some(response) = super::cityhall_block(state) {
-        return Err(response);
-    }
     if !handler_elevated(state, session, local_owner).await {
         return Err(api_error_with_code_header(
             ApiErrorCode::ElevationRequired,

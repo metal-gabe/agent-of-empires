@@ -16,7 +16,7 @@ use sha2::{Digest, Sha256};
 use super::diff::{SessionFileResponse, SessionFileScope, MAX_CONTENTS_BYTES};
 use crate::containers::container_interface::InspectedContainer;
 use crate::server::api::file_provenance::{self, Confined};
-use crate::server::api::{api_error, cityhall_block, find_instance, read_only_block};
+use crate::server::api::{api_error, find_instance, read_only_block};
 use crate::server::AppState;
 use crate::session::anchored_fs::{FileExchange, FileExchangeResult, FileExchangeUncertain};
 use crate::session::{AnchoredDir, Instance};
@@ -612,7 +612,7 @@ pub async fn save_session_file(
     Path(id): Path<String>,
     body: Result<Json<SaveSessionFileRequest>, JsonRejection>,
 ) -> Response {
-    if let Some(response) = read_only_block(&state).or_else(|| cityhall_block(&state)) {
+    if let Some(response) = read_only_block(&state) {
         return response;
     }
     let Json(request) = match body {
@@ -1452,41 +1452,5 @@ mod tests {
             .body(Body::from(serde_json::json!({"path":"a.txt", "version":current["version"], "content":content}).to_string())).unwrap()).await.unwrap();
         assert_eq!(response.status(), StatusCode::NO_CONTENT);
         assert_eq!(fs::read_to_string(roots[0].join("a.txt")).unwrap(), content);
-    }
-
-    #[tokio::test]
-    async fn router_denies_cityhall_before_malformed_bodies() {
-        use axum::{body::Body, http::Request};
-        use tower::ServiceExt;
-        let (_dir, roots, instance) = fixture();
-        fs::write(roots[0].join("a.txt"), "original").unwrap();
-        let state =
-            crate::server::test_support::build_test_app_state_cityhall(vec![instance.clone()]);
-        let router =
-            crate::server::test_support::build_router_for_test(state).layer(axum::Extension(
-                axum::extract::ConnectInfo(std::net::SocketAddr::from(([127, 0, 0, 1], 12345))),
-            ));
-        let response = router
-            .oneshot(
-                Request::builder()
-                    .header("host", "127.0.0.1")
-                    .method("PUT")
-                    .uri(format!("/api/sessions/{}/file", instance.id))
-                    .header("content-type", "application/json")
-                    .body(Body::from("not json"))
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
-        assert_eq!(response.status(), StatusCode::FORBIDDEN);
-        let body = axum::body::to_bytes(response.into_body(), 10_000)
-            .await
-            .unwrap();
-        let value: serde_json::Value = serde_json::from_slice(&body).unwrap();
-        assert_eq!(value["error"], "cityhall_mode");
-        assert_eq!(
-            fs::read_to_string(roots[0].join("a.txt")).unwrap(),
-            "original"
-        );
     }
 }

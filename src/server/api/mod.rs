@@ -128,14 +128,14 @@ pub(crate) use suggestions::{push_agent_suggestion, spawn_auto_start};
 
 pub use speech::{delete_speech, get_speech, get_speech_models, put_speech, transcribe_speech};
 pub use system::{
-    apply_cityhall_bundle, browse_filesystem, create_profile, default_profile, delete_profile,
-    dismiss_update, docker_status, filesystem_home, get_about, get_agent_default_model,
-    get_cityhall_bundle, get_current_theme, get_profile_settings, get_resolved_theme,
-    get_session_agent_default_model, get_settings, get_settings_resolved, get_settings_schema,
-    get_tips, get_update_status, get_web_ui_state, list_agents, list_groups, list_profiles,
-    list_themes, mark_tip_seen, mark_volume_ignores_globs_acknowledged, patch_web_ui_state,
-    post_dashboard_presence, rename_profile, serve_sound, set_agent_default_model, set_show_tips,
-    system_health, update_profile_settings, update_settings, update_theme,
+    browse_filesystem, create_profile, default_profile, delete_profile, dismiss_update,
+    docker_status, filesystem_home, get_about, get_agent_default_model, get_current_theme,
+    get_profile_settings, get_resolved_theme, get_session_agent_default_model, get_settings,
+    get_settings_resolved, get_settings_schema, get_tips, get_update_status, get_web_ui_state,
+    list_agents, list_groups, list_profiles, list_themes, mark_tip_seen,
+    mark_volume_ignores_globs_acknowledged, patch_web_ui_state, post_dashboard_presence,
+    rename_profile, serve_sound, set_agent_default_model, set_show_tips, system_health,
+    update_profile_settings, update_settings, update_theme,
 };
 
 /// A clone of the live instance with this id.
@@ -370,27 +370,6 @@ pub(super) fn read_only_response() -> axum::response::Response {
         })),
     )
         .into_response()
-}
-
-/// CityHall rejects unlisted mutations and field-filters its curated writes.
-/// Request-level coverage lives in `serve_cityhall_lockdown`.
-pub(crate) fn cityhall_response() -> axum::response::Response {
-    use axum::response::IntoResponse as _;
-    (
-        axum::http::StatusCode::FORBIDDEN,
-        crate::daemon::ApiErrorCode::CityhallMode.header(),
-        axum::Json(serde_json::json!({
-            "error": "cityhall_mode",
-            "message": "This action is disabled in CityHall client mode"
-        })),
-    )
-        .into_response()
-}
-
-/// 403 guard for CityHall client mode, mirroring `read_only_block`. Callers do
-/// `if let Some(resp) = cityhall_block(&state) { return resp; }`.
-pub(crate) fn cityhall_block(state: &AppState) -> Option<axum::response::Response> {
-    state.cityhall_mode.then(cityhall_response)
 }
 
 /// The operator agent allowlist, read off the async runtime because it touches
@@ -683,7 +662,6 @@ mod tests {
             "system.rs",
             include_str!("system.rs"),
             &[
-                "apply_cityhall_bundle",
                 "create_profile",
                 "default_profile",
                 "delete_profile",
@@ -1651,7 +1629,7 @@ mod tests {
             (signature, "{ if state.read_only { return read_only_response(); } work(); }", None, true),
             (signature, "{ if other_gate() { return denied(); } if state.read_only { return read_only_response(); } work(); }", None, true),
             (signature, "{ if let Some(resp) = crate::server::api::read_only_block(&state) { return resp; } work(); }", None, true),
-            (shared, "{ if let Some(resp) = read_only_block(state).or_else(|| cityhall_block(state)) { return Err(resp); } Ok(()) }", None, true),
+            (shared, "{ if let Some(resp) = read_only_block(state) { return Err(resp); } Ok(()) }", None, true),
             (signature, "{ prepare_agent_session(state, id, body, mode, None).await }", Some("prepare_agent_session"), true),
             (signature, "{ return super::lifecycle::prepare_agent_session(state, id, body, mode, None).await; }", Some("prepare_agent_session"), true),
             (signature, "{ Box::pin(prepare_agent_session(state, id, body, mode, None)).await }", Some("prepare_agent_session"), true),

@@ -68,7 +68,7 @@ endpoint, the CLI starts the local Daemon when needed. `--no-autostart` refuses
 instead; `--daemon-url` and `AOE_DAEMON_URL` never start a local replacement.
 An empty or whitespace-only `--daemon-url` is rejected as `invalid_endpoint`.
 For plugin commands, a blank `AOE_DAEMON_URL` means no override.
-Read-only, CityHall, authentication, and elevation restrictions still apply.
+Read-only, authentication, and elevation restrictions still apply.
 
 `plugin list`, `info`, `logs`, and `outdated` inspect the local installation when
 no endpoint is selected. They refuse an explicit endpoint, including loopback TCP,

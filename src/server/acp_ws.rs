@@ -64,22 +64,12 @@ pub struct AcpWsQuery {
 }
 
 /// Public route handler for the structured view WebSocket.
-///
-/// CityHall client mode is refused for any target that is not a structured
-/// session it owns: the socket streams the whole transcript and the live ACP
-/// event frames, so a foreign or crafted id would hand a locked-down client
-/// the same conversation content the gated REST reads refuse.
 pub async fn acp_ws(
     ws: WebSocketUpgrade,
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
     Query(q): Query<AcpWsQuery>,
 ) -> axum::response::Response {
-    if let Some(resp) =
-        crate::server::api::sessions::cityhall_block_non_structured(&state, &id).await
-    {
-        return resp;
-    }
     if q.protocol != Some(RUNTIME_PROTOCOL_VERSION) {
         return crate::server::api::api_error_with_code_header(
             crate::daemon::ApiErrorCode::ProtocolMismatch,

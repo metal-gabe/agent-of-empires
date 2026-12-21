@@ -50,12 +50,7 @@ pub(crate) async fn project_sessions(
 ) -> Vec<SessionResponse> {
     let instances = state.instances.read().await;
     let probes = crate::json_probe::Memo::default();
-    // Every positional overlay shares this filtered view.
-    let scoped_instances: Vec<&Instance> = instances
-        .iter()
-        // CityHall cannot expose terminal sessions.
-        .filter(|inst| !state.cityhall_mode || inst.is_structured())
-        .collect();
+    let scoped_instances: Vec<&Instance> = instances.iter().collect();
     let mut resume_configs: std::collections::HashMap<String, crate::session::ResumeProfileConfig> =
         std::collections::HashMap::new();
     let acp_registry = crate::acp::AgentRegistry::with_defaults();
@@ -1356,13 +1351,6 @@ mod sidebar_view_tests {
             None,
             |state| state.read_only = true,
         );
-        let cityhall = test_support::build_test_app_state_with_policy_configured(
-            Vec::new(),
-            vec!["localhost".into()],
-            Vec::new(),
-            None,
-            |state| state.cityhall_mode = true,
-        );
         let degraded = test_support::build_test_app_state_with_policy(
             Vec::new(),
             vec!["localhost".into()],
@@ -1382,7 +1370,6 @@ mod sidebar_view_tests {
         let sort = r#"{"sort":"name"}"#;
         for (name, state, body, status) in [
             ("read-only", read_only, sort, StatusCode::FORBIDDEN),
-            ("CityHall", cityhall, sort, StatusCode::FORBIDDEN),
             ("degraded", degraded, sort, StatusCode::SERVICE_UNAVAILABLE),
             (
                 "blank plugin sort",

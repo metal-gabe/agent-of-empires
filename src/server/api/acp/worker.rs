@@ -111,9 +111,6 @@ pub async fn spawn_acp(
     if let Some(resp) = read_only_block(&state) {
         return resp;
     }
-    if let Some(resp) = cityhall_block(&state) {
-        return resp;
-    }
     let Json(req) = match req {
         Ok(j) => j,
         Err(rej) => return rej.into_response(),
@@ -353,9 +350,6 @@ pub async fn restart_acp(
     req: Result<Json<SpawnAcpRequest>, axum::extract::rejection::JsonRejection>,
 ) -> impl IntoResponse {
     if let Some(resp) = read_only_block(&state) {
-        return resp;
-    }
-    if let Some(resp) = cityhall_block(&state) {
         return resp;
     }
     let Json(req) = match req {
@@ -914,9 +908,6 @@ pub async fn shutdown_acp(
     if let Some(resp) = read_only_block(&state) {
         return resp;
     }
-    if let Some(resp) = cityhall_block(&state) {
-        return resp;
-    }
     // Runtime-owned work retains stop admission and retirement after HTTP cancellation.
     let work = state.runtime.work.clone();
     match work
@@ -1185,9 +1176,6 @@ pub async fn switch_acp_agent(
     if let Some(resp) = read_only_block(&state) {
         return resp;
     }
-    if let Some(resp) = cityhall_block(&state) {
-        return resp;
-    }
     let Json(req) = match req {
         Ok(req) => req,
         Err(error) => return error.into_response(),
@@ -1436,9 +1424,6 @@ pub async fn switch_acp_provider(
     req: Result<Json<SwitchProviderRequest>, axum::extract::rejection::JsonRejection>,
 ) -> impl IntoResponse {
     if let Some(resp) = read_only_block(&state) {
-        return resp;
-    }
-    if let Some(resp) = cityhall_block(&state) {
         return resp;
     }
     let Json(req) = match req {

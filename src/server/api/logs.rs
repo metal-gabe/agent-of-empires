@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::logging::{self, ActiveSink};
 
-use super::{api_error, cityhall_block, read_only_response, AppState};
+use super::{api_error, read_only_response, AppState};
 
 const DEFAULT_LINES: usize = 500;
 const MAX_LINES: usize = 2000;
@@ -61,9 +61,6 @@ pub async fn get_logs(
 ) -> Response {
     if state.read_only {
         return read_only_response();
-    }
-    if let Some(resp) = cityhall_block(&state) {
-        return resp;
     }
     let lines = query.lines.unwrap_or(DEFAULT_LINES);
     if lines == 0 || lines > MAX_LINES {

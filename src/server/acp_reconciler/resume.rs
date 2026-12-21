@@ -1122,7 +1122,6 @@ mod tests {
             vec![],
             vec![],
             None,
-            false,
             |_| {},
             |supervisor| supervisor.with_process_control(control.clone()),
         );

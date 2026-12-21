@@ -29,7 +29,6 @@ The factory is yours. It runs locally on Linux or macOS, drives the agent CLIs y
 ## Who it is for
 
 - **Solo builders.** One daemon on a laptop or a machine you own, reachable from any browser with `aoe serve --remote`.
-- **Teams.** [CityHall](https://github.com/agent-of-empires/cityhall) adds users, SSO and roles, and runs one aoe daemon per person. Each daemon still serves one human ([ADR 0002](adr/0002-single-user-daemon-multi-user-in-cityhall.md)); the dashboard's [CityHall mode](guides/web-dashboard.md#cityhall-client-mode) is the end-user client.
 
 AoE works with Claude Code, OpenCode, Mistral Vibe, Codex CLI, Gemini CLI, Antigravity CLI, Cursor CLI, Copilot CLI, Pi, Oh My Pi (OMP), Factory Droid, Hermes, Kiro CLI, Qwen Code, Kimi Code, and Prime Agent. `aoe agents` shows which are installed.
 

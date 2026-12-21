@@ -1463,7 +1463,7 @@ fn stub_runtime_info(capability: &str) -> axum::response::Response {
         axum::Json(json!({
             "protocol_version": RUNTIME_PROTOCOL_VERSION, "epoch": "epoch",
             "namespace": "fixture", "local_owner": false, "profiles": ["default"],
-            "read_only": false, "cityhall_mode": false, "health": {"state": "healthy"},
+            "read_only": false, "health": {"state": "healthy"},
             (capability): true,
             "interaction_capabilities": {"mutations": true, "native_interaction": false},
         })),

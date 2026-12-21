@@ -1,16 +1,14 @@
 //! Skills management REST API.
 
-use std::sync::Arc;
-
-use axum::extract::{Path, State};
+use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::Deserialize;
 use serde_json::json;
 
+use super::api_error;
 use super::mutation_guard::ElevatedMutationGuard;
-use super::{api_error, AppState};
 use crate::session::skills_model::{self, SkillError, SkillProvenance};
 
 fn skill_error(error: SkillError) -> Response {
@@ -53,10 +51,7 @@ fn source_provenance(source: &str) -> Result<SkillProvenance, String> {
 }
 
 /// `GET /api/skills`: discover skills across every supported host root.
-pub async fn list_skills(State(state): State<Arc<AppState>>) -> Response {
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
+pub async fn list_skills() -> Response {
     match tokio::task::spawn_blocking(skills_model::discover_all).await {
         Ok(Ok(skills)) => Json(json!({
             "skills": skills.into_iter().map(|skill| {
@@ -84,13 +79,7 @@ pub async fn list_skills(State(state): State<Arc<AppState>>) -> Response {
 }
 
 /// `GET /api/skills/{source}/{directory}`: read one source-qualified skill.
-pub async fn read_skill(
-    State(state): State<Arc<AppState>>,
-    Path((source, directory)): Path<(String, String)>,
-) -> Response {
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
+pub async fn read_skill(Path((source, directory)): Path<(String, String)>) -> Response {
     let provenance = match source_provenance(&source) {
         Ok(value) => value,
         Err(message) => return api_error(StatusCode::BAD_REQUEST, "invalid_skill_source", message),

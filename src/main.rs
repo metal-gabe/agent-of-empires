@@ -13,18 +13,6 @@ fn is_serve_command(cli: &Cli) -> bool {
     matches!(cli.command, Some(Commands::Serve(_)))
 }
 
-/// Seed CityHall before constructing the runtime.
-fn seed_cityhall_env(cli: &Cli) {
-    if let Some(Commands::Serve(args)) = &cli.command {
-        if args.cityhall {
-            // SAFETY: main calls this before any runtime or background work starts.
-            unsafe {
-                std::env::set_var("AOE_CITYHALL_MODE", "1");
-            }
-        }
-    }
-}
-
 /// Hot-path, app-data-free and log-reading commands never open the log file
 /// on their own; `AOE_LOG_LEVEL` still can.
 fn skips_cli_sink(cli: &Cli) -> bool {
@@ -126,7 +114,6 @@ fn main() -> Result<()> {
         // SAFETY: no runtime or background work has started.
         unsafe { args.take_env_secrets() };
     }
-    seed_cityhall_env(&cli);
     tokio::runtime::Runtime::new()?.block_on(run_cli(cli, read_source))
 }
 
@@ -490,7 +477,6 @@ async fn run(
         }
         Some(Commands::Worktree { command }) => cli::worktree::run(&profile, command).await,
         Some(Commands::Skill { command }) => cli::skill::run(command).await,
-        Some(Commands::Cityhall { command }) => cli::cityhall::run(command).await,
         Some(Commands::Serve(args)) => cli::serve::run(&profile, args, serve_lock).await,
         Some(Commands::Url(args)) => cli::url::run(args),
         Some(Commands::Sandbox { command }) => cli::sandbox::run(&profile, command).await,

@@ -41,14 +41,9 @@ pub async fn update_session_pin(
     let namespace = state.profile_namespace.read().await;
     let lock = state.instance_lock(&id).await;
     let guard = lock.lock().await;
-    let cityhall_mode = state.cityhall_mode;
     let profile = {
         let instances = state.instances.read().await;
-        let target = instances.iter().find(|instance| instance.id == id);
-        if cityhall_mode && !target.is_some_and(Instance::is_structured) {
-            return crate::server::api::cityhall_response();
-        }
-        let Some(instance) = target else {
+        let Some(instance) = instances.iter().find(|instance| instance.id == id) else {
             return crate::server::api::session_not_found();
         };
         instance.source_profile.clone()
@@ -63,9 +58,6 @@ pub async fn update_session_pin(
                 .iter_mut()
                 .find(|instance| instance.id == persist_id)
                 .ok_or_else(crate::server::api::session_not_found)?;
-            if cityhall_mode && !instance.is_structured() {
-                return Err(crate::server::api::cityhall_response());
-            }
             apply_pin(instance, pinned);
             Ok(())
         },
@@ -95,7 +87,7 @@ async fn update_pin_by_selector(
     selector: String,
     pinned: bool,
 ) -> axum::response::Response {
-    use crate::daemon::{ApiErrorCode, PinOutcome, SessionLookupError};
+    use crate::daemon::{ApiErrorCode, PinOutcome};
     // A purge can hold a namespace lease past the client's request deadline.
     let admission = tokio::time::timeout(
         std::time::Duration::from_secs(1),
@@ -118,26 +110,13 @@ async fn update_pin_by_selector(
             ));
         }
     }
-    let cityhall_mode = state.cityhall_mode;
     let committed = commit_profile_update_with_refusal(
         state,
         profile,
         "pin update",
         move |rows| {
-            if cityhall_mode
-                && rows
-                    .iter()
-                    .any(|row| row.id == selector && !row.is_structured())
-            {
-                return Err(pin_selection_refused(SessionLookupError::NotFound));
-            }
-            let (index, _) = aoe_daemon_client::lookup_session(
-                &selector,
-                rows.iter()
-                    .enumerate()
-                    .filter(|(_, row)| !cityhall_mode || row.is_structured()),
-            )
-            .map_err(pin_selection_refused)?;
+            let (index, _) = aoe_daemon_client::lookup_session(&selector, rows.iter().enumerate())
+                .map_err(pin_selection_refused)?;
             let row = &mut rows[index];
             apply_pin(row, pinned);
             Ok(PinOutcome {
@@ -235,9 +214,6 @@ pub async fn update_session_ignored(
     let namespace = state.profile_namespace.read().await;
     let lock = state.instance_lock(&id).await;
     let guard = lock.lock().await;
-    if let Some(response) = cityhall_block_non_structured(&state, &id).await {
-        return response;
-    }
     let profile = {
         let instances = state.instances.read().await;
         let Some(instance) = instances.iter().find(|instance| instance.id == id) else {
@@ -316,9 +292,6 @@ pub async fn update_session_hidden(
     let namespace = state.profile_namespace.read().await;
     let lock = state.instance_lock(&id).await;
     let guard = lock.lock().await;
-    if let Some(response) = cityhall_block_non_structured(&state, &id).await {
-        return response;
-    }
     let profile = {
         let instances = state.instances.read().await;
         let Some(instance) = instances.iter().find(|instance| instance.id == id) else {
@@ -384,9 +357,6 @@ pub async fn reclaim_session_ownership(
     let namespace = state.profile_namespace.read().await;
     let lock = state.instance_lock(&id).await;
     let guard = lock.lock().await;
-    if let Some(response) = cityhall_block_non_structured(&state, &id).await {
-        return response;
-    }
     let profile = {
         let instances = state.instances.read().await;
         let Some(instance) = instances.iter().find(|instance| instance.id == id) else {
@@ -594,9 +564,6 @@ pub async fn update_session_archive(
     Path(id): Path<String>,
     body: Result<Json<UpdateArchiveBody>, axum::extract::rejection::JsonRejection>,
 ) -> impl IntoResponse {
-    if let Some(response) = cityhall_block_non_structured(&state, &id).await {
-        return response;
-    }
     if state.read_only {
         return crate::server::api::read_only_response();
     }
@@ -640,9 +607,6 @@ pub async fn update_session_archive(
         let reserved = store.update(|rows, _| {
             let row = rows.iter_mut().find(|row| row.id == worker_id)
                 .ok_or(LifecycleTargetError::Missing)?;
-            if worker_state.cityhall_mode && !row.is_structured() {
-                return Err(LifecycleTargetError::CityHall.into());
-            }
             if row.has_pending_trash() {
                 return Err(crate::session::LifecycleReservationError::Busy(LifecycleOperation::Trash).into());
             }
@@ -760,7 +724,7 @@ pub async fn update_session_archive(
                 "Archive may have committed, but completion is unconfirmed. Check canonical state before retrying.",
             );
         }
-        if let Some(response) = lifecycle_rejection(&state, &error) {
+        if let Some(response) = lifecycle_rejection(&error) {
             return response;
         }
         if error.is::<crate::session::NativeStoreUnavailable>() {
@@ -801,9 +765,6 @@ pub async fn touch_session_access(
     };
     let lock = state.instance_lock(&id).await;
     let guard = lock.lock().await;
-    if let Some(response) = cityhall_block_non_structured(&state, &id).await {
-        return response;
-    }
     let profile = {
         let instances = state.instances.read().await;
         let Some(row) = instances.iter().find(|row| row.id == id) else {
@@ -818,7 +779,7 @@ pub async fn touch_session_access(
             );
         }
         if matches!(row.status, Status::Creating | Status::Deleting) {
-            return lifecycle_rejection(&state, &LifecycleTargetError::Busy.into())
+            return lifecycle_rejection(&LifecycleTargetError::Busy.into())
                 .unwrap_or_else(|| StatusCode::CONFLICT.into_response());
         }
         row.source_profile.clone()
@@ -850,9 +811,6 @@ pub async fn trash_session(
     Path(id): Path<String>,
     body: Option<Json<TrashSessionBody>>,
 ) -> impl IntoResponse {
-    if let Some(response) = cityhall_block_non_structured(&state, &id).await {
-        return response;
-    }
     if state.read_only {
         return crate::server::api::read_only_response();
     }
@@ -895,9 +853,6 @@ pub async fn trash_session(
         let instance = store.update(|rows, _| {
             let row = rows.iter_mut().find(|row| row.id == worker_id)
                 .ok_or(LifecycleTargetError::Missing)?;
-            if worker_state.cityhall_mode && !row.is_structured() {
-                return Err(LifecycleTargetError::CityHall.into());
-            }
             if body.expected_profile.as_deref().is_some_and(|profile| profile != store.storage().profile()) {
                 return Err(crate::session::LifecycleReservationError::Superseded.into());
             }
@@ -1053,7 +1008,7 @@ pub async fn trash_session(
             crate::daemon::TrashRelocationOutcome::Relocated { warning }
         }
         Err(error) => {
-            if let Some(response) = lifecycle_rejection(&state, &error) {
+            if let Some(response) = lifecycle_rejection(&error) {
                 return response;
             }
             if error.is::<crate::session::NativeStoreUnavailable>() {
@@ -1078,9 +1033,6 @@ pub async fn restore_session(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
-    if let Some(response) = cityhall_block_non_structured(&state, &id).await {
-        return response;
-    }
     if state.read_only {
         return crate::server::api::read_only_response();
     }
@@ -1127,9 +1079,6 @@ pub async fn restore_session(
                     .iter()
                     .find(|row| row.id == worker_id)
                     .ok_or(LifecycleTargetError::Missing)?;
-                if worker_state.cityhall_mode && !row.is_structured() {
-                    return Err(LifecycleTargetError::CityHall.into());
-                }
                 let now = crate::time::Timestamp::now();
                 if !row.is_trashed() {
                     if row.has_fresh_lifecycle_reservation(now) {
@@ -1212,7 +1161,7 @@ pub async fn restore_session(
     let outcome = match result {
         Ok(outcome) => outcome,
         Err(error) => {
-            if let Some(response) = lifecycle_rejection(&state, &error) {
+            if let Some(response) = lifecycle_rejection(&error) {
                 return response;
             }
             if let Some(WorktreeFailure(reason)) = error.downcast_ref::<WorktreeFailure>() {
@@ -1246,10 +1195,6 @@ pub async fn force_smart_rename(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
-    // CityHall rejects terminal targets before admitting any work.
-    if let Some(resp) = cityhall_block_non_structured(&state, &id).await {
-        return resp;
-    }
     if let Some(resp) = crate::server::api::read_only_block(&state) {
         return resp;
     }
@@ -1398,12 +1343,6 @@ pub async fn summarize_session(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
-    // CityHall: only act on structured sessions this mode created; refuse a
-    // non-structured (or unknown) target so a locked-down client cannot
-    // respawn/destroy/edit an enumerated plain session. See #7.
-    if let Some(resp) = cityhall_block_non_structured(&state, &id).await {
-        return resp;
-    }
     if let Some(resp) = crate::server::api::read_only_block(&state) {
         return resp;
     }
@@ -1481,8 +1420,6 @@ pub async fn summarize_session(
 pub(super) enum LifecycleTargetError {
     #[error("session not found")]
     Missing,
-    #[error("session is not writable in CityHall mode")]
-    CityHall,
     #[error("session lifecycle is busy or superseded")]
     Busy,
     #[error("session is not in structured view")]
@@ -1503,21 +1440,9 @@ pub(super) enum LifecycleTargetError {
     Blocked(#[from] crate::session::StartBlocked),
 }
 
-pub(crate) fn lifecycle_rejection(
-    state: &AppState,
-    error: &anyhow::Error,
-) -> Option<axum::response::Response> {
+pub(crate) fn lifecycle_rejection(error: &anyhow::Error) -> Option<axum::response::Response> {
     match error.downcast_ref::<LifecycleTargetError>() {
-        Some(LifecycleTargetError::Missing) => {
-            return Some(if state.cityhall_mode {
-                crate::server::api::cityhall_response()
-            } else {
-                crate::server::api::session_not_found()
-            })
-        }
-        Some(LifecycleTargetError::CityHall) => {
-            return Some(crate::server::api::cityhall_response())
-        }
+        Some(LifecycleTargetError::Missing) => return Some(crate::server::api::session_not_found()),
         Some(LifecycleTargetError::NotStructured) => {
             return Some(api_error(
                 StatusCode::CONFLICT,
@@ -1641,7 +1566,7 @@ async fn adopt_lifecycle_commit<R>(
     publication: &tokio::sync::RwLockWriteGuard<'_, ()>,
 ) -> Result<R, axum::response::Response> {
     if let Err(error) = &result {
-        if let Some(response) = lifecycle_rejection(state, error) {
+        if let Some(response) = lifecycle_rejection(error) {
             return Err(response);
         }
     }
@@ -1659,7 +1584,7 @@ async fn adopt_lifecycle_commit<R>(
     .await
 }
 
-fn structured_lifecycle_error(state: &AppState, error: anyhow::Error) -> axum::response::Response {
+fn structured_lifecycle_error(error: anyhow::Error) -> axum::response::Response {
     if error.is::<crate::session::SessionCommitApplied>() {
         return api_error(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -1667,7 +1592,7 @@ fn structured_lifecycle_error(state: &AppState, error: anyhow::Error) -> axum::r
             "The change committed, but runtime publication is unconfirmed. Check canonical state before retrying.",
         );
     }
-    if let Some(response) = lifecycle_rejection(state, &error) {
+    if let Some(response) = lifecycle_rejection(&error) {
         return response;
     }
     tracing::warn!(target: "http.api.sessions", %error, "structured lifecycle failed");
@@ -1860,7 +1785,7 @@ async fn finish_structured_user_stop(
         Ok(())
     };
     // A committed stop must still settle its captured runner when adoption fails.
-    publication.map_err(|error| structured_lifecycle_error(state, error))?;
+    publication.map_err(structured_lifecycle_error)?;
     if let Err(error) = retirement {
         tracing::warn!(target: "http.api.sessions", session = %id, %error, "structured stop retirement unproven");
         return Err(api_error(
@@ -1869,7 +1794,7 @@ async fn finish_structured_user_stop(
             "The original structured worker is still stopping",
         ));
     }
-    released.map_err(|error| structured_lifecycle_error(state, error))?;
+    released.map_err(structured_lifecycle_error)?;
     {
         let _publication = state.publication.write().await;
         if let Some(row) = state
@@ -1910,7 +1835,7 @@ pub(crate) async fn stop_structured_with_commit(
         {
             return Err(crate::server::api::acp::stale_target_response(state, id).await)
         }
-        Err(error) => return Err(structured_lifecycle_error(state, error)),
+        Err(error) => return Err(structured_lifecycle_error(error)),
     };
     finish_structured_user_stop(state, id, committed, initiator).await
 }
@@ -1984,11 +1909,11 @@ async fn begin_structured_resume(
     .await
     .map_err(anyhow::Error::from)
     .and_then(|result| result)
-    .map_err(|error| structured_lifecycle_error(state, error))?;
+    .map_err(structured_lifecycle_error)?;
     let target = state
         .acp_supervisor
         .capture_retirement(&expected.id)
-        .map_err(|error| structured_lifecycle_error(state, error.into()))?;
+        .map_err(|error| structured_lifecycle_error(error.into()))?;
     state.acp_supervisor.retire_captured_for_resume_and_wait(
         &expected.id,
         &target,
@@ -2027,7 +1952,7 @@ async fn begin_structured_resume(
     .await
     .map_err(anyhow::Error::from)
     .and_then(|result| result)
-    .map_err(|error| structured_lifecycle_error(state, error))
+    .map_err(structured_lifecycle_error)
 }
 
 /// Refuses a host-only destination before a resume changes anything.
@@ -2103,20 +2028,12 @@ async fn stop_with_commit(
         return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
     }
     let reserve_id = id.to_owned();
-    let cityhall = state.cityhall_mode;
     let reserved = tokio::task::spawn_blocking(move || {
         let result = transition.update_with_snapshot(&storage, |rows, _| {
             let row = rows
                 .iter_mut()
                 .find(|row| row.id == reserve_id)
-                .ok_or(if cityhall {
-                    LifecycleTargetError::CityHall
-                } else {
-                    LifecycleTargetError::Missing
-                })?;
-            if cityhall && !row.is_structured() {
-                return Err(LifecycleTargetError::CityHall.into());
-            }
+                .ok_or(LifecycleTargetError::Missing)?;
             if let Some(expected) = &expected {
                 check_terminal_stop_target(row, storage.profile(), expected)?;
             }
@@ -2374,9 +2291,6 @@ pub async fn stop_session(
     Path(id): Path<String>,
     body: axum::body::Bytes,
 ) -> impl IntoResponse {
-    if let Some(response) = cityhall_block_non_structured(&state, &id).await {
-        return response;
-    }
     if state.read_only {
         return crate::server::api::read_only_response();
     }
@@ -2393,9 +2307,7 @@ pub async fn stop_terminal_session(
     headers: axum::http::HeaderMap,
     Json(expected): Json<StopTerminalBody>,
 ) -> axum::response::Response {
-    if let Some(response) = crate::server::api::read_only_block(&state)
-        .or_else(|| crate::server::api::cityhall_block(&state))
-    {
+    if let Some(response) = crate::server::api::read_only_block(&state) {
         return response;
     }
     if !headers.contains_key(crate::daemon::RUNTIME_EPOCH_HEADER) {
@@ -2433,7 +2345,7 @@ async fn stop_session_request(
         };
         if let Some(expected) = &expected {
             if let Err(error) = check_terminal_stop_target(row, &row.source_profile, expected) {
-                return lifecycle_rejection(&state, &error).expect("known Terminal stop refusal");
+                return lifecycle_rejection(&error).expect("known Terminal stop refusal");
             }
         }
         let view = if row.is_structured() {
@@ -2803,9 +2715,6 @@ pub async fn restart_session(
         axum::extract::rejection::JsonRejection,
     >,
 ) -> axum::response::Response {
-    if let Some(response) = crate::server::api::cityhall_block(&state) {
-        return response;
-    }
     let mut body = match body {
         Ok(body) => body.map(|Json(body)| body).unwrap_or_default(),
         Err(error) => return error.into_response(),
@@ -2907,9 +2816,7 @@ pub async fn recreate_container(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> axum::response::Response {
-    if let Some(response) = crate::server::api::read_only_block(&state)
-        .or_else(|| crate::server::api::cityhall_block(&state))
-    {
+    if let Some(response) = crate::server::api::read_only_block(&state) {
         return response;
     }
     let sandboxed = {
@@ -2945,9 +2852,7 @@ pub async fn session_account_targets(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> axum::response::Response {
-    if let Some(response) = crate::server::api::read_only_block(&state)
-        .or_else(|| crate::server::api::cityhall_block(&state))
-    {
+    if let Some(response) = crate::server::api::read_only_block(&state) {
         return response;
     }
     let Some(row) = crate::server::api::find_instance(&state, &id).await else {
@@ -3402,7 +3307,6 @@ async fn admit_restart_sandbox_login(
     // A restart a cheaper check refuses never runs the hook: those checks answer first.
     if row.ensure_startable().is_err()
         || matches!(row.status, Status::Creating | Status::Deleting)
-        || (state.cityhall_mode && !row.is_structured())
         || *state.canonical_health.read().await != crate::daemon::RuntimeHealth::Healthy
     {
         return None;
@@ -3464,7 +3368,7 @@ async fn admit_restart_sandbox_login(
     .await;
     match checked {
         Ok(Ok(())) => None,
-        Ok(Err(error)) => lifecycle_rejection(state, &error),
+        Ok(Err(error)) => lifecycle_rejection(&error),
         Err(_) => Some(StatusCode::INTERNAL_SERVER_ERROR.into_response()),
     }
 }
@@ -3829,7 +3733,7 @@ async fn finish_structured_restart(
             .await
         }
         Err(error) => {
-            if let Some(response) = lifecycle_rejection(state, &error) {
+            if let Some(response) = lifecycle_rejection(&error) {
                 return response;
             }
             if let Some(response) = sandbox_migration_response(state, id, &error).await {
@@ -4254,9 +4158,6 @@ async fn prepare_agent_session_inner(
         .as_ref()
         .is_some_and(|start| start.local_owner);
     let expected_terminal_profile = guarded_start.map(|start| start.profile);
-    if preparation == AgentPreparation::Ensure && state.cityhall_mode {
-        return crate::server::api::cityhall_response();
-    }
     if state.read_only && preparation == AgentPreparation::Ensure {
         return super::ensure::agent_target_response(&state, &id, None).await;
     }
@@ -4301,22 +4202,14 @@ async fn prepare_agent_session_inner(
         .prompt_submission_for_session(&id)
         .await
     else {
-        return if state.cityhall_mode {
-            crate::server::api::cityhall_response()
-        } else {
-            crate::server::api::session_not_found()
-        };
+        return crate::server::api::session_not_found();
     };
     let lock = state.instance_lock(&id).await;
     let guard = lock.clone().lock_owned().await;
     let mut instance = {
         let instances = state.instances.read().await;
         let Some(instance) = instances.iter().find(|row| row.id == id) else {
-            return if state.cityhall_mode {
-                crate::server::api::cityhall_response()
-            } else {
-                crate::server::api::session_not_found()
-            };
+            return crate::server::api::session_not_found();
         };
         instance.clone()
     };
@@ -4362,9 +4255,6 @@ async fn prepare_agent_session_inner(
         *claim.found.lock().unwrap_or_else(|e| e.into_inner()) =
             Some(AccountIdentity::of(&instance));
     }
-    if state.cityhall_mode && !instance.is_structured() {
-        return crate::server::api::cityhall_response();
-    }
     // #4116: a shelved row refuses every start path with its own code, decided on
     // the row this request reloaded. It answers before the lifecycle reservation,
     // before the store write that would report it missing, and before the
@@ -4383,7 +4273,7 @@ async fn prepare_agent_session_inner(
         &instance.source_profile,
         expected_terminal_profile.as_deref(),
     ) {
-        return lifecycle_rejection(&state, &error.into())
+        return lifecycle_rejection(&error.into())
             .unwrap_or_else(|| StatusCode::CONFLICT.into_response());
     }
     if let Some(target) = restart.as_ref().and_then(|body| body.profile.as_deref()) {
@@ -4447,7 +4337,7 @@ async fn prepare_agent_session_inner(
         let (native, reserved) = match reserved {
             Ok(Ok(reserved)) => reserved,
             Ok(Err(error)) => {
-                return lifecycle_rejection(&state, &error)
+                return lifecycle_rejection(&error)
                     .unwrap_or_else(|| StatusCode::INTERNAL_SERVER_ERROR.into_response());
             }
             Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
@@ -4762,7 +4652,6 @@ async fn prepare_agent_session_inner(
                     )?;
                 }
                 let observed = if !snapshot.is_structured()
-                    && !worker_state.cityhall_mode
                     && snapshot.ensure_startable().is_ok()
                     && !matches!(snapshot.status, Status::Creating | Status::Deleting)
                     && !snapshot.has_fresh_lifecycle_reservation(crate::time::Timestamp::now())
@@ -4840,9 +4729,6 @@ async fn prepare_agent_session_inner(
                     .iter_mut()
                     .find(|row| row.id == instance.id)
                     .ok_or(LifecycleTargetError::Missing)?;
-                if worker_state.cityhall_mode && !row.is_structured() {
-                    return Err(LifecycleTargetError::CityHall.into());
-                }
                 if let Some(admission) = &worker_send {
                     admission.check(&native, row)?;
                 }
@@ -5277,7 +5163,7 @@ async fn prepare_agent_session_inner(
                     crate::daemon::ApiErrorCode::RestoredShellCollision,
                     error.to_string(),
                 )
-            } else if let Some(mut response) = lifecycle_rejection(&state, &error) {
+            } else if let Some(mut response) = lifecycle_rejection(&error) {
                 if report_start {
                     let code = if error.is::<crate::session::SandboxLoginRequired>() {
                         Some(ApiErrorCode::SandboxLoginRequired)
@@ -6445,10 +6331,7 @@ mod durable_stop_tests {
     }
 }
 
-fn snooze_reservation_refusal(
-    state: &AppState,
-    inst: &Instance,
-) -> Option<axum::response::Response> {
+fn snooze_reservation_refusal(inst: &Instance) -> Option<axum::response::Response> {
     if !inst.has_fresh_lifecycle_reservation(crate::time::Timestamp::now()) {
         return None;
     }
@@ -6458,7 +6341,7 @@ fn snooze_reservation_refusal(
         .map_or(LifecycleTargetError::Busy.into(), |reservation| {
             crate::session::LifecycleReservationError::Busy(reservation.op).into()
         });
-    lifecycle_rejection(state, &error)
+    lifecycle_rejection(&error)
 }
 
 pub async fn update_session_snooze(
@@ -6499,16 +6382,13 @@ pub async fn update_session_snooze(
     };
     let lock = state.instance_lock(&id).await;
     let _guard = lock.lock().await;
-    if let Some(response) = cityhall_block_non_structured(&state, &id).await {
-        return response;
-    }
 
     let (was_structured_view, profile) = {
         let instances = state.instances.read().await;
         let Some(inst) = instances.iter().find(|i| i.id == id) else {
             return crate::server::api::session_not_found();
         };
-        if let Some(response) = snooze_reservation_refusal(&state, inst) {
+        if let Some(response) = snooze_reservation_refusal(inst) {
             return response;
         }
 
@@ -6538,7 +6418,6 @@ pub async fn update_session_snooze(
     };
 
     let persist_id = id.clone();
-    let refusal_state = state.clone();
     let committed = commit_profile_update_with_refusal(
         &state,
         profile,
@@ -6548,7 +6427,7 @@ pub async fn update_session_snooze(
                 return Err(crate::server::api::session_not_found());
             };
             // A reservation written by another process is absent from the in-memory row.
-            if let Some(response) = snooze_reservation_refusal(&refusal_state, inst) {
+            if let Some(response) = snooze_reservation_refusal(inst) {
                 return Err(response);
             }
             match minutes {
@@ -6605,9 +6484,6 @@ pub async fn update_session_unread(
     let namespace = state.profile_namespace.read().await;
     let lock = state.instance_lock(&id).await;
     let _guard = lock.lock().await;
-    if let Some(response) = cityhall_block_non_structured(&state, &id).await {
-        return response;
-    }
 
     let profile = {
         let instances = state.instances.read().await;

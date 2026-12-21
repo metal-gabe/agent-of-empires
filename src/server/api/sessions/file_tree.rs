@@ -17,8 +17,7 @@ use super::diff::SessionFileScope;
 use super::file_edit::{sandbox_reason, SAVES};
 use crate::server::api::file_provenance::{confine_path, Confined};
 use crate::server::api::{
-    api_error, cityhall_block, find_instance, read_only_block, session_not_found,
-    start_blocked_response,
+    api_error, find_instance, read_only_block, session_not_found, start_blocked_response,
 };
 use crate::server::AppState;
 use crate::session::{AnchoredDir, Instance};
@@ -470,9 +469,6 @@ pub async fn list_session_dir(
     Path(id): Path<String>,
     Query(query): Query<TreePathQuery>,
 ) -> Response {
-    if let Some(response) = cityhall_block(&state) {
-        return response;
-    }
     let scope = match SessionFileScope::of(&state, &id).await {
         Ok(scope) => scope,
         Err(response) => return response,
@@ -494,7 +490,7 @@ async fn write(
     success: StatusCode,
     op: impl FnOnce(&[PathBuf], &Instance) -> Result<(), TreeError> + Send + 'static,
 ) -> Response {
-    if let Some(response) = read_only_block(&state).or_else(|| cityhall_block(&state)) {
+    if let Some(response) = read_only_block(&state) {
         return response;
     }
     let guard = state.instance_lock(&id).await.lock_owned().await;

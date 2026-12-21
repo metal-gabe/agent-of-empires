@@ -497,9 +497,6 @@ pub async fn mcp_login_callback(
     if let Some(response) = super::read_only_block(&state) {
         return response;
     }
-    if let Some(response) = super::cityhall_block(&state) {
-        return response;
-    }
     let caller = caller.map(|Extension(caller)| caller);
     let Ok(Query(CallbackQuery {
         code,
@@ -557,9 +554,6 @@ pub async fn cancel_mcp_login_attempt(
     _guard: ElevatedMutationGuard,
     Path(attempt_id): Path<String>,
 ) -> Response {
-    if let Some(response) = super::cityhall_block(&state) {
-        return response;
-    }
     match state.mcp_auth.cancel(&attempt_id) {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(_) => api_error_with_code_header(
@@ -573,9 +567,6 @@ pub async fn mcp_login_attempt(
     State(state): State<Arc<AppState>>,
     Path(attempt_id): Path<String>,
 ) -> Response {
-    if let Some(response) = super::cityhall_block(&state) {
-        return response;
-    }
     let (status, verified, error) = match state.mcp_auth.attempt_status(&attempt_id) {
         Some(AttemptStatus::Pending) => (McpLoginAttemptState::Pending, None, None),
         Some(AttemptStatus::LoggedIn { verified }) => {
@@ -635,9 +626,6 @@ pub async fn list_mcp_logins(
     State(state): State<Arc<AppState>>,
     Query(query): Query<McpLoginListQuery>,
 ) -> Response {
-    if let Some(response) = super::cityhall_block(&state) {
-        return response;
-    }
     let label = match query.project {
         Some(path) => {
             let profile = query.profile;

@@ -119,8 +119,6 @@ impl HomeView {
     pub(in crate::tui) fn sidebar_view_lock(&self) -> Option<&'static str> {
         if self.session_feed.daemon_read_only() {
             Some("This Daemon is read-only.")
-        } else if self.session_feed.cityhall_mode() {
-            Some("Managed by CityHall.")
         } else {
             None
         }
@@ -139,7 +137,6 @@ impl HomeView {
             .map(|(_, profile)| profile.clone())
             .or_else(|| self.selected_group_profile.clone())
             .unwrap_or_else(|| self.config_profile());
-        let cityhall = self.session_feed.cityhall_mode();
         let mut candidates: Vec<(String, String)> = self
             .instances()
             .filter(|inst| {
@@ -149,7 +146,6 @@ impl HomeView {
                         inst.status,
                         crate::session::Status::Creating | crate::session::Status::Deleting
                     )
-                    && (!cityhall || inst.is_structured())
             })
             .map(|inst| (inst.id.clone(), inst.title.clone()))
             .collect();

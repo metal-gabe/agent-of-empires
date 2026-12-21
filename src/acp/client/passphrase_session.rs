@@ -749,7 +749,6 @@ pub mod test_daemon {
                 local_owner: false,
                 profiles: vec!["default".into(), "work".into()],
                 read_only: false,
-                cityhall_mode: false,
                 health: crate::daemon::RuntimeHealth::Healthy,
                 interaction_capabilities: crate::daemon::RuntimeCapabilities {
                     mutations: true,

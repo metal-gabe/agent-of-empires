@@ -2435,7 +2435,7 @@ fn add_project_error(error: DaemonClientError, id: &str) -> anyhow::Error {
             ApiErrorCode::RuntimeEpochMismatch => "The Daemon changed before the request; no project was attached",
             ApiErrorCode::SessionNotFound => "The selected session no longer exists",
             ApiErrorCode::ReadOnly => "The Daemon is read-only; no project was attached",
-            ApiErrorCode::CityhallMode | ApiErrorCode::AccessPolicyDenied => "Daemon policy refused project attachment",
+            ApiErrorCode::AccessPolicyDenied => "Daemon policy refused project attachment",
             _ => return unknown_add_project_outcome(id),
         },
         DaemonClientError::Status { status, .. }
@@ -3366,7 +3366,6 @@ mod daemon_route_tests {
                         "local_owner": true,
                         "profiles": ["default"],
                         "read_only": false,
-                        "cityhall_mode": false,
                         "health": {"state": "healthy"},
                         "interaction_capabilities": {"mutations": true, "native_interaction": true},
                     }))

@@ -757,10 +757,6 @@ impl LockedDataFile {
         }
     }
 
-    pub(crate) fn restrict_to_owner(&self) -> Result<()> {
-        self.target.restrict_to_owner()
-    }
-
     pub(crate) fn require_writable_existing(&self) -> Result<()> {
         self.target.require_writable_existing()
     }
@@ -1674,12 +1670,10 @@ impl dyn SessionStore + '_ {
 }
 
 fn local_configuration(profile: Option<&str>) -> super::config::Config {
-    let mut config = match profile {
+    match profile {
         Some(profile) => super::config::profile_config::resolve_config_or_warn(profile),
         None => super::config::Config::load_or_warn(),
-    };
-    super::config::profile_config::apply_cityhall_overrides(&mut config);
-    config
+    }
 }
 
 fn local_sandbox_configuration(

@@ -411,9 +411,6 @@ pub async fn create_project(
     loopback: Option<axum::Extension<Principal>>,
     body: Result<Json<CreateProjectBody>, axum::extract::rejection::JsonRejection>,
 ) -> Response {
-    if let Some(response) = super::cityhall_block(&state) {
-        return response;
-    }
     if state.read_only {
         return super::read_only_response();
     }
@@ -538,9 +535,6 @@ pub async fn delete_project(
     session: Option<axum::Extension<AuthenticatedBrowserSession>>,
     loopback: Option<axum::Extension<Principal>>,
 ) -> Response {
-    if let Some(response) = super::cityhall_block(&state) {
-        return response;
-    }
     if state.read_only {
         return super::read_only_response();
     }
@@ -851,9 +845,6 @@ pub async fn update_project(
     loopback: Option<axum::Extension<Principal>>,
     body: Result<Json<serde_json::Value>, axum::extract::rejection::JsonRejection>,
 ) -> Response {
-    if let Some(response) = super::cityhall_block(&state) {
-        return response;
-    }
     if state.read_only {
         return super::read_only_response();
     }

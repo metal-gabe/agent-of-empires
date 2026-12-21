@@ -1,11 +1,9 @@
 //! Git endpoints: branch and worktree listing, and the repo probe.
 
-use std::sync::Arc;
-
-use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
+use axum::{http::StatusCode, response::IntoResponse, Json};
 use serde::{Deserialize, Serialize};
 
-use super::{api_error, AppState};
+use super::api_error;
 
 #[derive(Deserialize)]
 pub struct BranchesQuery {
@@ -28,14 +26,8 @@ pub struct BranchInfo {
 }
 
 pub async fn list_branches(
-    State(state): State<Arc<AppState>>,
     axum::extract::Query(query): axum::extract::Query<BranchesQuery>,
 ) -> impl IntoResponse {
-    // Probes an arbitrary filesystem path for git branches, and is not
-    // reachable from the CityHall name-only wizard.
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
     let include_remote = query.include_remote;
     let result = tokio::task::spawn_blocking(move || {
         let path = std::path::Path::new(&query.path);
@@ -102,14 +94,8 @@ pub struct WorktreeInfo {
 /// Existing worktrees with a branch checked out, so the wizard can offer them
 /// when attaching instead of asking for a typed branch name.
 pub async fn list_worktrees(
-    State(state): State<Arc<AppState>>,
     axum::extract::Query(query): axum::extract::Query<IsRepoQuery>,
 ) -> impl IntoResponse {
-    // Probes an arbitrary filesystem path, and is not reachable from the
-    // CityHall name-only wizard.
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
     let result = tokio::task::spawn_blocking(move || {
         crate::git::GitWorktree::list_branch_worktrees_at(std::path::Path::new(&query.path))
             .map_err(|e| e.to_string())
@@ -146,14 +132,8 @@ pub struct IsRepoQuery {
 /// a transient failure surfaces as a non-200 so the client can stay optimistic
 /// rather than misreport a real repo as a non-repo.
 pub async fn is_git_repo(
-    State(state): State<Arc<AppState>>,
     axum::extract::Query(query): axum::extract::Query<IsRepoQuery>,
 ) -> impl IntoResponse {
-    // Probes an arbitrary filesystem path, and is not reachable from the
-    // CityHall name-only wizard.
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
     let result = tokio::task::spawn_blocking(move || {
         crate::git::GitWorktree::is_git_repo(std::path::Path::new(&query.path))
     })

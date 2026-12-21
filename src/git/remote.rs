@@ -1,82 +1,8 @@
-//! Git remote operations: repo cloning and origin-URL parsing.
+//! Git remote operations: origin-URL parsing.
 
 use std::path::Path;
 
-use super::error::{GitError, Result};
 use super::open_repo_at;
-
-/// Clone into `destination`, which must not exist. `shallow` fetches only the
-/// latest commit. Killed after 5 minutes, so an unresponsive remote or an SSH
-/// prompt cannot hang forever.
-#[tracing::instrument(target = "git.fetch", skip_all, fields(url = %redact_url(url), shallow))]
-pub fn clone_repo(url: &str, destination: &Path, shallow: bool) -> Result<()> {
-    if destination.exists() {
-        return Err(GitError::CloneFailed(format!(
-            "Destination already exists: {}",
-            destination.display()
-        )));
-    }
-
-    let dest_str = destination
-        .to_str()
-        .ok_or_else(|| GitError::CloneFailed("Invalid destination path".to_string()))?;
-
-    let mut args = vec!["clone"];
-    if shallow {
-        args.extend(["--depth", "1"]);
-    }
-    args.extend([url, dest_str]);
-
-    // Null stdin so an SSH passphrase prompt fails instead of hanging.
-    let redacted_url = redact_url(url);
-    let redacted_args: Vec<&str> = args
-        .iter()
-        .map(|a| if *a == url { redacted_url.as_str() } else { *a })
-        .collect();
-    tracing::debug!(
-        target: "git.command",
-        args = ?redacted_args,
-        "spawning git clone"
-    );
-    let mut cmd = std::process::Command::new("git");
-    cmd.args(&args).stdin(std::process::Stdio::null());
-
-    // Output goes to regular files, so a grandchild inheriting the handles
-    // cannot hang the wait past the timeout.
-    let timeout = std::time::Duration::from_secs(300);
-
-    match crate::process::run_with_timeout(&mut cmd, timeout) {
-        Ok(Some(output)) if output.status.success() => Ok(()),
-        Ok(Some(output)) => {
-            let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-            Err(GitError::CloneFailed(stderr))
-        }
-        Ok(None) => {
-            if destination.exists() {
-                let _ = std::fs::remove_dir_all(destination);
-            }
-            Err(GitError::CloneFailed(
-                "Clone timed out after 5 minutes".to_string(),
-            ))
-        }
-        Err(e) => Err(GitError::CloneFailed(format!(
-            "Failed to run git clone: {e}"
-        ))),
-    }
-}
-
-/// Strip userinfo (`user:token@`) from a URL so credentials don't reach logs.
-fn redact_url(url: &str) -> String {
-    if let Some(scheme_end) = url.find("://") {
-        let after = &url[scheme_end + 3..];
-        if let Some(at_off) = after.find('@') {
-            let prefix = &url[..scheme_end + 3];
-            let rest = &after[at_off + 1..];
-            return format!("{prefix}***@{rest}");
-        }
-    }
-    url.to_string()
-}
 
 /// Split a git remote URL into its host and the path segment after it,
 /// rejecting any URL that is not a canonical hosted remote: a known scheme
@@ -171,13 +97,6 @@ pub(crate) fn parse_slug_from_remote_url(url: &str) -> Option<String> {
         return None;
     }
     Some(format!("{}/{}", owner, repo))
-}
-
-/// A repo's `origin` URL verbatim, unparsed, for the CityHall bundle.
-pub fn get_remote_url(path: &Path) -> Option<String> {
-    let repo = open_repo_at(path).ok()?;
-    let remote = repo.find_remote("origin").ok()?;
-    remote.url().ok().map(str::to_string)
 }
 
 /// The slug from a repo's `origin` remote, or `None` when there is no repo,

@@ -25,9 +25,6 @@ pub async fn apply_quickstart(
     if let Some(resp) = read_only_block(&state) {
         return resp;
     }
-    if let Some(resp) = cityhall_block(&state) {
-        return resp;
-    }
     let Json(req) = match body {
         Ok(body) => body,
         Err(rejection) => return rejection.into_response(),

@@ -164,8 +164,7 @@ fork fields, so repository hooks that need approval are refused with
 Listing does not persist workspace ordering or rebuild rows from mutable state.
 Read-only mode permits `list_sessions`, `whoami`, `read_output`, `wait_for` and
 `list_approvals`, and refuses `create_session`, `send`, `set_mcp_access`, `request_access`, `request_link`, `request_adopt`, `find_session`, `send_to_parent`, `suggest_session` and `approve`
-with `read_only`. CityHall rejects `POST /mcp` with `403`,
-as it does other non-allowlisted POST routes, including over the owner socket.
+with `read_only`.
 MCP POST requests remain tracked runtime work: shutdown interrupts them, and a
 long-running request can delay draining. No request is replayed automatically.
 
@@ -192,7 +191,7 @@ The Daemon turns a recording into text through one Speech server: the user's own
 or xAI.
 Address, model and sign-in are stored in `speech.json` in the app directory, readable by the
 owner only. Any Client can use these endpoints; nothing in them is particular to the dashboard. No
-response carries the sign-in. All of it answers `403` in CityHall mode.
+response carries the sign-in.
 
 | Endpoint | What it does |
 | --- | --- |
@@ -264,8 +263,7 @@ at most 2 seconds for the probes; an `unknown` answer is asked again at most onc
 server. `refresh=true&only=<loginId>` checks just the server with that `loginId`; every other
 row answers from the cache and is not probed. A row whose check is still running reads
 `unknown` with `loginSupportReason` `pending` until it finishes. The probe is a read: it needs no elevation and is
-not in the elevated route table, and the list, probe included, is refused in CityHall mode
-like the rest of the MCP surface.
+not in the elevated route table.
 
 `redirect_mode` is `daemon` when the authorization server sends the browser to
 `<Daemon URL>/api/mcp/auth/callback`, and `paste` when it sends it to
@@ -289,7 +287,7 @@ owns can log in: the global and profile `mcp.json`, a trusted project's `.mcp.js
 server whose effective definition comes from an agent's own config is refused, and
 agent-native definitions are never listed logins. Start, complete and delete need a read-write
 Daemon and an elevated session when login is enabled; the callback needs a
-read-write Daemon and nothing else. Every route is refused in CityHall mode. Errors carry
+read-write Daemon and nothing else. Errors carry
 `AoE-Error-Code`:
 
 | Status | Code | When |
@@ -449,7 +447,7 @@ agent being launched. It is off by default because it writes into your real
 agent config directories.
 
 All skill mutations require a read-write server and an elevated authenticated
-session when login is enabled. They are unavailable in CityHall mode. Adoption
+session when login is enabled. Adoption
 rejects symlinks, special files, packages over 64 MiB, individual files over
 32 MiB, more than 1,024 files, and directory nesting deeper than 16 levels.
 
@@ -465,7 +463,7 @@ Opening `/sessions/{id}/acp/ws` requires `protocol=<runtime protocol version>`; 
 of a plugin's page. The body is `{}` or `{"size": {"cols": 120, "rows": 40}}`; the answer is
 `{"tmux_session": "…", "status": "created"}`, or `"exists"` when it still runs. Errors, as
 `AoE-Error-Code` too: 403 `local_owner_required` for any caller but the Daemon's owner on its Unix
-socket, 403 `read_only` and `cityhall_mode`, 404 `plugin_terminal_not_found`, 409 `plugin_inactive` when the
+socket, 403 `read_only`, 404 `plugin_terminal_not_found`, 409 `plugin_inactive` when the
 plugin is off or not approved, and 500 `terminal_failed`.
 
 ## Plugin lifecycle
@@ -509,7 +507,7 @@ before fetching or applying its candidate; it is not queued or retried.
 Only a verified local Unix peer may use absolute local directories or `dev`,
 including updates whose recorded source is local. Other principals receive
 `403` with `AoE-Error-Code: local_plugin_source_required`, even over loopback TCP.
-Preview and apply retain read-only and CityHall restrictions; apply also requires
+Preview and apply retain read-only restrictions; apply also requires
 elevation. See [plugin consent and job recovery](plugins.md#installing-external-plugins).
 
 ## Sandbox login
@@ -527,7 +525,7 @@ The login belongs to one shared credential file per profile and agent tool. `too
 | `GET /api/sandbox/login/{login_id}` | `{"outcome": "succeeded" \| "failed" \| "pending" \| "unknown"}`: what the code exchange of that login came to, for a client that lost the answer to its code. An exchange in progress is waited for (up to 5 s); `pending` while the login still waits for its code or the exchange runs longer; `unknown` for an id that never exchanged a code or is no longer remembered. Needs no elevation. |
 | `DELETE /api/sandbox/login/{login_id}?lease=` | A dialog leaves the login. Dialogs for one credential share a login and each start returns its own `lease`; the login ends with the last lease, or at once without `lease`. `204`, also when it already ended. A code exchange in progress is left to settle. |
 
-The mutating endpoints need a read-write server and an elevated session when login is enabled, and are unavailable in CityHall mode. Errors are `{"error", "message"}`:
+The mutating endpoints need a read-write server and an elevated session when login is enabled. Errors are `{"error", "message"}`:
 
 | Status | `error` | When |
 | --- | --- | --- |
@@ -566,8 +564,6 @@ After upgrading the CLI, a `protocol_mismatch` means the target daemon uses a di
 Without an HTTP endpoint, the CLI acquires the local Daemon through the [shared local auto-start policy](adr/0004-cli-writes-through-the-daemon.md), which starts one only when the API Unix socket is proven absent, then reads through that socket with peer-UID verification on Linux and macOS. A Client without a local backend requires a remote URL.
 
 An implicit local read can still refuse after acquisition if the Daemon does not serve runtime reads. Check its mode and version compatibility.
-
-A `403` carrying a valid `AoE-Error-Code: cityhall_mode` produces the CLI refusal code `cityhall_mode`, not `unauthorized`. CityHall refuses these reads over HTTP and answers them only from its own OS user on the Unix socket. This is a deployment-mode restriction; retrying authentication does not enable runtime reads. The refusal does not trigger login retries, a different target or local startup.
 
 Identity refusals such as `peer_identity` require checking the expected Daemon, app/build namespace, versions and socket ownership through its manager. Do not start another Daemon while ownership is uncertain.
 
@@ -664,7 +660,7 @@ Change the one sidebar grouping and sort the Daemon owns. The body is
 An omitted field keeps its value; unknown fields are refused with 422. The
 response is the whole value, with the mutation receipt headers, and every Client
 receives it as `sidebar_view` in the runtime snapshot and shows it. Refused under
-`--read-only` and in CityHall mode.
+`--read-only`.
 
 - `client` names the sending Client's kind. When the patch changes the grouping
   or the sort, the Daemon records it as `changed_by`; a patch that changes
@@ -706,7 +702,6 @@ response is `201 {"ok": true}` with the mutation receipt headers.
 | --- | --- | --- |
 | `400` | `group_sessions_required` | `sessions` is present but empty. |
 | `403` | `read_only` | The Daemon runs `--read-only`. |
-| `403` | | CityHall mode and a named Session is not in Structured view. |
 | `404` | | The profile, or a named Session in it, does not exist. |
 | `409` | `session_trashed` | A named Session is in the Trash. |
 | `409` | | The Group already exists, or a named Session is being created or deleted. |
@@ -975,7 +970,7 @@ create-progress `stage` is `pulling_image`. A failed pull ends the creation with
 back. Its message says why the pull failed, as the dashboard's sandbox image
 banner does.
 Only the local owner sees the runtime's output in its message; a replay
-of the cached failure does not include it. CityHall creations ignore the field.
+of the cached failure does not include it.
 
 With CLI intent, `extra_args` uses shell-style word grouping and each decoded
 argument is quoted for literal delivery. Only the authenticated owner on the
@@ -1004,14 +999,14 @@ Plugin creation always refuses unapproved repository hooks.
 hook, and the response row carries `created_without_setup: true` when there was
 one to skip. The `trust_hooks` decision and the other hook types still apply.
 A failed creation is cached under its key, so resend with a new
-`idempotency_key` to retry or to skip. Plugin and CityHall creations ignore
+`idempotency_key` to retry or to skip. Plugin creations ignore
 `skip_on_create`.
 
 `POST /api/sessions/creation-trust` reviews `{path, profile?, scratch?}` without
 granting trust or provisioning a session. It returns merged and repository-only
 hooks, MCP summaries with environment/header names but not their values,
 `hooks_need_trust`, `mcp_need_trust`, and a `fingerprint`. Unknown profiles are
-rejected without creating them; read-only and CityHall modes refuse this route.
+rejected without creating them; read-only mode refuses this route.
 
 A project path that is not a directory on the Daemon host returns `400` with
 `aoe-error-code: working_dir_missing`, from this review and from creation.
@@ -1042,8 +1037,8 @@ with `aoe-error-code: creation_cancelled`. Cleanup failures retain resources.
 Repeated requests remain accepted until finalization; after the hook boundary
 or completion, the route returns `409` with `creation_not_pending`. Cancelling
 does not revoke trust or undo arbitrary hook effects. A disconnected client
-does not implicitly cancel admitted work. Read-only mode refuses cancellation;
-CityHall permits only structured targets. Wait for the authoritative snapshot
+does not implicitly cancel admitted work. Read-only mode refuses cancellation.
+Wait for the authoritative snapshot
 before treating the row as removed.
 
 On quit, the TUI gives its original authenticated daemon up to two seconds to
@@ -1092,7 +1087,7 @@ provider conversation ID; the request must use the same tool, view and resolved
 ACP agent. This field is mutually exclusive with `fork_from` (a provider ID)
 and `import_acp_session_id`. A missing row returns `404`, an active lifecycle
 reservation returns `409`, and a missing conversation or incompatible provider
-returns `400`. CityHall mode refuses canonical forks with `403`. An idempotent
+returns `400`. An idempotent
 replay still succeeds when the parent row has since been removed.
 
 At creation admission, an `import_acp_session_id` found already owned is refused
@@ -1161,7 +1156,7 @@ rollback.
 | Field | Notes |
 | --- | --- |
 | `callback_url` | An HTTP POST fires here when the session transitions to `Waiting`, `Idle`, or `Error`, so a dispatcher can react to completion without polling. Must be `http`/`https` and must not resolve to a loopback, private, or link-local address (rejected at create time, and re-resolved and re-checked before every dispatch; the approved address is then pinned for the request, so a DNS answer that changes in between cannot redirect it). Delivery is fire-and-forget: failures are logged server-side, not retried. The POST body is `{"session_id", "old_status", "new_status", "at", "seq"}`; `seq` is a per-process monotonic counter (resets on daemon restart) a dispatcher can use to discard an out-of-order delivery. |
-| `parent_session_id` | Make the new session a sub-session of this one. The parent must be a live (not trashed) session in the profile the new session is created in, as `aoe add --parent` resolves it; it may itself be a sub-session. A sandboxed parent takes only sandboxed children (`400 parent_sandboxed`), so no host session runs under a sandboxed one. The new session joins the parent's group unless the request names a `group`. Otherwise the request is refused with `400 parent_not_found` (no such session, another profile's, or a trashed one). In CityHall mode a Terminal view parent is answered with `parent_not_found` too, so the mode doesn't reveal which ids exist. These checks apply to a new creation; a replay of a known `idempotency_key` returns its session as before. |
+| `parent_session_id` | Make the new session a sub-session of this one. The parent must be a live (not trashed) session in the profile the new session is created in, as `aoe add --parent` resolves it; it may itself be a sub-session. A sandboxed parent takes only sandboxed children (`400 parent_sandboxed`), so no host session runs under a sandboxed one. The new session joins the parent's group unless the request names a `group`. Otherwise the request is refused with `400 parent_not_found` (no such session, another profile's, or a trashed one). These checks apply to a new creation; a replay of a known `idempotency_key` returns its session as before. |
 | `mcp_access` | The new session's own `mcp.access` level: `tree`, `profile` or `full`. Absent means `inherit`, so its project, profile and the global setting decide. A non-`inherit` value needs a recent passphrase on a login-gated server (`403 elevation_required`). |
 | `idempotency_key` | A retry using the same key (even across a daemon restart, since the key is persisted on the created session) returns the existing session as `200` instead of creating a duplicate. Max 200 characters. If the originally-created session was later hard-deleted (not just trashed), the key is no longer found and a fresh session is created. |
 
@@ -1199,7 +1194,7 @@ apart without reading the body. Images are checked and pulled with the configure
 `image-dismiss` answers `500 config_unreadable` rather than fall back to defaults.
 
 **The pull gate.** `image-pull` and `image-pull/cancel` are refused in read-only
-mode (`403 read_only`), in CityHall mode (`403 cityhall_mode`), and with
+mode (`403 read_only`) and with
 `403 pull_disabled` when `sandbox.allow_image_pull` is off (see
 [Configuration](guides/sandbox.md#configuration)). The gate is checked before the
 body. `POST /api/sessions` applies the same gate to
@@ -1247,7 +1242,7 @@ expires.
 | `pull` | The image's pull, below |
 | `flight` | Only while `pull` is `running`: that pull's id, read with `pull`, for a cancel to name. A Daemon restart doesn't reuse an id |
 | `outcome_flight` | Only while `pull` is `done`, `cancelled` or `failed`: the id of the pull that outcome is of, the one its `flight` was while it ran, so a client can tell its pull's outcome from a later pull's |
-| `pull_blocked` | `read_only`, `cityhall` or `disabled` when the pull gate refuses, otherwise `null` |
+| `pull_blocked` | `read_only` or `disabled` when the pull gate refuses, otherwise `null` |
 | `pull_command` | Always present: the runtime's pull command for the image, to run on the host when `pull_blocked` is set |
 | `runtime` | `Docker`, `Podman` or `Apple Container` |
 
@@ -1328,8 +1323,7 @@ which the TUI shares, and answers:
 
 The dismissal holds only while the registry still serves that digest: a newer
 one shows again.
-It is refused in read-only mode (`403 read_only`) and CityHall mode
-(`403 cityhall_mode`), but not by `sandbox.allow_image_pull`. A failed save answers `500 save_failed`.
+It is refused in read-only mode (`403 read_only`), but not by `sandbox.allow_image_pull`. A failed save answers `500 save_failed`.
 
 ## POST /api/daemon/restart
 
@@ -1339,7 +1333,7 @@ without waiting for it. The body is `{"report_id": <u64>}`, the `report_id` of
 the report the Client showed.
 
 The request needs an elevated session or a local peer. It is refused in
-read-only and CityHall mode.
+read-only mode.
 
 Each refusal carries its code in `AoE-Error-Code` and the body's `error`.
 
@@ -1418,7 +1412,7 @@ PUT accepts `{ "path", "version", "content" }` for an existing project UTF-8 tex
 - A writer holding an old open file handle can still write after final verification. Path-level exchange does not cover that case.
 - A failure after publication, such as a directory-sync error, returns 500 with an uncertain-save message. The write may already be applied; check the disk file before retrying.
 
-Read-only and CityHall modes return 403, and archived or trashed sessions return 409 `session_archived` or `session_trashed`. Escaping paths, binary files, and unverified or separate Sandbox volumes cannot be edited. The browser's opt-in setting and workflow are described in [Editing project files](guides/web/dashboard.md#editing-project-files).
+Read-only mode returns 403, and archived or trashed sessions return 409 `session_archived` or `session_trashed`. Escaping paths, binary files, and unverified or separate Sandbox volumes cannot be edited. The browser's opt-in setting and workflow are described in [Editing project files](guides/web/dashboard.md#editing-project-files).
 
 ## /api/sessions/{id}/files
 
@@ -1435,7 +1429,7 @@ An empty write path, which names the session root, returns 400. Writes return 40
 - git data: a path with a `.git` component in any letter case, a path inside a git directory (any folder holding `HEAD`, `objects` and `refs`, such as a `.bare` layout), and a folder that is or holds a git directory or a `.git` file anywhere below it, such as a nested clone or another session's worktree;
 - Sandbox folders the container does not share, folders holding a separate Sandbox mount, and a new name the Sandbox mounts separately.
 
-Folders are opened without following symlinks and checked through the opened handles, and a write returns 409 when a folder on its path changed between the checks and the change. Archived and trashed sessions return 409 `session_archived` or `session_trashed`, as `PUT /file` does. Read-only and CityHall modes return 403; CityHall also refuses the listing.
+Folders are opened without following symlinks and checked through the opened handles, and a write returns 409 when a folder on its path changed between the checks and the change. Archived and trashed sessions return 409 `session_archived` or `session_trashed`, as `PUT /file` does. Read-only mode returns 403.
 
 ## GET /api/sessions/{id}/diff/files and /diff/file
 
@@ -1592,8 +1586,7 @@ structured surface carries no raw keys.
 | Status | Body | When |
 | --- | --- | --- |
 | `200` | the document above | Session found |
-| `403` | CityHall refusal | CityHall mode, and the id is not a structured Session; this includes an id that matches no Session |
-| `404` | `{"error": "not_found", "message": "Session not found"}` | Outside CityHall mode, and no session has that id |
+| `404` | `{"error": "not_found", "message": "Session not found"}` | No session has that id |
 
 `surfaces` does not require write access, so it works under `--read-only`.
 

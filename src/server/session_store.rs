@@ -698,17 +698,15 @@ impl SessionStore for NativeSessionStore {
     fn configuration(&self, profile: Option<&str>) -> Result<crate::session::config::Config> {
         self.check_available()?;
         let load = || -> Result<crate::session::config::Config> {
-            let mut config = match profile {
+            match profile {
                 Some(profile) => {
                     if profile != self.storage.profile() {
                         Storage::open(profile, self.state.file_watch.clone())?;
                     }
-                    crate::session::resolve_config(profile)?
+                    crate::session::resolve_config(profile)
                 }
-                None => crate::session::config::Config::load()?,
-            };
-            crate::session::config::profile_config::apply_cityhall_overrides(&mut config);
-            Ok(config)
+                None => crate::session::config::Config::load(),
+            }
         };
         load().map_err(|error| {
             let publication = self.state.publication.blocking_write();
@@ -1456,7 +1454,6 @@ mod tests {
 
     async fn profile_move_fixture(
         read_only: bool,
-        cityhall: bool,
     ) -> Result<(Storage, Storage, Arc<AppState>, Instance)> {
         let source = Storage::new_unwatched("source")?;
         let target = Storage::new_unwatched("target")?;
@@ -1487,10 +1484,7 @@ mod tests {
             vec!["localhost".into()],
             Vec::new(),
             None,
-            |state| {
-                state.read_only = read_only;
-                state.cityhall_mode = cityhall;
-            },
+            |state| state.read_only = read_only,
         );
         *state.canonical_metadata.write().await = loaded.metadata;
         state
@@ -1509,7 +1503,7 @@ mod tests {
     async fn native_group_route_reflects_subtrees_and_empty_groups() -> Result<()> {
         use tower::ServiceExt;
         let _home = crate::session::test_support::isolate_app_dir();
-        let (_, _, state, moving) = profile_move_fixture(false, false).await?;
+        let (_, _, state, moving) = profile_move_fixture(false).await?;
         let app = crate::server::test_support::build_router_for_test(state.clone());
         for (from_profile, from, to_profile, to, row_path) in [
             ("source", "team", "target", "moved", "moved/sub"),
@@ -1588,39 +1582,15 @@ mod tests {
     #[serial_test::serial]
     async fn native_group_route_preserves_policy_and_rejects_empty_paths() -> Result<()> {
         use tower::ServiceExt;
-        for (read_only, cityhall, structured, mixed, target_profile, target_path, expected) in [
-            (true, false, false, false, "source", "renamed", 403),
-            (false, true, false, false, "source", "renamed", 403),
-            (false, true, true, false, "target", "renamed", 403),
-            (false, true, true, true, "source", "renamed", 403),
-            (false, true, true, false, "source", "renamed", 200),
-            (false, false, false, false, "source", "", 400),
-            (false, false, false, false, "source", "duplicate IDs", 409),
-            (
-                false,
-                false,
-                false,
-                false,
-                "source",
-                crate::session::TRASH_SECTION_PATH,
-                400,
-            ),
+        for (read_only, target_path, expected) in [
+            (true, "renamed", 403),
+            (false, "", 400),
+            (false, "duplicate IDs", 409),
+            (false, crate::session::TRASH_SECTION_PATH, 400),
         ] {
             let _home = crate::session::test_support::isolate_app_dir();
-            let (source, _, state, moving) = profile_move_fixture(read_only, cityhall).await?;
+            let (source, _, state, moving) = profile_move_fixture(read_only).await?;
             source.update(|rows, _| {
-                if structured {
-                    rows.iter_mut()
-                        .find(|row| row.id == moving.id)
-                        .unwrap()
-                        .view = crate::session::View::Structured;
-                }
-                if mixed {
-                    let mut hidden = Instance::new("hidden terminal", "/tmp/hidden-terminal");
-                    hidden.group_path = "team/hidden".into();
-                    hidden.trash();
-                    rows.push(hidden);
-                }
                 if target_path == "duplicate IDs" {
                     rows.push(rows.iter().find(|row| row.id == moving.id).unwrap().clone());
                 }
@@ -1648,7 +1618,7 @@ mod tests {
                         .body(axum::body::Body::from(
                             serde_json::json!({
                                 "source": {"profile": "source", "path": "team"},
-                                "target": {"profile": target_profile, "path": target_path},
+                                "target": {"profile": "source", "path": target_path},
                             })
                             .to_string(),
                         ))?,
@@ -1677,23 +1647,9 @@ mod tests {
     #[serial_test::serial]
     async fn native_group_metadata_enforces_read_only_and_member_ownership() -> Result<()> {
         use tower::ServiceExt;
-        for (read_only, cityhall, structured) in [
-            (true, false, false),
-            (false, false, false),
-            (false, true, false),
-            (false, true, true),
-        ] {
+        for read_only in [true, false] {
             let _home = crate::session::test_support::isolate_app_dir();
-            let (source, _, state, moving) = profile_move_fixture(read_only, cityhall).await?;
-            if structured {
-                source.update(|rows, _| {
-                    rows.iter_mut()
-                        .find(|row| row.id == moving.id)
-                        .unwrap()
-                        .view = crate::session::View::Structured;
-                    Ok(())
-                })?;
-            }
+            let (source, _, state, moving) = profile_move_fixture(read_only).await?;
             let snapshot = state.runtime.publish(&state).await?;
             let app = crate::server::test_support::build_router_for_test(state.clone());
             for (method, route, body, expected) in [
@@ -1707,21 +1663,13 @@ mod tests {
                     "PATCH",
                     "/api/groups/collapse",
                     serde_json::json!({"group": {"profile": "source", "path": "team"}, "collapsed": false}),
-                    if read_only || (cityhall && !structured) {
-                        403
-                    } else {
-                        200
-                    },
+                    if read_only { 403 } else { 200 },
                 ),
                 (
                     "DELETE",
                     "/api/groups",
                     serde_json::json!({"group": {"profile": "source", "path": "team"}, "mode": "keep_sessions"}),
-                    if read_only || (cityhall && !structured) {
-                        403
-                    } else {
-                        200
-                    },
+                    if read_only { 403 } else { 200 },
                 ),
             ] {
                 let path = source.sessions_path().with_file_name("groups.json");
@@ -1798,12 +1746,9 @@ mod tests {
     async fn native_group_create_moves_its_sessions_in_one_commit() -> Result<()> {
         use axum::http::StatusCode;
         use tower::ServiceExt;
-        // (case, read-only, CityHall, moving is structured, peer is trashed, path, members,
-        // status, error code)
+        // (case, read-only, peer is trashed, path, members, status, error code)
         type Case = (
             &'static str,
-            bool,
-            bool,
             bool,
             bool,
             &'static str,
@@ -1811,12 +1756,10 @@ mod tests {
             StatusCode,
             Option<&'static str>,
         );
-        let cases: [Case; 9] = [
+        let cases: [Case; 7] = [
             (
                 "read-only",
                 true,
-                false,
-                false,
                 false,
                 "created",
                 &["moving"],
@@ -1824,31 +1767,7 @@ mod tests {
                 Some("read_only"),
             ),
             (
-                "CityHall terminal",
-                false,
-                true,
-                false,
-                false,
-                "created",
-                &["moving"],
-                StatusCode::FORBIDDEN,
-                None,
-            ),
-            (
-                "CityHall structured",
-                false,
-                true,
-                true,
-                false,
-                "created",
-                &["moving"],
-                StatusCode::CREATED,
-                None,
-            ),
-            (
                 "no session",
-                false,
-                false,
                 false,
                 false,
                 "created",
@@ -1860,8 +1779,6 @@ mod tests {
                 "a missing member keeps the valid one in place",
                 false,
                 false,
-                false,
-                false,
                 "created",
                 &["moving", "missing"],
                 StatusCode::NOT_FOUND,
@@ -1869,8 +1786,6 @@ mod tests {
             ),
             (
                 "a trashed member keeps the valid one in place",
-                false,
-                false,
                 false,
                 true,
                 "created",
@@ -1882,8 +1797,6 @@ mod tests {
                 "existing group",
                 false,
                 false,
-                false,
-                false,
                 "team",
                 &["moving"],
                 StatusCode::CONFLICT,
@@ -1891,8 +1804,6 @@ mod tests {
             ),
             (
                 "distinct members move together",
-                false,
-                false,
                 false,
                 false,
                 "created",
@@ -1904,18 +1815,15 @@ mod tests {
                 "a repeated member moves once",
                 false,
                 false,
-                false,
-                false,
                 "created",
                 &["moving", "moving"],
                 StatusCode::CREATED,
                 None,
             ),
         ];
-        for (name, read_only, cityhall, structured, trashed, path, members, expected, code) in cases
-        {
+        for (name, read_only, trashed, path, members, expected, code) in cases {
             let _home = crate::session::test_support::isolate_app_dir();
-            let (source, _, state, moving) = profile_move_fixture(read_only, cityhall).await?;
+            let (source, _, state, moving) = profile_move_fixture(read_only).await?;
             let peer = source
                 .load_with_groups()?
                 .0
@@ -1925,9 +1833,6 @@ mod tests {
                 .id;
             source.update(|rows, _| {
                 for row in rows.iter_mut() {
-                    if structured && row.id == moving.id {
-                        row.view = crate::session::View::Structured;
-                    }
                     if trashed && row.id == peer {
                         row.trashed_at = Some(crate::time::Timestamp::now());
                     }
@@ -2006,16 +1911,10 @@ mod tests {
     #[serial_test::serial]
     async fn native_worktree_reconciliation_publishes_complete_profiles_and_enforces_policy(
     ) -> Result<()> {
-        for policy in [
-            "normal",
-            "read_only",
-            "cityhall_terminal",
-            "cityhall_structured",
-            "broken_groups",
-        ] {
+        for policy in ["normal", "read_only", "broken_groups"] {
             let _home = crate::session::test_support::isolate_app_dir();
             let (source, _, state, mut moving) =
-                profile_move_fixture(policy == "read_only", policy.starts_with("cityhall")).await?;
+                profile_move_fixture(policy == "read_only").await?;
             let root = tempfile::tempdir()?;
             let main = root.path().join("main");
             let live = root.path().join("live");
@@ -2033,17 +1932,11 @@ mod tests {
                 created_at: crate::time::Timestamp::now(),
                 base_branch: None,
             });
-            if policy == "cityhall_structured" {
-                moving.view = crate::session::View::Structured;
-            }
             {
                 let mut rows = state.instances.write().await;
                 let cached = rows.iter_mut().find(|row| row.id == moving.id).unwrap();
                 *cached = moving.clone();
                 cached.status = crate::session::Status::Running;
-                if policy == "cityhall_terminal" {
-                    cached.view = crate::session::View::Structured;
-                }
             }
             source.update(|rows, groups| {
                 *rows.iter_mut().find(|row| row.id == moving.id).unwrap() = moving.clone();
@@ -2070,7 +1963,7 @@ mod tests {
                 .iter()
                 .find(|row| row.id == moving.id)
                 .unwrap();
-            if matches!(policy, "normal" | "cityhall_structured") {
+            if policy == "normal" {
                 assert_eq!(
                     std::path::Path::new(&row.project_path),
                     live.canonicalize()?,
@@ -2131,7 +2024,7 @@ mod tests {
     async fn native_group_delete_keeps_hidden_members_and_respects_empty_only() -> Result<()> {
         use tower::ServiceExt;
         let _home = crate::session::test_support::isolate_app_dir();
-        let (source, _, state, moving) = profile_move_fixture(false, false).await?;
+        let (source, _, state, moving) = profile_move_fixture(false).await?;
         let mut hidden = Instance::new("hidden", "/tmp/group-hidden");
         hidden.group_path = "team/deep".into();
         hidden.trash();
@@ -2234,7 +2127,7 @@ mod tests {
             "crossed registries",
         ] {
             let _home = crate::session::test_support::isolate_app_dir();
-            let (source, target, state, moving) = profile_move_fixture(false, false).await?;
+            let (source, target, state, moving) = profile_move_fixture(false).await?;
             let before = state.runtime.publish(&state).await?;
             let source_groups = source.sessions_path().with_file_name("groups.json");
             let target_groups = target.sessions_path().with_file_name("groups.json");

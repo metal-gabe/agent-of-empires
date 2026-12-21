@@ -59,13 +59,6 @@ fn config_commands_write_through_an_autostarted_daemon() {
     ]);
     let global = h.run_cli_ok(&["project", "list", "--scope", "global"]);
     assert!(global.contains("repo"), "{global}");
-
-    let bundle = "schema_version = 1\n[settings.session]\ntrash_retention_minutes = 0\n";
-    let applied = h.run_cli_with_stdin(&["cityhall", "apply", "-"], bundle);
-    assert!(applied.status.success(), "{applied:?}");
-    assert!(String::from_utf8_lossy(&applied.stdout).contains("Applied 1 settings."));
-    let rejected = h.run_cli_with_stdin(&["cityhall", "apply", "-"], "schema_version = 99\n");
-    assert!(!rejected.status.success());
 }
 
 #[test]

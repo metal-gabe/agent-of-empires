@@ -74,17 +74,15 @@ fn sound_due_frame(id: &str, event: NotificationEvent) -> String {
     json!({ "kind": "sound_due", "id": id, "event": event.as_str() }).to_string()
 }
 
-/// A cue is sent only while its session still holds the status that earned it, and, in CityHall
-/// mode, only for structured sessions. A writer commits a move before it broadcasts, so a move
-/// still queued behind this call is already visible under the lock.
+/// A cue is sent only while its session still holds the status that earned it. A writer commits
+/// a move before it broadcasts, so a move still queued behind this call is already visible under
+/// the lock.
 async fn sound_due_frames(state: &AppState, due: Vec<(String, NotificationEvent)>) -> Vec<String> {
     let instances = state.instances.read().await;
     due.into_iter()
         .filter(|(id, event)| {
             instances.iter().any(|inst| {
-                inst.id == *id
-                    && NotificationEvent::for_status(inst.status) == Some(*event)
-                    && (!state.cityhall_mode || inst.is_structured())
+                inst.id == *id && NotificationEvent::for_status(inst.status) == Some(*event)
             })
         })
         .map(|(id, event)| sound_due_frame(&id, event))
@@ -218,35 +216,6 @@ mod tests {
             restores_prior: false,
             boot_seed: false,
         }
-    }
-
-    #[tokio::test]
-    async fn cityhall_drops_a_native_sessions_cue_and_keeps_a_structured_one() {
-        let mut native = crate::session::Instance::new("n", "/tmp/aoe-ws-n");
-        native.status = Status::Waiting;
-        let mut structured = crate::session::Instance::new("s", "/tmp/aoe-ws-s");
-        structured.status = Status::Waiting;
-        structured.view = crate::session::View::Structured;
-        let (native_id, structured_id) = (native.id.clone(), structured.id.clone());
-        let due = vec![
-            (native_id.clone(), NotificationEvent::Waiting),
-            (structured_id.clone(), NotificationEvent::Waiting),
-        ];
-        let rows = vec![native, structured];
-
-        let cityhall = crate::server::test_support::build_test_app_state_cityhall(rows.clone());
-        assert_eq!(
-            sound_due_frames(&cityhall, due.clone()).await,
-            vec![sound_due_frame(&structured_id, NotificationEvent::Waiting)]
-        );
-        let open = crate::server::test_support::build_test_app_state(rows);
-        assert_eq!(
-            sound_due_frames(&open, due).await,
-            vec![
-                sound_due_frame(&native_id, NotificationEvent::Waiting),
-                sound_due_frame(&structured_id, NotificationEvent::Waiting),
-            ]
-        );
     }
 
     #[tokio::test]

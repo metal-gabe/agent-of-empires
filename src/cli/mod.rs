@@ -4,7 +4,6 @@ pub mod acp;
 pub mod acp_history;
 pub mod add;
 pub mod agents;
-pub mod cityhall;
 pub mod daemon_start;
 pub mod definition;
 pub mod extract_session_id;

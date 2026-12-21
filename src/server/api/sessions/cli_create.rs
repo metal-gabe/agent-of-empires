@@ -103,10 +103,6 @@ pub(super) async fn resolve_cli_creation(
     let Some(mut options) = body.cli.take() else {
         return Ok((body, Vec::new()));
     };
-    anyhow::ensure!(
-        !state.cityhall_mode,
-        "CityHall does not permit CLI creation"
-    );
     body.agent_effort = body
         .agent_effort
         .take()

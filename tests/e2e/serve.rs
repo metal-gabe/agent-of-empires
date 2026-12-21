@@ -243,7 +243,6 @@ pub(super) fn isolated_local_network() -> bool {
             .env(MARKER, test)
             .env(ACK, &acknowledgment)
             .env_remove("AOE_SERVE_PASSPHRASE")
-            .env_remove("AOE_CITYHALL_MODE")
             .env_remove("TMUX")
             .output();
         let output = match output {
@@ -1706,7 +1705,6 @@ fn cli_serve_disabled_web_replay_preserves_owner_and_credentials() {
     }
     let mut h = TuiTestHarness::new_in_tmp("disabled_web_replay");
     h.remove_env("AOE_SERVE_PASSPHRASE");
-    h.remove_env("AOE_CITYHALL_MODE");
     h.stop_daemon_on_drop();
     let passphrase = "retained-web-policy-passphrase";
 
@@ -2008,39 +2006,14 @@ fn cli_serve_restart_replays_the_recorded_passphrase_gate() {
     assert_original_passphrase_login(&h, "e2e-cli-restart-gate");
 }
 
-/// Answer one CityHall bundle request and report its head.
-fn serve_one_bundle() -> (String, std::sync::mpsc::Receiver<String>) {
-    use std::io::{Read, Write};
-    let listener = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("bind bundle");
-    let url = format!("http://{}/bundle", listener.local_addr().unwrap());
-    let (sent, received) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let (mut stream, _) = listener.accept().expect("accept bundle request");
-        let mut head = Vec::new();
-        let mut byte = [0];
-        while !head.ends_with(b"\r\n\r\n") && stream.read(&mut byte).is_ok_and(|n| n == 1) {
-            head.push(byte[0]);
-        }
-        let body = "schema_version = 1\n";
-        let _ = write!(
-            stream,
-            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-            body.len()
-        );
-        let _ = sent.send(String::from_utf8_lossy(&head).into_owned());
-    });
-    (url, received)
-}
-
 /// Neither a tmux server the Daemon starts nor one that was already running
 /// hands the Daemon's credentials to a pane, and the Daemon still uses them.
 #[test]
 #[parallel]
 fn serve_keeps_its_secrets_out_of_panes() {
     require_tmux!();
-    const SECRETS: [(&str, &str); 4] = [
+    const SECRETS: [(&str, &str); 3] = [
         ("AOE_SERVE_PASSPHRASE", "e2e-made-up-passphrase"),
-        ("AOE_CITYHALL_BUNDLE_TOKEN", "e2e-made-up-bundle"),
         ("AOE_DAEMON_TOKEN", "e2e-made-up-token"),
         ("AOE_DAEMON_PASSPHRASE", "e2e-made-up-client"),
     ];
@@ -2055,8 +2028,6 @@ fn serve_keeps_its_secrets_out_of_panes() {
         if server_first {
             h.tmux_new_detached("older", "exec sleep 600");
         }
-        let (bundle_url, bundle_request) = serve_one_bundle();
-        h.set_env("AOE_CITYHALL_BUNDLE_URL", &bundle_url);
         let port = pick_free_port().to_string();
         let mut args = vec!["serve", "--no-open", "--port", &port];
         let mut daemon = None;
@@ -2077,13 +2048,6 @@ fn serve_keeps_its_secrets_out_of_panes() {
             h.remove_env(name);
         }
 
-        let request = bundle_request
-            .recv_timeout(Duration::from_secs(30))
-            .expect("bundle request");
-        assert!(
-            request.contains("Bearer e2e-made-up-bundle"),
-            "{case}: the bundle request lost its token"
-        );
         let (port, token) = wait_for_published_dashboard(&h);
         assert!(
             login_status_required(port, &token).unwrap(),
@@ -2125,7 +2089,6 @@ fn serve_keeps_its_secrets_out_of_panes() {
 }
 
 /// The launching command tells when tmux keeps the credentials, and the Daemon still starts.
-/// It asks tmux only once the bundle, which can name the server, is applied.
 #[test]
 #[parallel]
 fn serve_tells_when_tmux_keeps_its_secrets() {
@@ -2133,23 +2096,17 @@ fn serve_tells_when_tmux_keeps_its_secrets() {
     let mut h = TuiTestHarness::new("serve_secrets_kept");
     h.stop_daemon_on_drop();
     let tmux = which::which("tmux").expect("resolve tmux before installing the shim");
-    let bundle = app_dir_in(h.home_path()).join("cityhall-bundle.toml");
-    let first = h.home_path().join("first-asked");
     let shim = h.install_path_command("tmux").join("tmux");
     std::fs::write(
         shim,
         format!(
-            "#!/bin/sh\n[ -e '{first}' ] || {{ [ -e '{bundle}' ] && echo after || echo before; }} > '{first}'\n\
+            "#!/bin/sh\n\
              case \"$*\" in *'set-environment -g -u'*) echo refused >&2; exit 1;; esac\n\
              exec '{tmux}' \"$@\"\n",
-            first = first.display(),
-            bundle = bundle.display(),
             tmux = tmux.display()
         ),
     )
     .expect("write tmux shim");
-    let (bundle_url, _request) = serve_one_bundle();
-    h.set_env("AOE_CITYHALL_BUNDLE_URL", &bundle_url);
     h.set_env("AOE_SERVE_PASSPHRASE", "e2e-made-up-passphrase");
     let port = pick_free_port().to_string();
     let output = h.run_cli(&["serve", "--no-open", "--port", &port]);
@@ -2160,7 +2117,6 @@ fn serve_tells_when_tmux_keeps_its_secrets() {
         "{told}"
     );
     assert!(!told.contains("e2e-made-up-passphrase"));
-    assert_eq!(std::fs::read_to_string(first).unwrap(), "after\n");
     h.run_cli_ok(&["serve", "--stop"]);
 }
 

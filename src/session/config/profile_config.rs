@@ -208,20 +208,6 @@ pub fn profile_has_overrides(config: &ProfileConfig) -> bool {
     config.description.is_some() || !config.overrides.is_empty()
 }
 
-/// Force the config values CityHall client mode depends on when
-/// `AOE_CITYHALL_MODE` is set. These are hidden from the CityHall settings UI,
-/// so pinning them at config-resolution time is the single place they are set:
-/// a high worker ceiling and worktree sessions enabled by default. Idempotent;
-/// a no-op when the flag is unset. See #7. (Worktree path templates are left at
-/// their defaults; sensible CityHall paths are TBD with the container work.)
-pub fn apply_cityhall_overrides(config: &mut Config) {
-    if std::env::var_os("AOE_CITYHALL_MODE").is_none() {
-        return;
-    }
-    config.acp.max_concurrent_workers = 50;
-    config.worktree.enabled = true;
-}
-
 #[cfg(test)]
 thread_local! {
     pub(crate) static PROFILE_PARSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
@@ -272,9 +258,10 @@ pub(crate) fn resolved_config(profile: &str) -> Result<Arc<Config>> {
     let key = (path.clone(), profile.to_string());
     MEMO.get_or_load(key, [&path, &state, &profile_path], || {
         PARSES.fetch_add(1, Ordering::Relaxed);
-        let mut config = merge_configs(Config::load()?, &load_profile_config(profile)?);
-        apply_cityhall_overrides(&mut config);
-        Ok(config)
+        Ok(merge_configs(
+            Config::load()?,
+            &load_profile_config(profile)?,
+        ))
     })
 }
 
@@ -292,8 +279,7 @@ fn resolve_config_via(profile: &str, read: super::ReadFile) -> Result<Config> {
     PARSES.fetch_add(1, Ordering::Relaxed);
     let global = Config::load_via(read)?;
     let profile_config = load_profile_config_via(profile, read)?;
-    let mut config = merge_configs(global, &profile_config);
-    apply_cityhall_overrides(&mut config);
+    let config = merge_configs(global, &profile_config);
     crate::tmux::status_rules::install_from_config(profile, &config);
     Ok(config)
 }
@@ -328,11 +314,10 @@ fn fallback_config(profile: &str, error: &anyhow::Error, read: super::ReadFile) 
         "Failed to load config for profile '{}', using defaults: {error}",
         profile
     );
-    let mut fallback = match Config::load_via(read) {
+    let fallback = match Config::load_via(read) {
         Ok(global) => merge_configs(global, &ProfileConfig::default()),
         Err(_) => Config::default(),
     };
-    apply_cityhall_overrides(&mut fallback);
     // A failed resolve must not leave this profile's earlier rules installed.
     crate::tmux::status_rules::install_from_config(profile, &fallback);
     fallback

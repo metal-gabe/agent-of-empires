@@ -89,7 +89,7 @@ impl RuntimeConnection {
             {
                 return Err(RuntimeConnectionError::Identity);
             }
-            if info.read_only || info.cityhall_mode {
+            if info.read_only {
                 false
             } else {
                 let locator = tokio::task::spawn_blocking(crate::tmux::native_socket_locator)

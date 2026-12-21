@@ -12,7 +12,7 @@ use axum::{
 };
 use serde::Serialize;
 
-use super::{cityhall_block_non_structured, session_not_found};
+use super::session_not_found;
 use crate::server::api::find_instance;
 use crate::server::AppState;
 use crate::session::Instance;
@@ -135,14 +135,8 @@ pub async fn session_surfaces(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
-    if let Some(response) = cityhall_block_non_structured(&state, &id).await {
-        return response;
-    }
     match find_instance(&state, &id).await {
         Some(instance) => Json(surfaces_for(&instance)).into_response(),
-        // The guard above reads `state.instances` separately, so a Session removed in between
-        // lands here; CityHall answers 403 for an id that matches no Session.
-        None if state.cityhall_mode => crate::server::api::cityhall_response(),
         None => session_not_found(),
     }
 }

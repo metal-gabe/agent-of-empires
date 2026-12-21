@@ -611,7 +611,7 @@ pub(crate) async fn start_server(
         FileWatchService::noop()
     });
 
-    let ownership_repair = if !read_only && std::env::var_os("AOE_CITYHALL_MODE").is_none() {
+    let ownership_repair = if !read_only {
         if crate::session::list_profiles().is_ok_and(|profiles| profiles.is_empty()) {
             let stale_default = read_acquisition && {
                 let configured_default =
@@ -787,7 +787,6 @@ pub(crate) async fn start_server(
         supervisor.hydrate_seqs(acp_event_store.all_session_seqs());
         supervisor
     };
-    let cityhall_mode = std::env::var_os("AOE_CITYHALL_MODE").is_some();
     let status_tx = broadcast::channel(STATUS_CHANNEL_CAPACITY).0;
     // The Tier 1 plugin worker host.
     let instances = Arc::new(RwLock::new(loaded.instances));
@@ -838,7 +837,6 @@ pub(crate) async fn start_server(
                                 policy: Arc::new(policy),
                                 message_keys,
                                 profile: profile.to_string(),
-                                cityhall_mode,
                                 acp_events_tx: acp_events_tx.clone(),
                             },
                         )),
@@ -1119,11 +1117,8 @@ pub(crate) async fn start_server(
         );
     }
     // A core-only daemon has no TCP listener, so no endpoint plugin entries could point at.
-    // CityHall denies plugin endpoints, so sessions get no entries for them.
-    let plugin_listener = listener.as_ref().filter(|_| !cityhall_mode);
-    let plugin_socket =
-        bind_plugin_socket(mcp_oauth_proxy_secret.is_some() && plugin_listener.is_some());
-    if let Some(listener) = plugin_listener {
+    let plugin_socket = bind_plugin_socket(mcp_oauth_proxy_secret.is_some() && listener.is_some());
+    if let Some(listener) = listener.as_ref() {
         record_daemon_endpoint(
             listener.local_addr()?,
             &allowed_hosts,
@@ -1163,7 +1158,6 @@ pub(crate) async fn start_server(
         .into(),
         core_only,
         read_only,
-        cityhall_mode,
         instances,
         profile_namespace: Arc::new(RwLock::new(())),
         publication: Arc::new(RwLock::new(())),

@@ -51,35 +51,12 @@ fn belongs(path: &str, root: &str) -> bool {
             .is_some_and(|suffix| suffix.starts_with('/'))
 }
 
-fn check_structured(row: &Instance) -> Result<()> {
-    if !row.is_structured() {
-        return Err(reject(
-            StatusCode::FORBIDDEN,
-            "CityHall requires structured sessions",
-        ));
-    }
-    Ok(())
-}
-
-/// CityHall reorders the groups under `parent` only when every session in them is
-/// structured.
-fn check_siblings_structured(rows: &[Instance], parent: &str) -> Result<()> {
-    rows.iter()
-        .filter(|row| {
-            row.group_path != parent && (parent.is_empty() || belongs(&row.group_path, parent))
-        })
-        .try_for_each(check_structured)
-}
-
 /// Ends an update that would change nothing, before it writes.
 #[derive(Debug, thiserror::Error)]
 #[error("nothing to change")]
 struct AlreadyDone;
 
-fn check_row(row: &Instance, cityhall: bool) -> Result<()> {
-    if cityhall {
-        check_structured(row)?;
-    }
+fn check_row(row: &Instance) -> Result<()> {
     if matches!(row.status, Status::Creating | Status::Deleting)
         || row.has_fresh_lifecycle_reservation(crate::time::Timestamp::now())
     {
@@ -88,10 +65,10 @@ fn check_row(row: &Instance, cityhall: bool) -> Result<()> {
     Ok(())
 }
 
-fn check_members(rows: &[Instance], root: &str, ids: &[String], cityhall: bool) -> Result<()> {
+fn check_members(rows: &[Instance], root: &str, ids: &[String]) -> Result<()> {
     let mut count = 0;
     for row in rows.iter().filter(|row| belongs(&row.group_path, root)) {
-        check_row(row, cityhall)?;
+        check_row(row)?;
         if ids.binary_search(&row.id).is_err() {
             return Err(reject(StatusCode::CONFLICT, "Group membership changed"));
         }
@@ -143,9 +120,6 @@ pub async fn move_group(
         Ok(body) => body,
         Err(error) => return error.into_response(),
     };
-    if state.cityhall_mode && body.source.profile != body.target.profile {
-        return super::cityhall_response();
-    }
     for location in [&body.source, &body.target] {
         if let Err(response) = validate_location(location) {
             return response;
@@ -184,7 +158,7 @@ pub async fn move_group(
             .into_iter()
             .filter(|row| belongs(&row.group_path, &body.source.path))
             .map(|row| {
-                check_row(&row, worker_state.cityhall_mode)?;
+                check_row(&row)?;
                 Ok(row.id)
             })
             .collect::<Result<Vec<_>>>()?;
@@ -219,7 +193,6 @@ pub async fn move_group(
     for id in &ids {
         instance_guards.push(state.instance_lock(id).await.lock_owned().await);
     }
-    let cityhall = state.cityhall_mode;
     let committed = tokio::task::spawn_blocking(move || -> Result<()> {
         let _identity = crate::session::acquire_session_identity_lock()?;
         source.check_available()?;
@@ -229,7 +202,7 @@ pub async fn move_group(
         }
         if let Some(target) = target {
             let rows = source.load()?;
-            check_members(&rows, &body.source.path, &ids, cityhall)?;
+            check_members(&rows, &body.source.path, &ids)?;
             let changes: Vec<_> = rows
                 .into_iter()
                 .filter(|row| belongs(&row.group_path, &body.source.path))
@@ -249,7 +222,7 @@ pub async fn move_group(
                 &GroupMovePlan::subtree(&body.source.path, &body.target.path),
                 |existing, candidates| {
                     for (index, row) in candidates.iter().enumerate() {
-                        check_row(row, cityhall)?;
+                        check_row(row)?;
                         if crate::session::is_duplicate_session(
                             existing.iter().chain(candidates[..index].iter()),
                             &row.title,
@@ -267,7 +240,7 @@ pub async fn move_group(
             )?;
         } else {
             (&source as &dyn SessionStore).update(|rows, groups| {
-                check_members(rows, &body.source.path, &ids, cityhall)?;
+                check_members(rows, &body.source.path, &ids)?;
                 let mut tree = GroupTree::new_with_groups(rows, groups);
                 if !tree.group_exists(&body.source.path) {
                     return Err(reject(
@@ -394,16 +367,6 @@ async fn commit_group_metadata(
     let committed = tokio::task::spawn_blocking(move || -> Result<()> {
         let store = NativeSessionStore::open(worker_state.clone(), &group.profile, None)?;
         let updated = (&store as &dyn SessionStore).update(|rows, groups| {
-            if worker_state.cityhall_mode
-                && rows
-                    .iter()
-                    .any(|row| belongs(&row.group_path, &group.path) && !row.is_structured())
-            {
-                return Err(reject(
-                    StatusCode::FORBIDDEN,
-                    "CityHall requires structured sessions",
-                ));
-            }
             let mut tree = GroupTree::new_with_groups(rows, groups);
             match change {
                 GroupMetadataChange::Create(ids) => {
@@ -421,7 +384,7 @@ async fn commit_group_metadata(
                                 "Session is in the Trash",
                             ));
                         }
-                        check_row(row, worker_state.cityhall_mode)?;
+                        check_row(row)?;
                     }
                     for row in rows
                         .iter_mut()
@@ -608,7 +571,7 @@ async fn delete_group_owned(
             .into_iter()
             .filter(|row| belongs(&row.group_path, &body.group.path))
             .map(|row| {
-                check_row(&row, worker_state.cityhall_mode)?;
+                check_row(&row)?;
                 Ok(row.id)
             })
             .collect::<Result<Vec<_>>>()?;
@@ -641,7 +604,6 @@ async fn delete_group_owned(
     for id in &ids {
         instance_guards.push(state.instance_lock(id).await.lock_owned().await);
     }
-    let cityhall = state.cityhall_mode;
     let committed = tokio::task::spawn_blocking(move || -> Result<_> {
         let _identity = crate::session::acquire_session_identity_lock()?;
         store.check_available()?;
@@ -651,7 +613,7 @@ async fn delete_group_owned(
         }
         let mut detached = Vec::with_capacity(ids.len());
         (&store as &dyn SessionStore).update(|rows, groups| {
-            check_members(rows, &body.group.path, &ids, cityhall)?;
+            check_members(rows, &body.group.path, &ids)?;
             let mut tree = GroupTree::new_with_groups(rows, groups);
             if !tree.group_exists(&body.group.path) {
                 return Err(reject(StatusCode::NOT_FOUND, "Group no longer exists"));
@@ -957,10 +919,8 @@ async fn reorder_owned(state: Arc<AppState>, body: crate::daemon::ReorderBody) -
                 {
                     return Ok(());
                 }
-                outcome = apply_canonical_reorder(rows, groups, &body, worker_state.cityhall_mode)?;
-                // CityHall may regroup a row but not rewrite the shared order, which it
-                // denies through `PUT /api/workspace-ordering`.
-                if worker_state.cityhall_mode || !matches!(outcome, ReorderOutcome::Moved { .. }) {
+                outcome = apply_canonical_reorder(rows, groups, &body)?;
+                if !matches!(outcome, ReorderOutcome::Moved { .. }) {
                     return Ok(());
                 }
                 let frozen = freeze.map(|freeze| freeze.order.clone());
@@ -1209,7 +1169,6 @@ fn apply_canonical_reorder(
     rows: &mut [Instance],
     groups: &mut Vec<crate::session::Group>,
     body: &crate::daemon::ReorderBody,
-    cityhall: bool,
 ) -> Result<crate::daemon::ReorderOutcome> {
     use crate::daemon::{MoveDirection, ReorderBody, ReorderOutcome};
     match body {
@@ -1219,12 +1178,6 @@ fn apply_canonical_reorder(
             siblings,
             ..
         } => {
-            if cityhall {
-                check_siblings_structured(
-                    rows,
-                    group.path.rsplit_once('/').map_or("", |(parent, _)| parent),
-                )?;
-            }
             let mut tree = GroupTree::new_with_groups(rows, groups);
             if !tree.group_exists(&group.path) {
                 return Ok(ReorderOutcome::Stale);
@@ -1259,7 +1212,7 @@ fn apply_canonical_reorder(
             }) else {
                 return Ok(ReorderOutcome::Stale);
             };
-            check_row(&rows[anchor], cityhall)?;
+            check_row(&rows[anchor])?;
             // In place, the move commits only the header and row orders it carries.
             // No carry enters or leaves the Hidden section, where rows sit apart from their group.
             let hidden = |path: &str| crate::session::hiding_group(path, groups).is_some();
@@ -1285,11 +1238,6 @@ fn apply_canonical_reorder(
                 for header in headers {
                     let parent = header.rsplit_once('/').map(|(head, _)| head);
                     sets.entry(parent).or_default().push(header.clone());
-                }
-                if cityhall {
-                    for parent in sets.keys() {
-                        check_siblings_structured(rows, parent.unwrap_or_default())?;
-                    }
                 }
                 let mut tree = GroupTree::new_with_groups(rows, groups);
                 for set in sets.values() {

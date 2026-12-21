@@ -11,7 +11,6 @@ pub enum ApiErrorCode {
     ReadOnly,
     ElevationRequired,
     AccessPolicyDenied,
-    CityhallMode,
     LocalPluginSourceRequired,
     PluginPreviewFailed,
     /// A reserved-namespace plugin id that the featured index does not list.
@@ -183,7 +182,6 @@ impl ApiErrorCode {
             Self::ReadOnly => "read_only",
             Self::ElevationRequired => "elevation_required",
             Self::AccessPolicyDenied => "access_policy_denied",
-            Self::CityhallMode => "cityhall_mode",
             Self::LocalPluginSourceRequired => "local_plugin_source_required",
             Self::PluginPreviewFailed => "preview_failed",
             Self::PluginReservedNamespace => "plugin_reserved_namespace",
@@ -323,7 +321,6 @@ impl ApiErrorCode {
             | Self::AccessPolicyDenied
             | Self::LocalPluginSourceRequired
             | Self::LocalOwnerRequired
-            | Self::CityhallMode
             | Self::PullDisabled => StatusCode::FORBIDDEN,
             Self::LifecycleLocked
             | Self::TrashIncomplete
@@ -484,7 +481,6 @@ impl ApiErrorCode {
             b"read_only" => Self::ReadOnly,
             b"elevation_required" => Self::ElevationRequired,
             b"access_policy_denied" => Self::AccessPolicyDenied,
-            b"cityhall_mode" => Self::CityhallMode,
             b"local_plugin_source_required" => Self::LocalPluginSourceRequired,
             b"preview_failed" => Self::PluginPreviewFailed,
             b"plugin_reserved_namespace" => Self::PluginReservedNamespace,
@@ -919,7 +915,6 @@ mod tests {
             ReadOnly,
             ElevationRequired,
             AccessPolicyDenied,
-            CityhallMode,
             LocalPluginSourceRequired,
             PluginPreviewFailed,
             PluginReservedNamespace,

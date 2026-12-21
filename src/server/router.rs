@@ -5,7 +5,7 @@ use std::sync::Arc;
 use tower_http::compression::predicate::{Predicate, SizeAbove};
 use tracing::Instrument;
 
-use super::access::{access_policy, cityhall_gate, security_headers};
+use super::access::{access_policy, security_headers};
 #[cfg(feature = "web")]
 use super::assets::{serve_asset, serve_index, serve_public_file};
 use super::state::AppState;
@@ -409,9 +409,6 @@ pub(super) fn build_router(state: Arc<AppState>) -> Router {
         )
         .route("/api/settings/schema", get(api::get_settings_schema))
         .route("/api/settings/resolved", get(api::get_settings_resolved))
-        // The CityHall config bundle an admin hands to CityHall.
-        .route("/api/cityhall/bundle", get(api::get_cityhall_bundle))
-        .route("/api/cityhall/apply", post(api::apply_cityhall_bundle))
         .route(
             "/api/daemon/replaced-binary",
             post(api::report_replaced_binary),
@@ -897,10 +894,6 @@ pub(super) fn build_router(state: Arc<AppState>) -> Router {
     .layer(axum::middleware::from_fn_with_state(
         state.clone(),
         super::runtime::epoch_gate,
-    ))
-    .layer(axum::middleware::from_fn_with_state(
-        state.clone(),
-        cityhall_gate,
     ))
     .layer(axum::middleware::from_fn_with_state(
         state.clone(),

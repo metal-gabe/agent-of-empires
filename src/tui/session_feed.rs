@@ -1008,10 +1008,6 @@ pub struct SessionFeed {
     task: Option<tokio::task::JoinHandle<()>>,
     grant: Arc<AtomicU64>,
     native_grant: Arc<AtomicU64>,
-    /// CityHall client mode is a handshake property rather than a per-revision
-    /// grant, so it is recorded once per connection and read by the local-write
-    /// gate on the home view.
-    cityhall: Arc<AtomicBool>,
     /// Whether the attached Daemon serves read-only, also a handshake property.
     read_only: Arc<AtomicBool>,
     version_mismatch: Arc<std::sync::Mutex<Option<VersionMismatch>>>,
@@ -1055,7 +1051,6 @@ impl SessionFeed {
             sandbox_progress_receiver,
             grant: Arc::new(AtomicU64::new(0)),
             native_grant: Arc::new(AtomicU64::new(0)),
-            cityhall: Arc::new(AtomicBool::new(false)),
             read_only: Arc::new(AtomicBool::new(false)),
             version_mismatch: Arc::default(),
             commands: None,
@@ -1100,8 +1095,6 @@ impl SessionFeed {
         self.grant = grant.clone();
         let native_grant = Arc::new(AtomicU64::new(0));
         self.native_grant = native_grant.clone();
-        let cityhall = Arc::new(AtomicBool::new(false));
-        self.cityhall = cityhall.clone();
         let read_only = Arc::new(AtomicBool::new(false));
         self.read_only = read_only.clone();
         let mismatch_cell = Arc::new(std::sync::Mutex::new(None));
@@ -1128,7 +1121,6 @@ impl SessionFeed {
                 };
                 let epoch = connection.info().epoch.clone();
                 diagnostics.send_replace(connection.info().owner_diagnostics.clone());
-                cityhall.store(connection.info().cityhall_mode, Ordering::SeqCst);
                 read_only.store(connection.info().read_only, Ordering::SeqCst);
                 let (app_version, pid) =
                     pinned_daemon(&client, connection.info().app_version.clone()).await;
@@ -1276,12 +1268,6 @@ impl SessionFeed {
                 .commands
                 .as_ref()
                 .is_some_and(|commands| !commands.is_closed())
-    }
-
-    /// True when the attached runtime serves a CityHall client, which enforces
-    /// a narrower mutation policy than the local owner this process runs as.
-    pub(crate) fn cityhall_mode(&self) -> bool {
-        self.cityhall.load(Ordering::SeqCst)
     }
 
     /// True when the attached Daemon was started read-only.
@@ -2963,11 +2949,6 @@ impl SessionFeed {
     #[cfg(test)]
     pub(crate) fn set_version_mismatch_for_test(&self, mismatch: Option<VersionMismatch>) {
         *self.version_mismatch.lock().unwrap() = mismatch;
-    }
-
-    #[cfg(test)]
-    pub(crate) fn set_cityhall_for_test(&self, cityhall: bool) {
-        self.cityhall.store(cityhall, Ordering::SeqCst);
     }
 
     #[cfg(test)]

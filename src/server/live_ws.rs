@@ -810,9 +810,6 @@ pub async fn live_terminal_ws(
     Path(id): Path<String>,
 ) -> impl IntoResponse {
     debug!(target: "terminal.ws", session = %id, kind = "live", "ws route entered");
-    if let Some(resp) = super::api::cityhall_block(&state) {
-        return resp;
-    }
     let instances = state.instances.read().await;
     let target = instances.iter().find(|i| i.id == id).map(|inst| {
         (
@@ -940,11 +937,6 @@ async fn live_shell_ws(
     respawn: RespawnFn,
 ) -> axum::response::Response {
     debug!(target: "terminal.ws", session = %id, kind = %kind, index, "ws route entered");
-    // CityHall mode has no terminal surface; refuse the PTY relay outright so
-    // the lockdown holds against a direct WS connection, not just a hidden UI.
-    if let Some(resp) = super::api::cityhall_block(&state) {
-        return resp;
-    }
     if index > super::pane::MAX_TERMINAL_INDEX {
         warn!(target: "terminal.ws", session = %id, kind = %kind, index, "terminal index out of range");
         return (
@@ -975,7 +967,7 @@ async fn live_shell_ws(
     let target = match revived {
         Ok(Ok(target)) => target,
         Ok(Err(e)) => {
-            if let Some(response) = super::api::lifecycle_rejection(&state, &e) {
+            if let Some(response) = super::api::lifecycle_rejection(&e) {
                 return response;
             }
             if e.is::<crate::session::NativeStoreUnavailable>() {

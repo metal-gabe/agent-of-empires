@@ -272,10 +272,6 @@ mod linux {
         mut request: Request,
         next: Next,
     ) -> Response {
-        // CityHall denies these endpoints on every listener, as its TCP gate does.
-        if state.cityhall_mode {
-            return crate::server::api::cityhall_response();
-        }
         let host = request
             .headers()
             .get(header::HOST)
@@ -710,13 +706,12 @@ mod linux {
         }
 
         /// `/mcp` stays off: the socket serves plugins regardless of `mcp.enabled`.
-        fn state(prior: Vec<Instance>, cityhall: bool) -> (Arc<AppState>, Arc<McpSessionSecret>) {
-            state_with(prior, cityhall, true)
+        fn state(prior: Vec<Instance>) -> (Arc<AppState>, Arc<McpSessionSecret>) {
+            state_with(prior, true)
         }
 
         fn state_with(
             prior: Vec<Instance>,
-            cityhall: bool,
             plugin_endpoints: bool,
         ) -> (Arc<AppState>, Arc<McpSessionSecret>) {
             let dir = tempfile::tempdir().unwrap();
@@ -731,7 +726,6 @@ mod linux {
                     state.mcp_config.enabled = false;
                     state.mcp_session_secret = plugin_endpoints.then(|| secret.clone());
                     state.mcp_oauth_proxy_secret = Some(secret.clone());
-                    state.cityhall_mode = cityhall;
                 },
             );
             (state, secret)
@@ -876,7 +870,7 @@ mod linux {
             let mut trashed = Instance::new("trashed", "/repo");
             trashed.trash();
             let trashed_id = trashed.id.clone();
-            let (state, secret) = state(vec![live.clone(), other, trashed], false);
+            let (state, secret) = state(vec![live, other, trashed]);
             let app = router(state);
             let derived =
                 |p: &str, s: &str, id: &str| secret.plugin_server_credential_for(p, s, id);
@@ -1020,13 +1014,6 @@ mod linux {
                 let (status, body) = call(&app, uri, host, bearer.as_deref(), session).await;
                 assert_eq!(status, want, "{case}: {body}");
             }
-
-            // CityHall denies plugin endpoints everywhere, a valid credential included.
-            let (state, secret) = self::state(vec![live], true);
-            let cred = secret.plugin_server_credential_for("acme.serve", "srv", &id);
-            let (status, body) = call(&router(state), endpoint, host, Some(&cred), Some(&id)).await;
-            assert_eq!(status, StatusCode::FORBIDDEN, "cityhall: {body}");
-            assert_eq!(body["error"], "cityhall_mode");
         }
 
         #[tokio::test]
@@ -1052,7 +1039,7 @@ mod linux {
             let mut trashed = Instance::new("trashed", "/repo");
             trashed.trash();
             let trashed_id = trashed.id.clone();
-            let (state, secret) = state(vec![live.clone(), other, trashed], false);
+            let (state, secret) = state(vec![live, other, trashed]);
             let app = router(state);
             let path = oauth_path(&upstream.id);
             let host = Some(SOCKET_HOST);
@@ -1160,12 +1147,6 @@ mod linux {
                 ))],
                 "only the derived credential reaches the upstream, with the stored token"
             );
-
-            let (state, secret) = self::state(vec![live], true);
-            let cred = secret.oauth_proxy_credential_for(&id, &upstream.id);
-            let (status, body) = call(&router(state), &path, host, Some(&cred), Some(&id)).await;
-            assert_eq!(status, StatusCode::FORBIDDEN, "cityhall: {body}");
-            assert_eq!(body["error"], "cityhall_mode");
         }
 
         #[tokio::test]
@@ -1185,7 +1166,7 @@ mod linux {
             upstream.release.add_permits(64);
             let live = Instance::new("live", "/repo");
             let id = live.id.clone();
-            let (state, secret) = state(vec![live], false);
+            let (state, secret) = state(vec![live]);
             let app = router(state);
             let key = upstream.id.as_str();
             let plugin = |p: &str, s: &str| secret.plugin_server_credential_for(p, s, &id);
@@ -1255,7 +1236,7 @@ mod linux {
             upstream.release.add_permits(64);
             let live = Instance::new("live", "/repo");
             let id = live.id.clone();
-            let (state, secret) = state_with(vec![live], false, false);
+            let (state, secret) = state_with(vec![live], false);
             let app = router(state);
             let host = Some(SOCKET_HOST);
 
@@ -1293,7 +1274,7 @@ mod linux {
             let upstream = logged_in_upstream().await;
             let live = Instance::new("live", "/repo");
             let id = live.id.clone();
-            let (state, secret) = state_with(vec![live], false, false);
+            let (state, secret) = state_with(vec![live], false);
             let dir = temp.path().join("socket");
             let socket = bind_in(&dir).unwrap().expect("a fresh directory binds");
             let served = tokio::spawn(serve(state.clone(), socket));
@@ -1371,7 +1352,7 @@ mod linux {
                 "the forwarder is rewritten"
             );
 
-            let (state, _) = state(Vec::new(), false);
+            let (state, _) = state(Vec::new());
             let task = tokio::spawn(serve(state.clone(), second));
             state.shutdown.cancel();
             tokio::time::timeout(std::time::Duration::from_secs(10), task)

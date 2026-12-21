@@ -2879,40 +2879,32 @@ async fn new_group_from_the_group_by_popup_holds_the_selected_session() {
     assert!(view.group_trees["test"].group_exists("fresh"));
 }
 
-/// On a read-only Daemon or under CityHall the Group By and Sort popups still open on the
-/// current choice but refuse picks and send nothing. "+ New group…" stays available under
-/// CityHall, which allows creating Groups.
+/// On a read-only Daemon the Group By and Sort popups still open on the current choice
+/// but refuse picks and send nothing.
 #[test]
 #[serial]
 fn locked_view_popups_open_but_refuse_picks() {
-    for (read_only, cityhall, reason) in [
-        (true, false, "This Daemon is read-only."),
-        (false, true, "Managed by CityHall."),
-    ] {
-        let mut env = create_test_env_with_mixed_sessions();
-        env.view.session_feed.set_read_only_for_test(read_only);
-        env.view.session_feed.set_cityhall_for_test(cityhall);
-        assert_eq!(env.view.sidebar_view_lock(), Some(reason));
-        let before = (env.view.group_by, env.view.sort_order);
+    let mut env = create_test_env_with_mixed_sessions();
+    env.view.session_feed.set_read_only_for_test(true);
+    assert_eq!(
+        env.view.sidebar_view_lock(),
+        Some("This Daemon is read-only.")
+    );
+    let before = (env.view.group_by, env.view.sort_order);
 
-        env.view.show_sort_picker();
-        for code in [KeyCode::Char('a'), KeyCode::Down, KeyCode::Enter] {
-            env.view.handle_key(key(code), None);
-        }
-        assert!(env.view.sort_picker_dialog.is_some(), "{reason}");
-        env.view.handle_key(key(KeyCode::Esc), None);
-
-        env.view.show_group_picker();
-        env.view.handle_key(key(KeyCode::Char('g')), None);
-        assert_eq!((env.view.group_by, env.view.sort_order), before, "{reason}");
-        assert!(!env.view.session_feed.sidebar_view_pending(), "{reason}");
-        env.view.handle_key(key(KeyCode::End), None);
-        env.view.handle_key(key(KeyCode::Enter), None);
-        assert_eq!(env.view.new_group_dialog.is_some(), cityhall, "{reason}");
-        assert_eq!(
-            env.view.group_picker_dialog.is_some(),
-            read_only,
-            "{reason}"
-        );
+    env.view.show_sort_picker();
+    for code in [KeyCode::Char('a'), KeyCode::Down, KeyCode::Enter] {
+        env.view.handle_key(key(code), None);
     }
+    assert!(env.view.sort_picker_dialog.is_some());
+    env.view.handle_key(key(KeyCode::Esc), None);
+
+    env.view.show_group_picker();
+    env.view.handle_key(key(KeyCode::Char('g')), None);
+    assert_eq!((env.view.group_by, env.view.sort_order), before);
+    assert!(!env.view.session_feed.sidebar_view_pending());
+    env.view.handle_key(key(KeyCode::End), None);
+    env.view.handle_key(key(KeyCode::Enter), None);
+    assert!(env.view.new_group_dialog.is_none());
+    assert!(env.view.group_picker_dialog.is_some());
 }

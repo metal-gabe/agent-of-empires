@@ -263,14 +263,12 @@ async fn daemon(
     }
 }
 
-/// The Daemon refuses a pull or cancel when it is read-only, a CityHall client, or has
-/// pulls turned off; its code says which. A 403 without one of those codes came from
-/// something else in the way, so it reads as no answer.
+/// The Daemon refuses a pull or cancel when it is read-only or has pulls turned off;
+/// its code says which. A 403 without one of those codes came from something else
+/// in the way, so it reads as no answer.
 fn is_refusal(error: &HttpError) -> bool {
     use crate::daemon::ApiErrorCode;
-    matches!(error, HttpError::ReadOnly)
-        || is_code(error, ApiErrorCode::CityhallMode)
-        || is_code(error, ApiErrorCode::PullDisabled)
+    matches!(error, HttpError::ReadOnly) || is_code(error, ApiErrorCode::PullDisabled)
 }
 
 fn is_unknown_image(error: &HttpError) -> bool {

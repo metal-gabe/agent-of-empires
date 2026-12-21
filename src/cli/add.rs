@@ -401,10 +401,7 @@ pub async fn run(profile: &str, args: AddArgs) -> Result<()> {
         info.protocol_version == RUNTIME_PROTOCOL_VERSION && info.health == RuntimeHealth::Healthy,
         "Daemon runtime unavailable or incompatible; run `aoe serve --restart`"
     );
-    anyhow::ensure!(
-        !info.read_only && !info.cityhall_mode,
-        "Daemon does not permit CLI creation"
-    );
+    anyhow::ensure!(!info.read_only, "Daemon does not permit CLI creation");
     anyhow::ensure!(
         info.cli_creation,
         "Daemon does not support CLI creation; run `aoe serve --restart`"

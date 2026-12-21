@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use agent_of_empires::cli::runtime_read::{attempt, ReadOutcome, ReadRequestSource, ScopedCommand};
 use agent_of_empires::server::test_support::{
-    build_router_for_test, build_test_app_state_cityhall, build_test_app_state_with_policy,
+    build_router_for_test, build_test_app_state_with_policy,
 };
 use agent_of_empires::server::AppState;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -95,29 +95,6 @@ async fn an_unknown_bearer_is_unauthorized() {
         outcome.stderr.as_deref(),
         Some("daemon read: unauthorized\n")
     );
-}
-
-#[tokio::test]
-#[serial_test::parallel]
-async fn a_locked_down_daemon_reports_its_mode() {
-    let state = build_test_app_state_cityhall(Vec::new());
-    let address = serve(state).await;
-
-    let outcome = tokio::time::timeout(
-        Duration::from_secs(20),
-        execute(ScopedCommand::Profile, &read_source(address, Some(TOKEN))),
-    )
-    .await
-    .expect("the refusal arrives inside the establishment budget");
-
-    assert_eq!(outcome.exit, 4);
-    assert_eq!(outcome.stdout, None);
-    let stderr = outcome.stderr.unwrap();
-    assert!(
-        stderr.starts_with("daemon read: cityhall_mode\n"),
-        "{stderr}"
-    );
-    assert!(!stderr.contains("unauthorized"), "{stderr}");
 }
 
 /// The route answers a raw, unauthenticated upgrade request with a 401 and no
@@ -368,7 +345,7 @@ async fn terminal_start_checks_capability_and_never_replays_a_lost_receipt() -> 
                     "protocol_version": RUNTIME_PROTOCOL_VERSION, "epoch": "epoch",
                     "app_version": env!("CARGO_PKG_VERSION"), "cli_terminal_stop": true,
                     "namespace": "fixture", "local_owner": false, "profiles": ["default", "work"],
-                    "read_only": false, "cityhall_mode": false, "health": {"state": "healthy"},
+                    "read_only": false, "health": {"state": "healthy"},
                     "interaction_capabilities": {"mutations": true, "native_interaction": false},
                 });
                 if !old {
@@ -523,7 +500,7 @@ async fn add_project_remote_requires_the_fence_and_never_replays_a_lost_receipt(
                     "protocol_version": RUNTIME_PROTOCOL_VERSION, "epoch": "epoch",
                     "app_version": env!("CARGO_PKG_VERSION"), "cli_set_worktree_name": true,
                     "namespace": "fixture", "local_owner": false, "profiles": ["default", "work"],
-                    "read_only": false, "cityhall_mode": false, "health": {"state": "healthy"},
+                    "read_only": false, "health": {"state": "healthy"},
                     "interaction_capabilities": {"mutations": true, "native_interaction": false},
                 });
                 if supports_attach {
@@ -729,7 +706,6 @@ async fn set_base_remote_neither_depends_on_local_schema_nor_login_cache() -> an
                         "local_owner": false,
                         "profiles": ["main"],
                         "read_only": read_only,
-                        "cityhall_mode": false,
                         "health": health,
                         "interaction_capabilities": {
                             "mutations": mutations, "native_interaction": false
@@ -807,7 +783,7 @@ async fn rename_checks_support_and_never_replays_a_lost_receipt() -> anyhow::Res
                 let mut info = json!({
                     "protocol_version": RUNTIME_PROTOCOL_VERSION, "epoch": "epoch",
                     "namespace": "fixture", "local_owner": false, "profiles": ["default", "work"],
-                    "read_only": false, "cityhall_mode": false, "health": {"state": "healthy"},
+                    "read_only": false, "health": {"state": "healthy"},
                     "interaction_capabilities": {"mutations": true, "native_interaction": false},
                 });
                 if supports_rename {

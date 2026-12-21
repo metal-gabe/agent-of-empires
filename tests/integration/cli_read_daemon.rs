@@ -433,7 +433,6 @@ async fn pin_requires_cursor_support_and_never_replays_a_patch() {
                         "local_owner": false,
                         "profiles": ["main"],
                         "read_only": false,
-                        "cityhall_mode": false,
                         "health": {"state": "healthy"},
                         "interaction_capabilities": {"mutations": true, "native_interaction": false}
                     }))
@@ -601,78 +600,6 @@ fn failed_local_acquisition_never_uses_the_store() {
 
 #[tokio::test]
 #[parallel]
-async fn a_cityhall_daemon_answers_reads_from_its_local_owner() {
-    use agent_of_empires::daemon::RUNTIME_PROTOCOL_VERSION;
-    use std::process::Stdio;
-    use std::time::Duration;
-    use tokio::net::UnixDatagram;
-
-    struct Foreground(std::process::Child);
-    impl Drop for Foreground {
-        fn drop(&mut self) {
-            let _ = self.0.kill();
-            let _ = self.0.wait();
-        }
-    }
-
-    let fixture = Fixture::new();
-    let notify_path = fixture.home.path().join("ready.sock");
-    let notify = UnixDatagram::bind(&notify_path).unwrap();
-    let log_path = fixture.home.path().join("serve.log");
-    let log = std::fs::File::create(&log_path).unwrap();
-    let mut foreground = Foreground(
-        fixture
-            .command(&["serve", "--core-only", "--cityhall"])
-            .env("NOTIFY_SOCKET", &notify_path)
-            .stdout(Stdio::null())
-            .stderr(log)
-            .spawn()
-            .unwrap(),
-    );
-    tokio::time::timeout(Duration::from_secs(30), async {
-        let mut message = [0; 1024];
-        loop {
-            let size = notify.recv(&mut message).await.unwrap();
-            if message[..size]
-                .split(|byte| *byte == b'\n')
-                .any(|field| field == b"READY=1")
-            {
-                break;
-            }
-        }
-    })
-    .await
-    .unwrap_or_else(|error| {
-        panic!(
-            "Daemon did not become ready: {error}; {}",
-            std::fs::read_to_string(log_path).unwrap()
-        )
-    });
-    let client =
-        agent_of_empires::daemon::local_unix_client(fixture.app.join("daemon/api.sock")).unwrap();
-    let ready = client.runtime_info().await.unwrap();
-    assert_eq!(ready.protocol_version, RUNTIME_PROTOCOL_VERSION);
-    assert_eq!(
-        ready.namespace,
-        fixture.app.canonicalize().unwrap().to_str().unwrap()
-    );
-    assert!(ready.local_owner && ready.cityhall_mode);
-    assert!(!ready.epoch.is_empty());
-    let pid = std::fs::read_to_string(fixture.app.join("serve.pid")).unwrap();
-    assert_eq!(pid.trim().parse::<u32>().unwrap(), foreground.0.id());
-    let output = fixture.run(&["list", "--json", "--no-autostart"]);
-    assert!(output.status.success(), "{output:?}");
-    let rows: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(rows[0]["id"], "daemon-only-row");
-    assert_eq!(
-        std::fs::read_to_string(fixture.app.join("serve.pid")).unwrap(),
-        pid
-    );
-    assert!(foreground.0.try_wait().unwrap().is_none());
-}
-
-#[tokio::test]
-#[parallel]
 async fn peer_refusals_never_switch_to_a_live_local_daemon() {
     use futures_util::{SinkExt, StreamExt};
     use tokio_tungstenite::tungstenite::{
@@ -689,11 +616,7 @@ async fn peer_refusals_never_switch_to_a_live_local_daemon() {
     let cases: &[(u16, &[&str], &str)] = &[
         (401, &[], "unauthorized"),
         (403, &[], "unauthorized"),
-        (403, &["cityhall_mode"], "cityhall_mode"),
-        (403, &["cityhall_mode", "cityhall_mode"], "unauthorized"),
-        (401, &["cityhall_mode"], "unauthorized"),
         (403, &["unknown_future_code"], "unauthorized"),
-        (404, &["cityhall_mode"], "server_error"),
         (101, &[], "protocol_mismatch"),
     ];
     for &(status, headers, code) in cases {

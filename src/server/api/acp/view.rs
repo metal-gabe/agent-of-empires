@@ -106,9 +106,6 @@ pub async fn acp_enable(
     if let Some(resp) = read_only_block(&state) {
         return resp;
     }
-    if let Some(resp) = cityhall_block(&state) {
-        return resp;
-    }
     if !instance_exists(&state, &id).await {
         return session_not_found();
     }
@@ -1020,9 +1017,6 @@ pub async fn acp_terminal_check(
     if let Some(response) = read_only_block(&state) {
         return response;
     }
-    if let Some(response) = cityhall_block(&state) {
-        return response;
-    }
     let Some(instance) = find_instance(&state, &id).await else {
         return session_not_found();
     };
@@ -1594,9 +1588,6 @@ pub async fn acp_disable(
     if let Some(response) = read_only_block(&state) {
         return response;
     }
-    if let Some(response) = cityhall_block(&state) {
-        return response;
-    }
     let request = match terminal_switch_request(&body) {
         Ok(request) => request,
         Err(response) => return response,
@@ -1623,9 +1614,6 @@ async fn terminal_handoff_request(
         expected,
     } = request;
     if let Some(response) = read_only_block(&state) {
-        return response;
-    }
-    if let Some(response) = cityhall_block(&state) {
         return response;
     }
     let driver = match crate::session::try_acquire_terminal_handoff_driver(&id) {
@@ -2337,7 +2325,6 @@ pub(crate) async fn recover_pending_terminal_handoffs(
     mode: HandoffRecovery,
 ) {
     if state.read_only
-        || state.cityhall_mode
         || *state.canonical_health.read().await != crate::daemon::RuntimeHealth::Healthy
     {
         return;

@@ -4,9 +4,8 @@ use anyhow::bail;
 use std::collections::{HashMap, HashSet};
 
 /// Credentials no agent may inherit. The last two are for Clients only.
-pub const SECRET_ENV: [&str; 4] = [
+pub const SECRET_ENV: [&str; 3] = [
     "AOE_SERVE_PASSPHRASE",
-    "AOE_CITYHALL_BUNDLE_TOKEN",
     "AOE_DAEMON_TOKEN",
     "AOE_DAEMON_PASSPHRASE",
 ];

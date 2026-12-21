@@ -765,20 +765,6 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn cityhall_refuses_the_plugin_endpoint_over_tcp() {
-        let inst = live_session();
-        let id = inst.id.clone();
-        let (state, secret) = build_state_with(vec![inst], Some(TOKEN), |state| {
-            state.cityhall_mode = true;
-        });
-        let app = test_support::build_router_for_test(state);
-        let cred = secret.plugin_server_credential_for("plug", "srv", &id);
-        let (status, body) = call(&app, ENDPOINT, Some(&cred), Some(&id)).await;
-        assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
-        assert_eq!(body["error"], "cityhall_mode");
-    }
-
     /// Gating runs against the live registry, so the env and registry are isolated.
     #[tokio::test]
     #[serial_test::serial]

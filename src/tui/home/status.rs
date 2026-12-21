@@ -161,7 +161,7 @@ impl HomeView {
     }
 
     /// The Daemon state the footer's R entry and the Connections hub surface. None while
-    /// it is healthy, connecting, applying a change, or serving a City Hall client.
+    /// it is healthy, connecting, or applying a change.
     pub(in crate::tui) fn daemon_attention(&self) -> Option<crate::tui::dialogs::DaemonAttention> {
         use crate::tui::dialogs::DaemonAttention;
         use crate::tui::session_feed::SidebarSource;
@@ -188,12 +188,7 @@ impl HomeView {
             SidebarSource::Daemon if version_skew.is_some() => {
                 version_skew.map(|skew| skew.attention)
             }
-            SidebarSource::Daemon
-                if self.session_feed.cityhall_mode()
-                    || self.session_feed.native_interaction_available() =>
-            {
-                None
-            }
+            SidebarSource::Daemon if self.session_feed.native_interaction_available() => None,
             SidebarSource::Daemon if self.session_feed.mutations_available() => {
                 Some(DaemonAttention::NativeUnavailable)
             }
@@ -201,12 +196,11 @@ impl HomeView {
         }
     }
 
-    /// The Daemon's version skew while it is connected and not serving a City Hall client.
+    /// The Daemon's version skew while it is connected.
     fn version_skew(&self) -> Option<crate::tui::session_feed::VersionMismatch> {
-        (self.sidebar_source == crate::tui::session_feed::SidebarSource::Daemon
-            && !self.session_feed.cityhall_mode())
-        .then(|| self.session_feed.version_mismatch())
-        .flatten()
+        (self.sidebar_source == crate::tui::session_feed::SidebarSource::Daemon)
+            .then(|| self.session_feed.version_mismatch())
+            .flatten()
     }
 
     /// Both versions, for the Connections row.
@@ -221,7 +215,6 @@ impl HomeView {
     pub(in crate::tui) fn runtime_settled(&self) -> bool {
         self.sidebar_source == crate::tui::session_feed::SidebarSource::Daemon
             && self.daemon_attention().is_none()
-            && !self.session_feed.cityhall_mode()
             && !self.session_feed.any_pending()
             && self.pending_namespace_intent.is_none()
             && self.pending_creation.is_none()

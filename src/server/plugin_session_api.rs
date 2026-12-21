@@ -76,8 +76,6 @@ pub struct SessionRpcDeps {
     pub message_keys: Arc<crate::plugin::message_keys::MessageKeys>,
     /// The serving profile new sessions are created under.
     pub profile: String,
-    /// Terminal keystroke injection is closed in CityHall mode, so plugins may not reach it either.
-    pub cityhall_mode: bool,
     /// Live ACP frame channel, so a turn this module commits reaches a Client that is already
     /// streaming the session rather than only one that reconnects.
     pub acp_events_tx: tokio::sync::broadcast::Sender<crate::acp::protocol::AcpBroadcastFrame>,
@@ -1416,13 +1414,6 @@ async fn deliver_message(
     if is_structured {
         return deliver_structured(&deps.session_service, plugin_id, req, taken).await;
     }
-    if deps.cityhall_mode {
-        return Err(DispatchError::with_kind(
-            codes::FAILED_PRECONDITION,
-            "terminal_unavailable",
-            "terminal sessions take no plugin input in CityHall mode",
-        ));
-    }
     let revived = send_terminal_message(
         &deps.session_service,
         &req.session_id,
@@ -1868,7 +1859,6 @@ mod tests {
                 message_keys: crate::plugin::message_keys::MessageKeys::open(&db)
                     .expect("message keys"),
                 profile: "test".to_string(),
-                cityhall_mode: false,
                 acp_events_tx: state.acp_events_tx.clone(),
             }),
             state,
@@ -2573,32 +2563,6 @@ mod tests {
                 "a message refused before publication must keep the pending turn"
             );
         }
-    }
-
-    #[tokio::test]
-    async fn message_send_refuses_terminal_sessions_in_cityhall_mode() {
-        let _home = crate::session::test_support::isolate_app_dir();
-        let mut terminal = Instance::new("terminal", "/tmp/aoe-msg-project");
-        terminal.id = "sess-msg-terminal".to_string();
-        let (deps, _state, _dir) = test_deps(vec![terminal]);
-        let cityhall = Arc::new(SessionRpcDeps {
-            session_service: deps.session_service.clone(),
-            policy: deps.policy.clone(),
-            message_keys: deps.message_keys.clone(),
-            profile: deps.profile.clone(),
-            cityhall_mode: true,
-            acp_events_tx: deps.acp_events_tx.clone(),
-        });
-        let err = dispatch(
-            &cityhall,
-            &ctx_with(&["session.message"]),
-            "sessions.message.send",
-            &message_params("sess-msg-terminal", "ping"),
-        )
-        .await
-        .expect_err("terminal input is closed in CityHall mode");
-        assert_eq!(kind(&err), "terminal_unavailable");
-        assert_eq!(err.code, codes::FAILED_PRECONDITION);
     }
 
     #[tokio::test]

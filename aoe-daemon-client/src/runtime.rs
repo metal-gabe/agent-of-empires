@@ -169,7 +169,6 @@ pub struct RuntimeInfo {
     pub local_owner: bool,
     pub profiles: Vec<String>,
     pub read_only: bool,
-    pub cityhall_mode: bool,
     pub health: RuntimeHealth,
     pub interaction_capabilities: RuntimeCapabilities,
 }

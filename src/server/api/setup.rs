@@ -76,9 +76,6 @@ pub async fn approve_agent_hooks(State(state): State<Arc<AppState>>) -> impl Int
     if state.read_only {
         return super::read_only_response();
     }
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
     let result = tokio::task::spawn_blocking(|| {
         crate::session::config::update_app_state(|app| app.has_acknowledged_agent_hooks = true)
     })
@@ -96,9 +93,6 @@ pub async fn patch_setup(
 ) -> impl IntoResponse {
     if state.read_only {
         return super::read_only_response();
-    }
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
     }
     let Json(patch) = match body {
         Ok(b) => b,

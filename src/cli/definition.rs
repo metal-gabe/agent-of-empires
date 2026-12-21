@@ -5,7 +5,6 @@ use clap_complete::Shell;
 
 use super::acp::AcpCommands;
 use super::add::AddArgs;
-use super::cityhall::CityHallCommands;
 use super::extract_session_id::ExtractSessionIdArgs;
 use super::group::GroupCommands;
 use super::hooks::HooksCommands;
@@ -224,12 +223,6 @@ pub enum Commands {
         command: SettingsCommands,
     },
 
-    /// Export and apply the CityHall config bundle (settings, projects, MCP servers)
-    Cityhall {
-        #[command(subcommand)]
-        command: CityHallCommands,
-    },
-
     /// Inspect the effective MCP server set (provenance, conflicts, drift)
     Mcp {
         #[command(subcommand)]
@@ -370,7 +363,6 @@ pub fn command_name(command: &Commands) -> Option<&'static str> {
         Commands::Sounds { .. } => "sounds",
         Commands::Theme { .. } => "theme",
         Commands::Settings { .. } => "settings",
-        Commands::Cityhall { .. } => "cityhall",
         Commands::Mcp { .. } => "mcp",
         Commands::Skill { .. } => "skill",
         Commands::Hooks { .. } => "hooks",

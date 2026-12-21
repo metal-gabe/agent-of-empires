@@ -326,9 +326,6 @@ pub async fn session_diff_files(
     Path(id): Path<String>,
     axum::extract::Query(query): axum::extract::Query<DiffFilesQuery>,
 ) -> impl IntoResponse {
-    if let Some(resp) = crate::server::api::cityhall_block(&state) {
-        return resp;
-    }
     let ctx = match resolve_diff_repos(&state, &id).await {
         Ok(c) => c,
         Err(resp) => return resp,
@@ -457,9 +454,6 @@ pub async fn session_diff_file(
     Path(id): Path<String>,
     axum::extract::Query(query): axum::extract::Query<FileDiffQuery>,
 ) -> impl IntoResponse {
-    if let Some(resp) = crate::server::api::cityhall_block(&state) {
-        return resp;
-    }
     let selected_repo = match resolve_diff_repos(&state, &id)
         .await
         .and_then(|ctx| select_diff_repo(ctx, query.repo.as_deref()))
@@ -644,9 +638,6 @@ pub async fn session_diff_file_raw(
     Path(id): Path<String>,
     axum::extract::Query(query): axum::extract::Query<FileDiffQuery>,
 ) -> impl IntoResponse {
-    if let Some(resp) = crate::server::api::cityhall_block(&state) {
-        return resp;
-    }
     let repo = match resolve_diff_repos(&state, &id)
         .await
         .and_then(|ctx| select_diff_repo(ctx, query.repo.as_deref()))
@@ -826,11 +817,6 @@ pub async fn session_file(
     Path(id): Path<String>,
     axum::extract::Query(query): axum::extract::Query<SessionFileQuery>,
 ) -> impl IntoResponse {
-    // Reads workspace file contents, the same inspection surface as the diff
-    // reads, and the Files pane is hidden in CityHall.
-    if let Some(resp) = crate::server::api::cityhall_block(&state) {
-        return resp;
-    }
     let scope = match SessionFileScope::of(&state, &id).await {
         Ok(s) => s,
         Err(resp) => return resp,
@@ -882,9 +868,6 @@ pub async fn session_file_raw(
     Path(id): Path<String>,
     axum::extract::Query(query): axum::extract::Query<SessionFileQuery>,
 ) -> impl IntoResponse {
-    if let Some(resp) = crate::server::api::cityhall_block(&state) {
-        return resp;
-    }
     let scope = match SessionFileScope::of(&state, &id).await {
         Ok(s) => s,
         Err(resp) => return resp,
@@ -918,15 +901,10 @@ pub struct VolumeIgnoresPreviewResponse {
 /// Dry-run how glob `volume_ignores` entries would expand for a session rooted
 /// at `path`, creating nothing. The wizard calls it before a sandbox create to
 /// decide whether to show the confirm modal (#2045). Read-only, so no
-/// `read_only` guard; closed in CityHall, since it resolves repo config for a
-/// caller-supplied host path.
+/// `read_only` guard.
 pub async fn preview_volume_ignores_globs(
-    State(state): State<Arc<AppState>>,
     axum::extract::Query(query): axum::extract::Query<VolumeIgnoresPreviewQuery>,
 ) -> impl IntoResponse {
-    if let Some(resp) = crate::server::api::cityhall_block(&state) {
-        return resp;
-    }
     let result = tokio::task::spawn_blocking(move || {
         let profile = query.profile.unwrap_or_default();
         let config = crate::session::config::repo_config::resolve_config_with_repo(

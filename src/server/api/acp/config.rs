@@ -26,9 +26,6 @@ pub async fn acp_set_mode(
     if let Some(resp) = read_only_block(&state) {
         return resp;
     }
-    if let Some(resp) = cityhall_block(&state) {
-        return resp;
-    }
     let Json(req) = match req {
         Ok(j) => j,
         Err(rej) => return rej.into_response(),
@@ -172,9 +169,6 @@ pub async fn acp_set_config_option(
     req: Result<Json<SetConfigOptionRequest>, axum::extract::rejection::JsonRejection>,
 ) -> impl IntoResponse {
     if let Some(resp) = read_only_block(&state) {
-        return resp;
-    }
-    if let Some(resp) = cityhall_block(&state) {
         return resp;
     }
     let Json(req) = match req {

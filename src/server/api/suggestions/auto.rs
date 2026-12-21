@@ -351,8 +351,7 @@ async fn sweep_pass(
     allowance: &mut Allowance,
     only: Option<(String, String)>,
 ) {
-    // CityHall refuses `/api/suggestions/start`, so the sweep must not start what that route would refuse.
-    if state.read_only || state.cityhall_mode {
+    if state.read_only {
         return;
     }
     let Some(host) = state.plugin_host.clone() else {

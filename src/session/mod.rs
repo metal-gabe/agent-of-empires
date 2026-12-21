@@ -6,7 +6,6 @@ pub mod artifacts;
 pub mod attach_project;
 pub mod builder;
 pub mod capture;
-pub mod cityhall_bundle;
 pub mod civilizations;
 pub mod claim;
 // Discovery of on-disk Claude Code sessions. Lives here rather than under

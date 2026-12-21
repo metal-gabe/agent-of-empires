@@ -2313,7 +2313,6 @@ mod tests {
             behind_proxy,
             allow_plaintext_remote: false,
             read_only: false,
-            cityhall: false,
             remote,
             tunnel_name: None,
             tunnel_url: None,

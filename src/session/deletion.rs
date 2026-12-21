@@ -596,14 +596,14 @@ impl<S: SessionStore + 'static> PurgeTransaction<S> {
     fn effective_cleanup_config(&self) -> Result<crate::session::config::Config> {
         let instance = &self.request().instance;
         let config = self.store().configuration(Some(&instance.source_profile))?;
-        let mut config = match repo_config::load_repo_config(
-            &repo_config::repo_config_source_path(instance.repo_config_path()),
-        )? {
-            Some(repo) => repo_config::merge_repo_config(config, &repo),
-            None => config,
-        };
-        crate::session::config::profile_config::apply_cityhall_overrides(&mut config);
-        Ok(config)
+        Ok(
+            match repo_config::load_repo_config(&repo_config::repo_config_source_path(
+                instance.repo_config_path(),
+            ))? {
+                Some(repo) => repo_config::merge_repo_config(config, &repo),
+                None => config,
+            },
+        )
     }
 
     pub fn with_additional_protection(mut self, protection: CleanupProtection) -> Self {

@@ -201,7 +201,6 @@ fn cli_and_tui_autostart_reuse_the_saved_port() {
     let mut h = TuiTestHarness::new_in_tmp("saved_autostart_port");
     h.remove_env("AOE_SERVE_PORT");
     h.remove_env("AOE_SERVE_PASSPHRASE");
-    h.remove_env("AOE_CITYHALL_MODE");
     h.append_config("[mcp]\nenabled = true");
     h.append_config("[serve]\nfunnel_port = \"8443\"");
     h.stop_daemon_on_drop();
@@ -256,46 +255,35 @@ fn configured_autostart_keeps_security_policy() {
     if !crate::serve::isolated_local_network() {
         return;
     }
-    for cityhall in [false, true] {
-        let mut h = TuiTestHarness::new_in_tmp("configured_security");
-        h.append_config("[mcp]\nenabled = true");
-        h.stop_daemon_on_drop();
-        if cityhall {
-            h.set_env("AOE_CITYHALL_MODE", "1");
-        } else {
-            h.set_env("AOE_SERVE_PASSPHRASE", "configured-local-passphrase");
-        }
-        h.spawn_tui();
-        h.wait_for_ready();
-        let raw = std::fs::read_to_string(app_dir_in(h.home_path()).join("serve.url")).unwrap();
-        let mut url = reqwest::Url::parse(raw.lines().next().unwrap()).unwrap();
-        let token = url
-            .query_pairs()
-            .find(|(key, _)| key == "token")
-            .unwrap()
-            .1
-            .into_owned();
-        url.set_path("/mcp");
-        url.set_query(None);
-        let (status, body) = block_on(rpc(
-            url.as_str(),
-            &[("authorization".into(), format!("Bearer {token}"))],
-            list_tools(),
-        ));
-        if cityhall {
-            assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
-            assert_eq!(body["error"], "cityhall_mode");
-        } else {
-            assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
-            assert_eq!(body["error"], "login_required");
-            assert!(h.run_cli_err(&["mcp", "config"]).contains("passphrase"));
-            crate::serve::assert_original_passphrase_login(&h, "configured-local-passphrase");
-            h.kill_tui();
-            h.remove_env("AOE_SERVE_PASSPHRASE");
-            h.run_cli_ok(&["serve", "--restart"]);
-            crate::serve::assert_original_passphrase_login(&h, "configured-local-passphrase");
-        }
-    }
+    let mut h = TuiTestHarness::new_in_tmp("configured_security");
+    h.append_config("[mcp]\nenabled = true");
+    h.stop_daemon_on_drop();
+    h.set_env("AOE_SERVE_PASSPHRASE", "configured-local-passphrase");
+    h.spawn_tui();
+    h.wait_for_ready();
+    let raw = std::fs::read_to_string(app_dir_in(h.home_path()).join("serve.url")).unwrap();
+    let mut url = reqwest::Url::parse(raw.lines().next().unwrap()).unwrap();
+    let token = url
+        .query_pairs()
+        .find(|(key, _)| key == "token")
+        .unwrap()
+        .1
+        .into_owned();
+    url.set_path("/mcp");
+    url.set_query(None);
+    let (status, body) = block_on(rpc(
+        url.as_str(),
+        &[("authorization".into(), format!("Bearer {token}"))],
+        list_tools(),
+    ));
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
+    assert_eq!(body["error"], "login_required");
+    assert!(h.run_cli_err(&["mcp", "config"]).contains("passphrase"));
+    crate::serve::assert_original_passphrase_login(&h, "configured-local-passphrase");
+    h.kill_tui();
+    h.remove_env("AOE_SERVE_PASSPHRASE");
+    h.run_cli_ok(&["serve", "--restart"]);
+    crate::serve::assert_original_passphrase_login(&h, "configured-local-passphrase");
 }
 
 #[cfg(feature = "web")]

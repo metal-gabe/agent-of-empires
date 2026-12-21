@@ -53,9 +53,6 @@ pub async fn update_session_group(
 
     let namespace = state.profile_namespace.clone().read_owned().await;
     let guard = state.instance_lock(&id).await.lock_owned().await;
-    if let Some(response) = cityhall_block_non_structured(&state, &id).await {
-        return response;
-    }
 
     let profile = {
         let instances = state.instances.read().await;
@@ -73,7 +70,6 @@ pub async fn update_session_group(
         return stale_target();
     }
     let identifier = selection.map(|(_, identifier)| identifier);
-    let cityhall = state.cityhall_mode;
 
     let persist_id = id.clone();
     let value = group.clone();
@@ -88,15 +84,11 @@ pub async fn update_session_group(
                 }
                 return Ok(None);
             };
-            let (index, _) = aoe_daemon_client::lookup_session(
-                &identifier,
-                rows.iter()
-                    .enumerate()
-                    .filter(|(_, row)| !cityhall || row.is_structured()),
-            )
-            .ok()
-            .filter(|(_, row)| row.id == persist_id)
-            .ok_or_else(stale_target)?;
+            let (index, _) =
+                aoe_daemon_client::lookup_session(&identifier, rows.iter().enumerate())
+                    .ok()
+                    .filter(|(_, row)| row.id == persist_id)
+                    .ok_or_else(stale_target)?;
             let persist_group = !group.is_empty();
             let previous_group = std::mem::replace(&mut rows[index].group_path, group);
             if persist_group {
@@ -485,9 +477,6 @@ pub async fn resolve_access_request(
     if state.read_only {
         return crate::server::api::read_only_response();
     }
-    if let Some(response) = crate::server::api::cityhall_block(&state) {
-        return response;
-    }
     let Json(body) = match body {
         Ok(b) => b,
         Err(rej) => return rej.into_response(),
@@ -540,9 +529,6 @@ pub async fn resolve_plugin_prompt(
     if state.read_only {
         return crate::server::api::read_only_response();
     }
-    if let Some(response) = crate::server::api::cityhall_block(&state) {
-        return response;
-    }
     let Json(body) = match body {
         Ok(b) => b,
         Err(rej) => return rej.into_response(),
@@ -593,9 +579,6 @@ pub async fn remove_session_link(
 ) -> impl IntoResponse {
     if state.read_only {
         return crate::server::api::read_only_response();
-    }
-    if let Some(response) = crate::server::api::cityhall_block(&state) {
-        return response;
     }
     let (task_state, task_id, task_peer) = (state.clone(), id.clone(), peer);
     match tokio::spawn(async move {
@@ -867,9 +850,6 @@ pub async fn update_session_notifications(
     let namespace = state.profile_namespace.read().await;
     let lock = state.instance_lock(&id).await;
     let _guard = lock.lock().await;
-    if let Some(response) = cityhall_block_non_structured(&state, &id).await {
-        return response;
-    }
 
     let profile = {
         let instances = state.instances.read().await;
@@ -996,9 +976,6 @@ pub async fn update_session_diff_base(
     let namespace = state.profile_namespace.read().await;
     let lock = state.instance_lock(&id).await;
     let _guard = lock.lock().await;
-    if let Some(response) = cityhall_block_non_structured(&state, &id).await {
-        return response;
-    }
 
     let profile = {
         let instances = state.instances.read().await;
@@ -1152,17 +1129,9 @@ pub async fn set_session_diff_base(
     let identifier = body.identifier;
     let repo = body.repo;
     let expected = body.expected_generation;
-    let cityhall = state.cityhall_mode;
     let select = move |rows: &[Instance], id: &str, repo: Option<&str>, selected: Option<&str>| {
         let changed = || strict_diff_base_refusal(SetBaseRefusal::TargetChanged);
-        if cityhall && rows.iter().any(|row| row.id == id && !row.is_structured()) {
-            return Err(crate::server::api::cityhall_response());
-        }
-        let visible = rows
-            .iter()
-            .enumerate()
-            .filter(|(_, row)| !cityhall || row.is_structured());
-        let row = aoe_daemon_client::lookup_session(&identifier, visible)
+        let row = aoe_daemon_client::lookup_session(&identifier, rows.iter().enumerate())
             .ok()
             .map(|(_, row)| row)
             .filter(|row| row.id == id)
@@ -1347,11 +1316,7 @@ async fn check_set_base_profile(
     profile: &str,
 ) -> Result<(), axum::response::Response> {
     let rows = state.instances.read().await;
-    let row = rows.iter().find(|row| row.id == id);
-    if state.cityhall_mode && !row.is_some_and(Instance::is_structured) {
-        return Err(crate::server::api::cityhall_response());
-    }
-    match row {
+    match rows.iter().find(|row| row.id == id) {
         Some(row) if row.source_profile == profile => Ok(()),
         Some(_) => Err(strict_diff_base_refusal(SetBaseRefusal::TargetChanged)),
         None => Err(crate::server::api::session_not_found()),

@@ -687,13 +687,6 @@ async fn confirm(
             "the daemon is read-only",
         ));
     }
-    if crate::server::api::cityhall_block(state).is_some() {
-        return Err(DispatchError::with_kind(
-            codes::FAILED_PRECONDITION,
-            "cityhall_mode",
-            "CityHall mode has no user to ask",
-        ));
-    }
     let Some(request_id) = params.as_object().map(|p| {
         p.get("request_id")
             .and_then(Value::as_str)

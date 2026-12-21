@@ -28,9 +28,6 @@ pub async fn rename_session(
     if state.read_only {
         return crate::server::api::read_only_response();
     }
-    if let Some(response) = cityhall_block_non_structured(&state, &id).await {
-        return response;
-    }
     let Json(body) = match body {
         Ok(body) => body,
         Err(error) => return error.into_response(),
@@ -73,9 +70,6 @@ pub async fn set_worktree_name(
 ) -> impl IntoResponse {
     if state.read_only {
         return crate::server::api::read_only_response();
-    }
-    if let Some(response) = cityhall_block_non_structured(&state, &id).await {
-        return response;
     }
     let Json(body) = match body {
         Ok(body) => body,
@@ -512,9 +506,6 @@ async fn edit_session(
 ) -> Result<EditOutcome, axum::response::Response> {
     if state.read_only {
         return Err(crate::server::api::read_only_response());
-    }
-    if let Some(response) = cityhall_block_non_structured(state, id).await {
-        return Err(response);
     }
     let cli_rename = matches!(&edit, SessionEdit::Rename(body) if body.cli.is_some());
     let typed_worktree_errors = cli_rename
@@ -1410,9 +1401,6 @@ pub async fn attach_session_project(
 ) -> impl IntoResponse {
     if state.read_only {
         return crate::server::api::read_only_response();
-    }
-    if let Some(response) = crate::server::api::cityhall_block(&state) {
-        return response;
     }
     let Json(body) = match body {
         Ok(body) => body,

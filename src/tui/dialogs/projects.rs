@@ -1072,7 +1072,7 @@ mod tests {
             } else {
                 key(KeyCode::Char('d'))
             };
-            dialog.handle_key(input, Some("City Hall forbids local registry writes"));
+            dialog.handle_key(input, Some("The runtime is read-only or unreachable, so this process may not write the project registry locally"));
             assert_eq!(std::fs::read(&registry).unwrap(), bytes);
             assert_eq!(dialog.selected, selected);
         }

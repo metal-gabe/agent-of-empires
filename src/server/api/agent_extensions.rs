@@ -49,9 +49,6 @@ pub async fn agent_extension_offer(
     State(state): State<Arc<AppState>>,
     Query(query): Query<AgentExtensionOfferQuery>,
 ) -> Response {
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
     let profile = profile_or_served(&query.profile, &state);
     if let Some(resp) = super::unknown_profile_response(&profile) {
         return resp;

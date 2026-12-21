@@ -10,9 +10,6 @@ pub async fn stop_auxiliary(
     if state.read_only {
         return crate::server::api::read_only_response();
     }
-    if let Some(response) = crate::server::api::cityhall_block(&state) {
-        return response;
-    }
     let Json(target) = match body {
         Ok(body) => body,
         Err(error) => return error.into_response(),
@@ -26,7 +23,7 @@ pub async fn stop_auxiliary(
     {
         Ok(cursor) => crate::server::runtime::mutation_response(&cursor, StatusCode::NO_CONTENT),
         Err(error) => {
-            if let Some(response) = lifecycle_rejection(&state, &error) {
+            if let Some(response) = lifecycle_rejection(&error) {
                 return response;
             }
             if error.is::<crate::tmux::LegacyToolUnavailable>() {
@@ -57,9 +54,6 @@ pub async fn ensure_tool(
 ) -> impl IntoResponse {
     if state.read_only {
         return crate::server::api::read_only_response();
-    }
-    if let Some(response) = crate::server::api::cityhall_block(&state) {
-        return response;
     }
     let Json(body) = match body {
         Ok(body) => body,
@@ -145,7 +139,7 @@ pub async fn ensure_tool(
     let (tool, created, cursor, (lifecycle_generation, profile), receipt) = match result {
         Ok(tool) => tool,
         Err(error) => {
-            if let Some(response) = lifecycle_rejection(&state, &error) {
+            if let Some(response) = lifecycle_rejection(&error) {
                 return response;
             }
             if error.is::<crate::session::NativeStoreUnavailable>() {
@@ -531,7 +525,7 @@ fn agent_target_error(state: &AppState, error: anyhow::Error) -> axum::response:
     if let Some(cause) = error.downcast_ref::<crate::session::LaunchIndeterminateCause>() {
         return indeterminate_launch_response(*cause);
     }
-    if let Some(response) = lifecycle_rejection(state, &error) {
+    if let Some(response) = lifecycle_rejection(&error) {
         return response;
     }
     if error.is::<crate::session::NativeStoreUnavailable>()
@@ -565,9 +559,6 @@ pub async fn ensure_terminal(
 ) -> impl IntoResponse {
     if state.read_only {
         return crate::server::api::read_only_response();
-    }
-    if let Some(response) = crate::server::api::cityhall_block(&state) {
-        return response;
     }
     let body = match body {
         Ok(body) => body.map(|Json(body)| body).unwrap_or_default(),
@@ -637,7 +628,7 @@ pub async fn ensure_terminal(
     let (terminal, created, cursor, (lifecycle_generation, profile), receipt) = match result {
         Ok(result) => result,
         Err(error) => {
-            if let Some(response) = lifecycle_rejection(&state, &error) {
+            if let Some(response) = lifecycle_rejection(&error) {
                 return response;
             }
             if error.is::<crate::session::NativeStoreUnavailable>() {
@@ -685,9 +676,6 @@ pub async fn ensure_container_terminal(
     if state.read_only {
         return crate::server::api::read_only_response();
     }
-    if let Some(response) = crate::server::api::cityhall_block(&state) {
-        return response;
-    }
     if q.index > crate::server::pane::MAX_TERMINAL_INDEX {
         return (
             StatusCode::BAD_REQUEST,
@@ -723,7 +711,7 @@ pub async fn ensure_container_terminal(
             crate::server::runtime::mutation_response(&cursor, (status, Json(target)))
         }
         Err(error) => {
-            if let Some(response) = lifecycle_rejection(&state, &error) {
+            if let Some(response) = lifecycle_rejection(&error) {
                 return response;
             }
             if error.is::<crate::session::NativeStoreUnavailable>() {
@@ -752,9 +740,6 @@ pub async fn kill_terminal(
 ) -> impl IntoResponse {
     if state.read_only {
         return crate::server::api::read_only_response();
-    }
-    if let Some(resp) = crate::server::api::cityhall_block(&state) {
-        return resp;
     }
     let index = q.index;
     if index == 0 || index > crate::server::pane::MAX_TERMINAL_INDEX {
@@ -793,7 +778,7 @@ pub async fn kill_terminal(
             )
         }
         Err(error) => {
-            if let Some(response) = lifecycle_rejection(&state, &error) {
+            if let Some(response) = lifecycle_rejection(&error) {
                 return response;
             }
             if error.is::<crate::session::NativeStoreUnavailable>() {

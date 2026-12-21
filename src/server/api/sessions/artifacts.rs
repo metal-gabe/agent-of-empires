@@ -17,14 +17,7 @@ pub(super) const MAX_RAW_FILE_BYTES: u64 = 50 * 1024 * 1024;
 /// `raw_file_response` (#2587), and any other type the browser would not render
 /// inline is sent as an attachment, exactly as the diff route's "Open file"
 /// does, so a blob URL can never become a scriptable same-origin document.
-pub async fn serve_session_artifact(
-    State(state): State<Arc<AppState>>,
-    Path((id, path)): Path<(String, String)>,
-) -> impl IntoResponse {
-    if let Some(resp) = cityhall_block_non_structured(&state, &id).await {
-        return resp;
-    }
-
+pub async fn serve_session_artifact(Path((id, path)): Path<(String, String)>) -> impl IntoResponse {
     let result = tokio::task::spawn_blocking(move || {
         let (root, file) = crate::session::artifacts::resolve_artifact_confined(&id, &path)
             .ok_or((StatusCode::NOT_FOUND, "artifact not found"))?;

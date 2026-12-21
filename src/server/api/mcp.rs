@@ -60,11 +60,6 @@ pub async fn get_mcp_servers(
     State(state): State<Arc<AppState>>,
     Query(query): Query<AgentQuery>,
 ) -> impl IntoResponse {
-    // The effective MCP surface is read out of the agents' own config files on
-    // this host, so it is admin state this mode has no business seeing.
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
     let refresh = query.refresh.unwrap_or(false);
     let only = query.only.clone();
     let result = state.blocking_on_served_profile(move |served| {
@@ -152,10 +147,6 @@ pub async fn resolve_mcp_conflict(
     if state.read_only {
         return super::read_only_response();
     }
-    // CityHall renders the MCP servers tab read-only (display only).
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
     let Ok(Json(body)) = body else {
         return (
             StatusCode::BAD_REQUEST,
@@ -231,10 +222,6 @@ pub async fn keep_mcp_server(
     if state.read_only {
         return super::read_only_response();
     }
-    // CityHall renders the MCP servers tab read-only (display only).
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
     let Ok(Json(body)) = body else {
         return bad_body();
     };
@@ -265,10 +252,6 @@ pub async fn drop_mcp_server(
 ) -> impl IntoResponse {
     if state.read_only {
         return super::read_only_response();
-    }
-    // CityHall renders the MCP servers tab read-only (display only).
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
     }
     let Ok(Json(body)) = body else {
         return bad_body();
@@ -645,9 +628,6 @@ pub async fn get_mcp_toggles(
     State(state): State<Arc<AppState>>,
     Query(query): Query<McpToggleQuery>,
 ) -> axum::response::Response {
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
     let scope = match toggle_scope(&state, query).await {
         Ok(scope) => scope,
         Err(response) => return response,
@@ -921,7 +901,7 @@ mod tests {
             app_dir.join("mcp.json"),
             r#"{ "mcpServers": {
                 "docs": { "command": "d" },
-                "hall": { "type": "http", "url": "https://hall", "_aoe": { "managed_by": "cityhall" } }
+                "hall": { "type": "http", "url": "https://hall" }
             } }"#,
         )
         .unwrap();

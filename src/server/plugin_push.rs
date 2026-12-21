@@ -152,10 +152,6 @@ async fn messages(
 
 /// Why `request` stays in aoe, if it does.
 async fn held_back(state: &AppState, request: &PhonePush) -> Option<&'static str> {
-    // Every plugin view is refused here, also to a device that subscribed before the mode was on.
-    if state.cityhall_mode {
-        return Some("CityHall mode shows no plugins");
-    }
     if !state.web_config.notifications_enabled {
         return Some("notifications are off");
     }
@@ -420,7 +416,7 @@ mod tests {
 
     #[tokio::test]
     #[serial_test::serial]
-    async fn the_switches_and_cityhall_hold_a_notification_back() {
+    async fn the_switches_hold_a_notification_back() {
         let _reload = crate::plugin::ReloadRegistryOnDrop;
         let (_guard, state, _, _) = daemon().await;
         install(r#"["notifications"]"#);
@@ -433,15 +429,9 @@ mod tests {
         assert!(held_back(&state, &page()).await.is_some());
         mute("acme.other");
 
-        let modes: [(&str, fn(&mut AppState)); 2] = [
-            ("off for all", |s| {
-                s.web_config.notifications_enabled = false
-            }),
-            ("CityHall", |s| s.cityhall_mode = true),
-        ];
-        for (case, configure) in modes {
-            let state = build_test_app_state_configured(Vec::new(), configure);
-            assert!(held_back(&state, &page()).await.is_some(), "{case}");
-        }
+        let state = build_test_app_state_configured(Vec::new(), |s| {
+            s.web_config.notifications_enabled = false
+        });
+        assert!(held_back(&state, &page()).await.is_some(), "off for all");
     }
 }

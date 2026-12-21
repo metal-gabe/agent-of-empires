@@ -45,7 +45,7 @@ If the repo defines [hooks](repo-config.md) you have not approved, Start pauses 
 - **Start with changes**: opens the New session dialog prefilled from the preset, for this one only. A strip above the form names the source and says "issue text not included", which is the default: AoE does not add the item's preview to the prompt unless you turn on the Issue text switch. The editable **First message** under the Project and Agent rows holds the preset's or the provider's draft, which the provider writes and can quote the source, so read it before you launch. The dialog also shows "From the <kind> preset" with an **Edit preset** link.
 - **Copy prompt**, **Open in <provider> ↗**, and **Edit the <kind> preset** (Settings › Suggestions).
 
-If the repo has no linked Project, **Start in… ▾** replaces Start. Picking a Project links the repo to it, then starts, so later suggestions from that repo start in one click. It is off on read-only dashboards and in CityHall mode, which cannot save the link.
+If the repo has no linked Project, **Start in… ▾** replaces Start. Picking a Project links the repo to it, then starts, so later suggestions from that repo start in one click. It is off on read-only dashboards, which cannot save the link.
 
 ### Start several at once
 
@@ -66,7 +66,7 @@ AoE sweeps the kind as soon as you turn the switch on and again after each provi
 
 Turning the switch on spends the current refresh's cap: a kind that has already started its cap since the last publish starts nothing more until the next one. Changing a cap of a kind that is already on does not sweep. A refresh does not raise the in-flight limit: a Project stays at its limit until one of those Sessions finishes, stops, is snoozed or trashed, or until you raise the limit. The next sweep reads the new count.
 
-Nothing starts for a provider that is switched off, and nothing starts when the daemon does not accept changes (not on a read-only dashboard or in CityHall mode). Items left alone show a "Not auto started: <reason>" note while the switch is on; turning it off clears it. A failed start keeps "Auto start failed: <reason>. Start it by hand." on the row until you turn the switch off, and is not retried.
+Nothing starts for a provider that is switched off, and nothing starts when the daemon does not accept changes (not on a read-only dashboard). Items left alone show a "Not auto started: <reason>" note while the switch is on; turning it off clears it. A failed start keeps "Auto start failed: <reason>. Start it by hand." on the row until you turn the switch off, and is not retried.
 
 ### After starting
 
@@ -118,7 +118,7 @@ The prompt is a template. `{name}` expands to the item's variable of that name; 
 2. Otherwise a Project whose name or folder equals the key's last part, ignoring case, `-` and `_`, is proposed unchecked.
 3. Keys with no proposal are listed under "No match"; choosing a Project checks them.
 
-Change any proposal with its select, then **Link N repos** stores every checked row as a mapping to that one Project. Saving is refused on read-only dashboards and in CityHall mode.
+Change any proposal with its select, then **Link N repos** stores every checked row as a mapping to that one Project. Saving is refused on read-only dashboards.
 
 ## TUI
 
@@ -155,11 +155,9 @@ If the repo has hooks nobody has approved, Enter shows them, with a one-line sum
 
 From the command line, `aoe add --prompt <text>` (or `--prompt-file <path>`) sets the same first turn. A terminal session (the default) keeps it until its agent starts, with `--launch` or later from the dashboard or TUI. It is typed into a known agent: one whose ready marker AoE can see, or an agent without one, which gets 5 seconds to start instead. `aoe add` refuses the prompt for a shell and for a `--cmd-override` command, and creates nothing; pass `--structured-view` or `--agent` to send it as a structured session's first turn instead.
 
-## Read-only dashboards and CityHall
+## Read-only dashboards
 
 A read-only dashboard lists suggestions but cannot change anything: "Read-only: suggestions can't be started or changed." The TUI says "Read-only daemon: you can browse, not start or dismiss." at the top of the pane and when a key there is refused, and `r` only reloads. Offline, suggestions stay visible from the last fetch ("Disconnected. Suggestions show from the last fetch; reconnect to start one.").
-
-In [CityHall mode](web-dashboard.md#cityhall-client-mode) the suggestion routes that change anything (start, refresh, dismiss, source and preference changes, preset and mapping edits) are refused server-side, and plugin lifecycle is hidden, so setup and the Marketplace are unavailable. Reading suggestions stays allowed. The [API reference](../plugin-api.md#suggestions-api) lists the exact routes.
 
 ## Troubleshooting
 

@@ -281,11 +281,6 @@ pub static SETTINGS_GROUPS: &[SettingsGroup] = &[
                 web_notice: Some("Recent Daemon log output is available in the Web dashboard."),
                 ..page("logs", "Logs")
             },
-            SettingsPage {
-                blurb: Some("Export your setup as one file that CityHall sets up each workspace from."),
-                tui: false,
-                ..page("cityhall", "CityHall")
-            },
         ],
     },
 ];

@@ -149,12 +149,6 @@ pub struct AppState {
     pub(crate) profile: std::sync::RwLock<String>,
     pub core_only: bool,
     pub read_only: bool,
-    /// CityHall client mode, resolved once at launch from `AOE_CITYHALL_MODE`.
-    /// When set, the web dashboard is locked down to an end-user client
-    /// (composer + structured view only) and the server rejects terminal,
-    /// diff, project-management, and advanced-settings endpoints. Enforced
-    /// server-side, not only in the UI, mirroring `read_only`. See #7.
-    pub cityhall_mode: bool,
     pub instances: Arc<RwLock<Vec<Instance>>>,
     pub(crate) profile_namespace: Arc<RwLock<()>>,
     pub(crate) publication: Arc<RwLock<()>>,

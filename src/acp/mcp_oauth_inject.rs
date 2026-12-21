@@ -294,7 +294,7 @@ pub fn unrouted_notice(names: &[String]) -> Option<String> {
 pub fn dropped_notice(names: &[String], cause: NoRoute) -> Option<String> {
     const FALLBACK: &str = " The sandbox HTTP address, the fallback, is unavailable: it needs a wildcard bind, host.containers.internal in the allowed hosts and plaintext remote access enabled.";
     let (why, fallback) = match cause {
-        NoRoute::Endpoint => ("The daemon serves no MCP login proxy: its MCP session secret did not load (see the daemon log), or it has no TCP listener or runs in CityHall mode.", ""),
+        NoRoute::Endpoint => ("The daemon serves no MCP login proxy: its MCP session secret did not load (see the daemon log), or it has no TCP listener.", ""),
         NoRoute::Platform => ("The daemon's MCP socket exists on Linux only.", FALLBACK),
         NoRoute::Socket => ("The daemon's MCP socket did not start (see the daemon log).", FALLBACK),
         NoRoute::Mount => ("The sandbox container was created without the daemon's MCP socket mount; recreate the container.", FALLBACK),

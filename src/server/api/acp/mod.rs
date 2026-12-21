@@ -13,7 +13,6 @@ use crate::acp::acp_client::AcpError;
 use crate::acp::supervisor::{SpawnRequest, SupervisorError};
 use crate::server::AppState;
 
-use super::cityhall_block;
 use super::read_only_block;
 
 mod attachments;

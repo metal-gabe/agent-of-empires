@@ -34,9 +34,6 @@ pub(super) async fn proxy_endpoint(
     caller: Option<Extension<AuthenticatedOauthCaller>>,
     request: Request,
 ) -> Response {
-    if let Some(refused) = super::api::cityhall_block(&state) {
-        return refused;
-    }
     let Some(Extension(caller)) = caller else {
         return StatusCode::NOT_FOUND.into_response();
     };

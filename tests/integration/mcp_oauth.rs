@@ -1842,25 +1842,6 @@ fn every_route() -> Vec<(axum::http::Method, String, Option<serde_json::Value>)>
 
 #[tokio::test]
 #[serial_test::serial]
-async fn cityhall_mode_refuses_every_route() {
-    use agent_of_empires::server::test_support::{
-        build_router_for_test, build_test_app_state_cityhall,
-    };
-    let _home = crate::common::setup_temp_home();
-    let app = build_router_for_test(build_test_app_state_cityhall(Vec::new()));
-    for (method, uri, body) in every_route() {
-        let reply = call(&app, method.clone(), &uri, body).await;
-        assert_eq!(
-            reply.refusal(),
-            (axum::http::StatusCode::FORBIDDEN, Some("cityhall_mode")),
-            "{method} {uri}: {}",
-            reply.body
-        );
-    }
-}
-
-#[tokio::test]
-#[serial_test::serial]
 async fn read_only_daemon_refuses_every_write() {
     use agent_of_empires::server::test_support::{
         build_router_for_test, build_test_app_state_configured,
@@ -3884,36 +3865,6 @@ async fn proxy_and_login_ignore_proxy_environment_variables() {
     let id = named_login(&rig.state.mcp_auth, &fake, "docs").await;
     let reply = rig.post(&id).await;
     assert_eq!(reply.status, axum::http::StatusCode::OK, "{}", reply.body);
-}
-
-#[tokio::test]
-#[serial_test::serial]
-async fn cityhall_mode_refuses_the_proxy_route() {
-    let _home = crate::common::setup_temp_home();
-    let fake = FakeOAuth::start(FakeOAuthOptions::default()).await;
-    let rig = ProxyRig::new(Some("daemon-token"), |state| state.cityhall_mode = true);
-    let id = named_login(&rig.state.mcp_auth, &fake, "docs").await;
-    let credential = rig.credential(&rig.session, &id);
-    let before = fake.mcp_requests().len();
-    for method in [axum::http::Method::GET, axum::http::Method::POST] {
-        let reply = send(
-            &rig.app,
-            rig.request(
-                method.clone(),
-                &proxy_path(&id),
-                &rig.session,
-                &credential,
-                "",
-            ),
-        )
-        .await;
-        assert_eq!(
-            reply.refusal(),
-            (axum::http::StatusCode::FORBIDDEN, Some("cityhall_mode")),
-            "{method}"
-        );
-    }
-    assert_eq!(fake.mcp_requests().len(), before);
 }
 
 #[cfg(target_os = "linux")]

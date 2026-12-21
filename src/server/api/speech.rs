@@ -11,7 +11,7 @@ use axum::Json;
 use serde_json::json;
 
 use super::mutation_guard::ElevatedMutationGuard;
-use super::{api_error, api_error_with_code_header, cityhall_block, AppState};
+use super::{api_error, api_error_with_code_header, AppState};
 use crate::daemon::ApiErrorCode;
 use crate::server::speech::{self, ConnectRequest, Connection, Provider, SignIn, SpeechError};
 
@@ -60,9 +60,6 @@ fn describe(connection: &Connection) -> serde_json::Value {
 }
 
 pub async fn get_speech(State(state): State<Arc<AppState>>) -> Response {
-    if let Some(response) = cityhall_block(&state) {
-        return response;
-    }
     let connection = match stored(speech::load).await {
         Ok(connection) => connection,
         Err(response) => return response,
@@ -79,10 +76,7 @@ pub async fn get_speech(State(state): State<Arc<AppState>>) -> Response {
     .into_response()
 }
 
-pub async fn get_speech_models(State(state): State<Arc<AppState>>) -> Response {
-    if let Some(response) = cityhall_block(&state) {
-        return response;
-    }
+pub async fn get_speech_models() -> Response {
     let connection = match configured().await {
         Ok(connection) => connection,
         Err(response) => return response,

@@ -26,10 +26,10 @@ struct Fixture {
 }
 
 fn fixture() -> Fixture {
-    fixture_with(Vec::new(), false)
+    fixture_with(Vec::new())
 }
 
-fn fixture_with(prior: Vec<crate::session::Instance>, cityhall: bool) -> Fixture {
+fn fixture_with(prior: Vec<crate::session::Instance>) -> Fixture {
     let temp = tempfile::tempdir().unwrap();
     let env = crate::session::test_support::EnvGuard::set(&[
         ("XDG_CONFIG_HOME", temp.path().to_path_buf()),
@@ -62,10 +62,7 @@ fn fixture_with(prior: Vec<crate::session::Instance>, cityhall: bool) -> Fixture
         None,
         {
             let host = host.clone();
-            move |state| {
-                state.plugin_host = Some(host);
-                state.cityhall_mode = cityhall;
-            }
+            move |state| state.plugin_host = Some(host)
         },
     );
     Fixture {
@@ -173,7 +170,7 @@ pub(crate) fn seed_item_on(host: &PluginHost, id: &str, mapping_key: Option<&str
 }
 
 /// `started_session` follows the link table joined to live Sessions, not a scan
-/// of Sessions that carry an origin; CityHall keeps terminal Sessions hidden.
+/// of Sessions that carry an origin.
 #[tokio::test]
 #[serial_test::serial]
 async fn started_session_comes_from_the_link_joined_to_live_sessions() {
@@ -192,22 +189,20 @@ async fn started_session_comes_from_the_link_joined_to_live_sessions() {
     trashed.id = "trashed".into();
     trashed.trash();
     let started = |body: &Value| body["items"][0].get("started_session").cloned();
-    for (cityhall, shown) in [(false, true), (true, false)] {
-        let f = fixture_with(vec![linked.clone()], cityhall);
-        f.seed_item("a", None, "42");
-        let (_, _, body) = f.call(Method::GET, "/api/suggestions", Value::Null).await;
-        assert_eq!(
-            started(&body),
-            None,
-            "an origin without a link is not started"
-        );
-        link_session_on(&f.host, "a", &linked.id);
-        let (status, _, body) = f.call(Method::GET, "/api/suggestions", Value::Null).await;
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(started(&body).is_some(), shown, "cityhall={cityhall}");
-    }
+    let f = fixture_with(vec![linked.clone()]);
+    f.seed_item("a", None, "42");
+    let (_, _, body) = f.call(Method::GET, "/api/suggestions", Value::Null).await;
+    assert_eq!(
+        started(&body),
+        None,
+        "an origin without a link is not started"
+    );
+    link_session_on(&f.host, "a", &linked.id);
+    let (status, _, body) = f.call(Method::GET, "/api/suggestions", Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(started(&body).is_some());
     // A link whose Session is gone or trashed shows nothing.
-    let f = fixture_with(vec![trashed], false);
+    let f = fixture_with(vec![trashed]);
     f.seed_item("a", None, "42");
     link_session_on(&f.host, "a", "trashed");
     let (_, _, body) = f.call(Method::GET, "/api/suggestions", Value::Null).await;
@@ -1047,43 +1042,39 @@ async fn auto_start_is_refused_for_the_agent_provider() {
 
 #[tokio::test]
 #[serial_test::serial]
-async fn auto_start_waits_for_the_provider_switch_and_stays_out_of_cityhall() {
-    for (cityhall, switch_off) in [(false, true), (true, false)] {
-        let f = fixture_with(Vec::new(), cityhall);
-        f.seed_item("a", Some("acme/web"), "42");
-        let repo = f.repo.to_string_lossy().into_owned();
-        f.call(
-            Method::PUT,
-            "/api/suggestions/mappings",
-            json!({ "provider_id": PROVIDER, "mapping_key": "acme/web", "projects": [repo] }),
+async fn auto_start_waits_for_the_provider_switch() {
+    let f = fixture();
+    f.seed_item("a", Some("acme/web"), "42");
+    let repo = f.repo.to_string_lossy().into_owned();
+    f.call(
+        Method::PUT,
+        "/api/suggestions/mappings",
+        json!({ "provider_id": PROVIDER, "mapping_key": "acme/web", "projects": [repo] }),
+    )
+    .await;
+    f.host.with_suggestions_db(|conn, profile| {
+        crate::plugin::suggestions::set_auto_start(
+            conn,
+            profile,
+            PROVIDER,
+            "assigned",
+            Some(crate::plugin::suggestions::AutoStart {
+                cap: 3,
+                in_flight: 3,
+            }),
         )
-        .await;
-        f.host.with_suggestions_db(|conn, profile| {
-            crate::plugin::suggestions::set_auto_start(
-                conn,
-                profile,
-                PROVIDER,
-                "assigned",
-                Some(crate::plugin::suggestions::AutoStart {
-                    cap: 3,
-                    in_flight: 3,
-                }),
-            )
+        .unwrap();
+        conn.execute("UPDATE suggestion_provider_prefs SET enabled = 0", [])
             .unwrap();
-            if switch_off {
-                conn.execute("UPDATE suggestion_provider_prefs SET enabled = 0", [])
-                    .unwrap();
-            }
-        });
-        super::suggestions::sweep_auto_start(&f.state).await;
-        let attempted: i64 = f.host.with_suggestions_db(|conn, _| {
-            conn.query_row("SELECT COUNT(*) FROM suggestion_auto_started", [], |r| {
-                r.get(0)
-            })
-            .unwrap()
-        });
-        assert_eq!(attempted, 0, "cityhall={cityhall} switch_off={switch_off}");
-    }
+    });
+    super::suggestions::sweep_auto_start(&f.state).await;
+    let attempted: i64 = f.host.with_suggestions_db(|conn, _| {
+        conn.query_row("SELECT COUNT(*) FROM suggestion_auto_started", [], |r| {
+            r.get(0)
+        })
+        .unwrap()
+    });
+    assert_eq!(attempted, 0);
 }
 
 #[tokio::test]

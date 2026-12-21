@@ -28,9 +28,6 @@ impl HomeView {
     /// Why this process may not write `projects.json`, or `None` when it may: only while a
     /// writable Daemon is attached, since it republishes the registry in every snapshot.
     pub(super) fn project_write_block(&self) -> Option<&'static str> {
-        if self.session_feed.cityhall_mode() {
-            return Some("The attached runtime serves a City Hall client, whose policy does not allow this process to write the project registry locally");
-        }
         if self.sidebar_source != crate::tui::session_feed::SidebarSource::Daemon
             || !self.session_feed.mutations_available()
         {

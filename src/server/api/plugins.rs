@@ -42,10 +42,6 @@ pub(super) async fn mutation_gate(
     if state.read_only {
         return Err(super::read_only_response());
     }
-    // Host-side plugin changes remain forbidden in CityHall mode.
-    if let Some(resp) = super::cityhall_block(state) {
-        return Err(resp);
-    }
     if !handler_elevated(state, session, authorize(local, Capability::SkipElevation)).await {
         return Err(super::api_error_with_code_header(
             crate::daemon::ApiErrorCode::ElevationRequired,
@@ -103,10 +99,7 @@ async fn update_source_gate(id: &str, principal: Option<&Principal>) -> Result<(
 }
 
 /// `GET /api/plugins`: every known plugin plus load errors.
-pub async fn list_plugins(State(state): State<std::sync::Arc<AppState>>) -> Response {
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
+pub async fn list_plugins() -> Response {
     let registry = plugin::registry();
     Json(json!({
         "plugins": registry.all().iter().map(|p| p.view()).collect::<Vec<_>>(),
@@ -151,13 +144,7 @@ fn content_type_for_icon(path: &std::path::Path) -> Option<&'static str> {
 /// from its install directory. The manifest path is re-validated and
 /// re-joined against the plugin's own directory rather than trusted from a cached URL. A builtin
 /// (no install directory) or a plugin with no `icon_asset` 404s.
-pub async fn serve_plugin_icon(
-    State(state): State<std::sync::Arc<AppState>>,
-    Path(id): Path<String>,
-) -> Response {
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
+pub async fn serve_plugin_icon(Path(id): Path<String>) -> Response {
     let registry = plugin::registry();
     let Some(plugin) = registry.all().iter().find(|p| p.id() == id) else {
         return StatusCode::NOT_FOUND.into_response();
@@ -607,10 +594,7 @@ struct PluginCommandView {
 /// `GET /api/plugins/commands`: active plugins' contributed commands, each with
 /// the chords bound to it and its client action. Reads the registry (manifests),
 /// not workers, so it is safe in read-only mode.
-pub async fn plugin_commands(State(state): State<std::sync::Arc<AppState>>) -> Response {
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
+pub async fn plugin_commands() -> Response {
     let registry = plugin::registry();
     let mut commands = Vec::new();
     for p in registry.active() {
@@ -645,9 +629,6 @@ pub async fn plugin_ui_state(
     principal: Option<axum::Extension<Principal>>,
     headers: axum::http::HeaderMap,
 ) -> Response {
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
     let registry = plugin::registry();
     // Clients poll this route, so read the config only for a page that depends on a setting.
     let enabled = || registry.all().iter().filter(|p| p.enabled);
@@ -784,10 +765,7 @@ fn annotate_entry_plugin_names(body: &mut serde_json::Value) {
 /// updates" button), kept off the always-on `GET /api/plugins` list path so a
 /// settings render never blocks on git/network. Allowed in read-only mode: it
 /// reads remote state and mutates nothing.
-pub async fn plugin_updates(State(state): State<std::sync::Arc<AppState>>) -> Response {
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
+pub async fn plugin_updates() -> Response {
     Json(json!({ "updates": plugin::update_check::outdated().await })).into_response()
 }
 
@@ -803,13 +781,7 @@ pub struct DiscoverQuery {
 /// `install_command` the user copies. On a GitHub failure (notably the
 /// unauthenticated search rate limit) the message is returned for the UI to
 /// show, rather than a generic 500.
-pub async fn plugin_discover(
-    State(state): State<std::sync::Arc<AppState>>,
-    Query(query): Query<DiscoverQuery>,
-) -> Response {
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
+pub async fn plugin_discover(Query(query): Query<DiscoverQuery>) -> Response {
     match plugin::discover::discover(query.q.as_deref()).await {
         Ok(results) => Json(json!({ "results": results })).into_response(),
         Err(e) => api_error(StatusCode::BAD_GATEWAY, "discover_failed", format!("{e:#}")),
@@ -824,13 +796,7 @@ pub struct DetailsQuery {
 /// `GET /api/plugins/details?source=gh:owner/repo`: the on-demand detail for one
 /// plugin source (manifest fields + release tags) backing the dashboard detail
 /// modal. Allowed in read-only mode; reads remote state and mutates nothing.
-pub async fn plugin_details(
-    State(state): State<std::sync::Arc<AppState>>,
-    Query(query): Query<DetailsQuery>,
-) -> Response {
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
+pub async fn plugin_details(Query(query): Query<DetailsQuery>) -> Response {
     match plugin::discover::details(&query.source).await {
         Ok(detail) => Json(detail).into_response(),
         // `details()` only hard-errors on an invalid / unsupported `source`; a
@@ -856,13 +822,12 @@ pub async fn plugin_sessions(
         );
     }
     let _namespace = state.profile_namespace.read().await;
-    // The worker's `sessions.list` scope: the host's profile, and only structured sessions in CityHall.
+    // The worker's `sessions.list` scope: the host's profile.
     let profile = crate::session::config::effective_profile(&state.served_profile());
     let instances = state.instances.read().await;
     let sessions: Vec<_> = instances
         .iter()
         .filter(|inst| inst.effective_profile() == profile)
-        .filter(|inst| !state.cityhall_mode || inst.is_structured())
         .map(plugin::host_api::session_summary)
         .collect();
     Json(json!({ "sessions": sessions })).into_response()
@@ -882,9 +847,6 @@ pub async fn plugin_pane(
     Path((id, pane_id)): Path<(String, String)>,
     Query(query): Query<PluginPaneQuery>,
 ) -> Response {
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
     let manifest_hash = plugin::registry()
         .get(&id)
         .filter(|p| p.active() && p.manifest.pane_lazy(&pane_id))
@@ -997,10 +959,6 @@ pub async fn invoke_plugin_action(
     if state.read_only {
         return super::read_only_response();
     }
-    // Plugin panes are hidden in CityHall (plugins are display only).
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
     let Json(body) = match body {
         Ok(body) => body,
         Err(rejection) => return rejection.into_response(),
@@ -1069,9 +1027,6 @@ pub async fn invoke_plugin_provider_call(
     if state.read_only {
         return super::read_only_response();
     }
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
     let Json(params) = match body {
         Ok(body) => body,
         Err(rejection) => return rejection.into_response(),
@@ -1118,10 +1073,6 @@ pub async fn invoke_plugin_command(
 ) -> Response {
     if state.read_only {
         return super::read_only_response();
-    }
-    // Plugin commands are not surfaced in CityHall (plugins are display only).
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
     }
     // Plugin ids contain dots, so resolve fqid against the registry rather
     // than string-splitting it.
@@ -1237,9 +1188,6 @@ pub async fn plugin_update_preview(
     principal: Option<axum::Extension<Principal>>,
     Path(id): Path<String>,
 ) -> Response {
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
     if state.read_only {
         return super::read_only_response();
     }
@@ -1362,7 +1310,7 @@ pub async fn set_plugin_enabled(
             if let Some(host) = state.plugin_host.clone() {
                 host.reconcile(&crate::plugin::registry()).await;
             }
-            list_plugins(State(state)).await
+            list_plugins().await
         }
         Ok(Err(e)) if e.is::<crate::daemon::lifecycle::TransactionBusy>() => {
             super::api_error_with_code_header(
@@ -1394,9 +1342,6 @@ pub async fn open_plugin_page_terminal(
     use plugin::page_terminal::{input_pane, open, OpenError};
     if state.read_only {
         return super::read_only_response();
-    }
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
     }
     if !authorize(principal.as_deref(), Capability::NativeInteraction) {
         return super::api_error_with_code_header(
@@ -1630,10 +1575,6 @@ pub async fn preview_plugin_install(
     if state.read_only {
         return super::read_only_response();
     }
-    // The marketplace / install flow is hidden and closed in CityHall.
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
     if let Err(resp) = source_gate(&body.source, body.dev, principal.as_deref()) {
         return resp;
     }
@@ -1741,9 +1682,6 @@ pub async fn plugin_job_status(
     Path(job_id): Path<String>,
     Query(q): Query<JobLogQuery>,
 ) -> Response {
-    if let Some(resp) = super::cityhall_block(&state) {
-        return resp;
-    }
     let Some(tracked) = state.plugin_jobs.get(&job_id) else {
         return api_error(
             StatusCode::NOT_FOUND,
@@ -2474,13 +2412,11 @@ mod tests {
             crate::server::test_support::build_test_app_state_configured(Vec::new(), |s| {
                 s.read_only = true
             });
-        let cityhall = crate::server::test_support::build_test_app_state_cityhall(Vec::new());
         for (state, peer) in [
             (normal.clone(), None),
             (normal.clone(), token),
             (normal.clone(), device),
             (read_only.clone(), owner),
-            (cityhall.clone(), owner),
         ] {
             let response = preview_plugin_install(
                 State(state.clone()),
@@ -2589,7 +2525,7 @@ mod tests {
             Some(crate::daemon::ApiErrorCode::PluginJobActive),
         );
         normal.plugin_jobs.finish(&running, Ok(()));
-        for state in [normal, read_only, cityhall] {
+        for state in [normal, read_only] {
             state.runtime.work.drain().await;
         }
     }
@@ -2599,7 +2535,6 @@ mod tests {
     async fn only_the_local_owner_may_open_a_page_terminal() {
         let _home = crate::session::test_support::isolate_app_dir();
         let normal = crate::server::test_support::build_test_app_state(Vec::new());
-        let cityhall = crate::server::test_support::build_test_app_state_cityhall(Vec::new());
         let owner = Some(Principal::LocalPeer { uid: 1000 });
         for (state, principal, status, error) in [
             (&normal, None, 403, "local_owner_required"),
@@ -2615,7 +2550,6 @@ mod tests {
                 403,
                 "local_owner_required",
             ),
-            (&cityhall, owner, 403, "cityhall_mode"),
             (&normal, owner, 404, "plugin_terminal_not_found"),
         ] {
             let response = open_plugin_page_terminal(
@@ -4068,7 +4002,7 @@ id = "voice"
         let state = crate::server::test_support::build_test_app_state(Vec::new());
         let _operation = plugin::install::begin_operation().unwrap();
         let reads = async {
-            let list = list_plugins(State(state.clone())).await;
+            let list = list_plugins().await;
             let job = plugin_job_status(
                 State(state.clone()),
                 Path("absent".into()),

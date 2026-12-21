@@ -2577,7 +2577,7 @@ async fn degraded_stream_revokes_grants_and_project_writes_while_owner_http_is_h
 #[serial]
 fn projects_home_dispatch_reads_current_policy_for_keyboard_mouse_and_auto_add() {
     use crate::tui::dialogs::test_render::{draw, find};
-    for policy in ["read-only", "cityhall", "disconnected"] {
+    for policy in ["read-only", "disconnected"] {
         for mouse in [false, true] {
             for automatic in [false, true] {
                 for remove in [false, true] {
@@ -2639,7 +2639,6 @@ fn projects_home_dispatch_reads_current_policy_for_keyboard_mouse_and_auto_add()
                     let registry = crate::session::get_app_dir().unwrap().join("projects.json");
                     let bytes = std::fs::read(&registry).ok();
                     match policy {
-                        "cityhall" => env.view.session_feed.set_cityhall_for_test(true),
                         "read-only" => env
                             .view
                             .session_feed
@@ -2677,14 +2676,7 @@ fn projects_home_dispatch_reads_current_policy_for_keyboard_mouse_and_auto_add()
                         let buffer = draw(120, 42, |frame, theme| {
                             env.view.render(frame, frame.area(), theme, None)
                         });
-                        find(
-                            &buffer,
-                            if policy == "cityhall" {
-                                "The attached runtime serves"
-                            } else {
-                                "The runtime is read-only"
-                            },
-                        );
+                        find(&buffer, "The runtime is read-only");
                         if !remove {
                             find(&buffer, "retained-base");
                         }

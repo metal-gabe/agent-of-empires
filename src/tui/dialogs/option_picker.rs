@@ -335,8 +335,7 @@ mod tests {
                 "{code:?}"
             );
         }
-        let mut group =
-            GroupPickerDialog::new(GroupByMode::Group, Some("Managed by CityHall."), true);
+        let mut group = GroupPickerDialog::new(GroupByMode::Group, reason, true);
         assert_eq!(
             group.handle_key(key(KeyCode::Char('p'))),
             DialogResult::Continue

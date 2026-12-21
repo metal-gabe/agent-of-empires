@@ -7,7 +7,6 @@ use crate::acp::event_store::ReplaySnapshot;
 use crate::acp::protocol::{
     ContextPrimerQuery, ContextPrimerResponse, FilesResponse, ReplayQuery, ReplayResponse,
 };
-use crate::server::api::sessions::cityhall_block_non_structured;
 use crate::server::api::{find_instance, instance_exists};
 
 use super::*;
@@ -33,9 +32,6 @@ pub async fn acp_files(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
-    if let Some(resp) = cityhall_block(&state) {
-        return resp;
-    }
     let Some(inst) = find_instance(&state, &id).await else {
         return session_not_found();
     };
@@ -124,9 +120,6 @@ pub async fn acp_worker_log(
     Path(id): Path<String>,
     axum::extract::Query(q): axum::extract::Query<WorkerLogQuery>,
 ) -> impl IntoResponse {
-    if let Some(resp) = cityhall_block(&state) {
-        return resp;
-    }
     if !instance_exists(&state, &id).await {
         return session_not_found();
     }
@@ -218,9 +211,6 @@ pub async fn acp_task_output(
     State(state): State<Arc<AppState>>,
     Path((id, task_id)): Path<(String, String)>,
 ) -> impl IntoResponse {
-    if let Some(resp) = cityhall_block_non_structured(&state, &id).await {
-        return resp;
-    }
     let Some(inst) = find_instance(&state, &id).await else {
         return session_not_found();
     };
@@ -340,9 +330,6 @@ pub async fn acp_context_primer(
     Path(id): Path<String>,
     axum::extract::Query(q): axum::extract::Query<ContextPrimerQuery>,
 ) -> impl IntoResponse {
-    if let Some(resp) = cityhall_block_non_structured(&state, &id).await {
-        return resp;
-    }
     let events = state.acp_event_store.replay_before(&id, q.before_seq);
     let primer = crate::acp::context_primer::build_context_primer(
         &events,
@@ -491,9 +478,6 @@ pub async fn acp_replay(
     Path(id): Path<String>,
     axum::extract::Query(q): axum::extract::Query<ReplayQuery>,
 ) -> impl IntoResponse {
-    if let Some(resp) = cityhall_block_non_structured(&state, &id).await {
-        return resp;
-    }
     let limit = q
         .limit
         .map(|l| l as usize)
@@ -655,10 +639,6 @@ pub async fn list_importable_sessions(
     State(state): State<Arc<AppState>>,
     axum::extract::Query(q): axum::extract::Query<ImportableSessionsQuery>,
 ) -> impl IntoResponse {
-    // Native session discovery exposes titles and paths outside this mode's scope.
-    if let Some(resp) = cityhall_block(&state) {
-        return resp;
-    }
     if let Some(resp) = read_only_block(&state) {
         return resp;
     }
@@ -802,39 +782,27 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn import_discovery_refuses_cityhall_and_read_only_before_listing() {
-        for cityhall in [false, true] {
-            for agent in ["claude", "codex"] {
-                let state = crate::server::test_support::build_test_app_state_configured(
-                    Vec::new(),
-                    |state| {
-                        state.cityhall_mode = cityhall;
-                        state.read_only = !cityhall;
-                    },
-                );
-                let response = list_importable_sessions(
-                    State(state),
-                    axum::extract::Query(ImportableSessionsQuery {
-                        agent: agent.into(),
-                        profile: Some("missing-profile".into()),
-                    }),
-                )
+    async fn import_discovery_refuses_read_only_before_listing() {
+        for agent in ["claude", "codex"] {
+            let state =
+                crate::server::test_support::build_test_app_state_configured(Vec::new(), |state| {
+                    state.read_only = true
+                });
+            let response = list_importable_sessions(
+                State(state),
+                axum::extract::Query(ImportableSessionsQuery {
+                    agent: agent.into(),
+                    profile: Some("missing-profile".into()),
+                }),
+            )
+            .await
+            .into_response();
+            assert_eq!(response.status(), StatusCode::FORBIDDEN);
+            let bytes = axum::body::to_bytes(response.into_body(), 1 << 16)
                 .await
-                .into_response();
-                assert_eq!(response.status(), StatusCode::FORBIDDEN);
-                let bytes = axum::body::to_bytes(response.into_body(), 1 << 16)
-                    .await
-                    .unwrap();
-                let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-                assert_eq!(
-                    body["error"],
-                    if cityhall {
-                        "cityhall_mode"
-                    } else {
-                        "read_only"
-                    },
-                );
-            }
+                .unwrap();
+            let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(body["error"], "read_only");
         }
     }
 

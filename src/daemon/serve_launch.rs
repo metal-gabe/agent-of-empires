@@ -45,11 +45,6 @@ pub struct ServeLaunch {
     #[serde(default)]
     pub allow_plaintext_remote: bool,
     pub read_only: bool,
-    /// CityHall client mode. Persisted so `--restart` and the `aoe update`
-    /// re-exec replay it; without this the mode would silently drop because it
-    /// is otherwise only carried by the `AOE_CITYHALL_MODE` env var (#7).
-    #[serde(default)]
-    pub cityhall: bool,
     pub remote: bool,
     pub tunnel_name: Option<String>,
     pub tunnel_url: Option<String>,

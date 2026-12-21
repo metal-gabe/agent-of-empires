@@ -25,15 +25,11 @@ pub struct SearchResponse {
 /// Full-text search over session conversation content (#2515), one hit per
 /// matching session, newest first. The response carries only the session id; the
 /// client resolves title and state from the list it already holds. Allowed in
-/// `--read-only` mode, closed in CityHall: conversation content is the same
-/// inspection surface as the gated pane and diff reads.
+/// `--read-only` mode.
 pub async fn search_sessions(
     State(state): State<Arc<AppState>>,
     axum::extract::Query(q): axum::extract::Query<SearchQuery>,
 ) -> axum::response::Response {
-    if let Some(resp) = crate::server::api::cityhall_block(&state) {
-        return resp;
-    }
     // Clamp like `read_output`: an unbounded `?limit=` would drive an
     // unbounded SQLite scan and JSON decode on every keystroke.
     let limit = q.limit.unwrap_or(10).clamp(1, 100);

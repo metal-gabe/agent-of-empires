@@ -408,39 +408,32 @@ async fn initialize_never_negotiates_a_version_that_needs_the_handshake() {
 }
 
 #[tokio::test]
-async fn read_only_reads_work_but_cityhall_denies_mcp() {
-    for cityhall in [false, true] {
-        let state = test_support::build_test_app_state_with_policy_configured(
-            vec![],
-            vecs(&["localhost"]),
-            Vec::new(),
-            Some(TOKEN.to_string()),
-            |state| {
-                state.mcp_config.enabled = true;
-                state.read_only = true;
-                state.cityhall_mode = cityhall;
-            },
-        );
-        let app = test_support::build_router_for_test(state);
-        let (status, message) = rpc(
-            &app,
-            Some(TOKEN),
-            json!({
-                "jsonrpc": "2.0", "id": 1, "method": "tools/call",
-                "params": {"name": "list_sessions", "arguments": {}}
-            }),
-        )
-        .await;
-        if cityhall {
-            assert_eq!(status, StatusCode::FORBIDDEN);
-        } else {
-            assert_eq!(status, StatusCode::OK);
-            assert_eq!(
-                message.unwrap()["result"]["structuredContent"]["sessions"],
-                json!([])
-            );
-        }
-    }
+async fn read_only_reads_work() {
+    let state = test_support::build_test_app_state_with_policy_configured(
+        vec![],
+        vecs(&["localhost"]),
+        Vec::new(),
+        Some(TOKEN.to_string()),
+        |state| {
+            state.mcp_config.enabled = true;
+            state.read_only = true;
+        },
+    );
+    let app = test_support::build_router_for_test(state);
+    let (status, message) = rpc(
+        &app,
+        Some(TOKEN),
+        json!({
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": "list_sessions", "arguments": {}}
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        message.unwrap()["result"]["structuredContent"]["sessions"],
+        json!([])
+    );
 }
 
 #[tokio::test]
@@ -968,7 +961,6 @@ async fn create_session_stores_a_structured_prompt_and_its_parent() {
         vecs(&["localhost"]),
         Vec::new(),
         Some(TOKEN.to_string()),
-        false,
         |state| {
             state.mcp_config.enabled = true;
             state.mcp_session_secret = Some(state_secret);
@@ -1115,7 +1107,6 @@ async fn scoped_create_session_always_makes_the_caller_the_parent() {
         vecs(&["localhost"]),
         Vec::new(),
         Some(TOKEN.to_string()),
-        false,
         |state| {
             state.mcp_config.enabled = true;
             state.mcp_session_secret = Some(state_secret);
@@ -1784,7 +1775,6 @@ async fn create_session_refuses_an_empty_prompt_before_the_create_uses_its_key()
         vecs(&["localhost"]),
         Vec::new(),
         Some(TOKEN.to_string()),
-        false,
         |state| state.mcp_config.enabled = true,
         std::convert::identity,
     );
@@ -1856,7 +1846,6 @@ async fn create_session_submits_an_omitted_views_prompt_into_the_structured_view
             vecs(&["localhost"]),
             Vec::new(),
             Some(TOKEN.to_string()),
-            false,
             |state| state.mcp_config.enabled = true,
             move |supervisor| {
                 supervisor.with_launcher(if succeeds {

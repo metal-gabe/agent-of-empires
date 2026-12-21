@@ -1312,7 +1312,7 @@ mod tests {
         write_servers(
             crate::session::get_app_dir().unwrap().join("mcp.json"),
             r#""docs": { "command": "d" },
-               "hall": { "type": "http", "url": "https://hall", "_aoe": { "managed_by": "cityhall" } }"#,
+               "hall": { "type": "http", "url": "https://hall" }"#,
         );
         write_servers(
             crate::session::get_profile_dir_path("work")

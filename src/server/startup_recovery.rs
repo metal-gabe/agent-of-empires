@@ -98,14 +98,7 @@ pub(super) fn repair_startup_profile_ownership(
 }
 
 pub(super) async fn publish_startup_identity(state: &Arc<AppState>) {
-    let instances: Vec<_> = state
-        .instances
-        .read()
-        .await
-        .iter()
-        .filter(|row| !state.cityhall_mode || row.is_structured())
-        .cloned()
-        .collect();
+    let instances: Vec<_> = state.instances.read().await.iter().cloned().collect();
     match tokio::task::spawn_blocking(move || {
         // Batch-sync instance IDs and captured session IDs to tmux hidden env
         // so that build_exclusion_set() on other AoE instances can see them.
@@ -238,7 +231,6 @@ pub(super) async fn daemon_startup_recovery_mark(
                     .map(|m| !m.pane_dead)
                     .unwrap_or(false);
                 !failed_repairs.contains(&i.id)
-                    && (!state.cityhall_mode || i.is_structured())
                     && !has_live_tmux
                     && crate::session::recovery::is_recovery_candidate(i)
             })

@@ -127,14 +127,6 @@ pub struct ServeArgs {
     #[arg(long)]
     pub read_only: bool,
 
-    /// CityHall client mode: a locked-down, composer-first dashboard for
-    /// non-technical users (structured view only; no terminal/diff/project
-    /// management). Equivalent to `AOE_CITYHALL_MODE=1`; the flag is what the
-    /// daemon replays to its restart child so the mode survives `aoe update`
-    /// and `aoe serve --restart`. See #7.
-    #[arg(long)]
-    pub cityhall: bool,
-
     /// Expose the daemon over a public HTTPS tunnel. Prefers Tailscale
     /// Funnel when `tailscale` is installed and logged in (stable
     /// `.ts.net` URL, installable PWAs survive restarts). Falls back to a
@@ -210,7 +202,7 @@ pub struct ServeArgs {
         conflicts_with_all = [
             "stop", "daemon", "foreground", "remote", "tailnet", "restart",
             "no_auth", "auth", "behind_proxy", "dangerously_allow_plaintext_remote",
-            "read_only", "cityhall", "passphrase", "passphrase_stdin", "port",
+            "read_only", "passphrase", "passphrase_stdin", "port",
             "tunnel_name", "no_tailscale", "tunnel_url", "funnel_port", "no_open",
             "allowed_host", "allowed_origin",
         ],
@@ -255,7 +247,7 @@ pub struct ServeArgs {
         conflicts_with_all = [
             "stop", "status", "daemon", "foreground", "daemon_child", "core_only", "remote", "tailnet", "rollback",
             "no_auth", "auth", "behind_proxy", "dangerously_allow_plaintext_remote",
-            "read_only", "cityhall", "passphrase", "passphrase_stdin", "port", "host",
+            "read_only", "passphrase", "passphrase_stdin", "port", "host",
             "tunnel_name", "no_tailscale", "tunnel_url", "funnel_port", "no_open",
             "allowed_host", "allowed_origin",
         ],
@@ -265,7 +257,7 @@ pub struct ServeArgs {
     /// Restore the retained managed launch, including a core replaced by the dashboard.
     #[arg(long, conflicts_with_all = [
         "stop", "status", "restart", "daemon", "foreground", "daemon_child", "core_only",
-        "remote", "tailnet", "no_auth", "auth", "behind_proxy", "read_only", "cityhall",
+        "remote", "tailnet", "no_auth", "auth", "behind_proxy", "read_only",
         "passphrase", "passphrase_stdin", "port", "host", "tunnel_name", "no_tailscale",
         "tunnel_url", "funnel_port", "no_open", "allowed_host", "allowed_origin",
     ])]
@@ -274,10 +266,6 @@ pub struct ServeArgs {
     /// `AOE_SERVE_PASSPHRASE`, held by [`ServeArgs::take_env_secrets`].
     #[arg(skip)]
     env_passphrase: Option<String>,
-
-    /// [`BUNDLE_TOKEN_ENV`], held by [`ServeArgs::take_env_secrets`].
-    #[arg(skip)]
-    bundle_token: Option<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -298,7 +286,6 @@ impl ServeArgs {
             return;
         }
         self.env_passphrase = std::env::var(PASSPHRASE_ENV).ok();
-        self.bundle_token = std::env::var(BUNDLE_TOKEN_ENV).ok();
         for name in SECRET_ENV {
             // SAFETY: forwarded to the caller.
             unsafe { std::env::remove_var(name) };
@@ -365,7 +352,6 @@ impl ServeArgs {
             })?;
             self.resolve_funnel_port()?;
         }
-        self.cityhall = self.cityhall || std::env::var_os("AOE_CITYHALL_MODE").is_some();
         Ok(())
     }
 
@@ -754,7 +740,6 @@ fn to_serve_args(launch: &ServeLaunch, passphrase: Option<String>) -> ServeArgs 
         behind_proxy: launch.behind_proxy,
         dangerously_allow_plaintext_remote: launch.allow_plaintext_remote,
         read_only: launch.read_only,
-        cityhall: launch.cityhall,
         remote: launch.remote,
         tunnel_name: launch.tunnel_name.clone(),
         no_tailscale: launch.no_tailscale,
@@ -775,7 +760,6 @@ fn to_serve_args(launch: &ServeLaunch, passphrase: Option<String>) -> ServeArgs 
         allowed_host: launch.allowed_host.clone(),
         allowed_origin: launch.allowed_origin.clone(),
         env_passphrase: None,
-        bundle_token: None,
     }
 }
 
@@ -1409,13 +1393,6 @@ pub async fn run(profile: &str, mut args: ServeArgs, startup: Option<ServeStartu
             eprintln!();
             tracing::info!(target: "serve", "{msg}");
         }
-        if std::env::var_os("AOE_CITYHALL_MODE").is_some() {
-            eprintln!("  CityHall client mode is ON: dashboard is locked to a");
-            eprintln!("  composer + structured-view end-user client. Requires an");
-            eprintln!("  ACP-capable default agent; session creation is rejected");
-            eprintln!("  otherwise.");
-            eprintln!();
-        }
         eprintln!("==========================================================");
         eprintln!();
     }
@@ -1459,8 +1436,6 @@ pub async fn run(profile: &str, mut args: ServeArgs, startup: Option<ServeStartu
     let _serve_lock = serve_lock;
 
     let _lifetime = transaction.lifetime()?;
-    apply_cityhall_bundle(args.bundle_token.take()).await?;
-    // After the bundle, which can name the tmux server: the first tmux command settles it.
     clear_tmux_secrets().await;
 
     tracing::info!(
@@ -1518,11 +1493,6 @@ pub async fn run(profile: &str, mut args: ServeArgs, startup: Option<ServeStartu
     result
 }
 
-/// URL a CityHall-hosted workspace fetches its config bundle from. Unset means
-/// this install is not CityHall-managed and the fetch is skipped entirely.
-const BUNDLE_URL_ENV: &str = "AOE_CITYHALL_BUNDLE_URL";
-/// Bearer token for [`BUNDLE_URL_ENV`]. CityHall issues one per workspace.
-const BUNDLE_TOKEN_ENV: &str = "AOE_CITYHALL_BUNDLE_TOKEN";
 const PASSPHRASE_ENV: &str = "AOE_SERVE_PASSPHRASE";
 
 /// A tmux server that outlived an older Daemon still hands [`SECRET_ENV`] to new panes.
@@ -1539,104 +1509,6 @@ async fn clear_tmux_secrets() {
          new sessions can read them until that server restarts.",
         SECRET_ENV.join(", ")
     );
-}
-
-/// The bundle is small and the workspace cannot serve until it lands, so a short
-/// ceiling is better than a slow start behind an unresponsive CityHall.
-const BUNDLE_FETCH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
-
-/// Fetch and apply the CityHall config bundle when this install is pointed at
-/// one. See `crate::session::cityhall_bundle`.
-///
-/// Failure is deliberately asymmetric:
-///
-/// - **No cached bundle** means this is a first boot. Continuing would leave the
-///   user in a workspace with default settings and no projects, which is the
-///   exact confusion the bundle exists to remove, so the boot fails loudly and
-///   CityHall surfaces it as a workspace that would not start.
-/// - **A cached bundle exists**, meaning a bundle was applied before, even if
-///   some projects failed to clone. A transient CityHall outage must not brick
-///   the workspace, so this warns and serves with what is on disk.
-///
-/// A bundle that arrives but is malformed or carries an unknown settings key is
-/// fatal either way: that is an admin error, and swallowing it would leave the
-/// admin believing a broken document had been applied.
-async fn apply_cityhall_bundle(token: Option<String>) -> Result<()> {
-    use crate::session::cityhall_bundle::{self, CityHallBundle};
-
-    let Some(url) = std::env::var(BUNDLE_URL_ENV)
-        .ok()
-        .map(|u| u.trim().to_string())
-        .filter(|u| !u.is_empty())
-    else {
-        return Ok(());
-    };
-    let token = token.unwrap_or_default();
-    let cache = cityhall_bundle::cache_path()?;
-
-    let raw = match fetch_cityhall_bundle(&url, &token).await {
-        Ok(raw) => raw,
-        Err(e) if cache.exists() => {
-            tracing::warn!(
-                target: "serve.cityhall",
-                error = %e,
-                "could not refresh the CityHall config bundle; serving the cached configuration"
-            );
-            return Ok(());
-        }
-        Err(e) => {
-            return Err(e.context(
-                "fetching the CityHall config bundle. The workspace has no cached configuration, so it cannot start.",
-            ))
-        }
-    };
-
-    let bundle = CityHallBundle::from_toml(&raw)
-        .map_err(|_| anyhow::anyhow!("Invalid CityHall config bundle"))?;
-    let report = cityhall_bundle::apply(&bundle)?;
-    tracing::info!(
-        target: "serve.cityhall",
-        settings = report.settings_applied,
-        cloned = ?report.cloned,
-        registered = ?report.registered,
-        preserved = ?report.preserved,
-        mcp_servers = ?report.mcp_servers,
-        "applied the CityHall config bundle"
-    );
-    for failure in &report.failures {
-        tracing::warn!(target: "serve.cityhall", "{failure}");
-    }
-
-    // Soft failures stay in the report; the cache only marks that an apply completed.
-    // Owner-only: it holds the git token and MCP headers.
-    if let Err(e) = cityhall_bundle::write_owner_only(&cache, &raw) {
-        tracing::warn!(target: "serve.cityhall", error = %e, "could not cache the bundle");
-    }
-    Ok(())
-}
-
-async fn fetch_cityhall_bundle(url: &str, token: &str) -> Result<String> {
-    use crate::daemon::{self, ApiErrorCode, DaemonClientError};
-    let url = daemon::native_url(url)?;
-    let authorization = daemon::authorization_header((!token.is_empty()).then_some(token))?;
-    let client = daemon::native_http_client(&url, authorization.is_some())?;
-    let mut request = client.get(url).timeout(BUNDLE_FETCH_TIMEOUT);
-    if let Some(authorization) = authorization {
-        request = request.header(reqwest::header::AUTHORIZATION, authorization);
-    }
-    let request = request.build().map_err(|_| DaemonClientError::Transport)?;
-    let response = daemon::transport::execute(&client, request).await?;
-    let status = response.status();
-    if !status.is_success() {
-        return Err(DaemonClientError::Status {
-            status,
-            code: ApiErrorCode::from_headers(status, response.headers(), false),
-            body: String::new(),
-            truncated: false,
-        }
-        .into());
-    }
-    Ok(daemon::decode_text(response).await?)
 }
 
 /// `None` selects read acquisition; `Some` preserves native profile admission.
@@ -1868,9 +1740,6 @@ fn daemon_child_args(args: &ServeArgs, profile: &str) -> Vec<String> {
     if args.read_only {
         push(&["--read-only"]);
     }
-    if args.cityhall {
-        push(&["--cityhall"]);
-    }
     if args.remote {
         push(&["--remote"]);
     }
@@ -1934,8 +1803,7 @@ async fn start_daemon(
     let instance_id = uuid::Uuid::new_v4().to_string();
     let mut cmd = Command::new(exe);
     cmd.env(SERVE_INSTANCE_ENV, &instance_id);
-    cmd.env_remove("AOE_CITYHALL_MODE")
-        .env_remove("AOE_SERVE_PASSPHRASE");
+    cmd.env_remove("AOE_SERVE_PASSPHRASE");
     cmd.args(daemon_child_args(args, profile));
     if let Some(ref passphrase) = args.passphrase {
         // Pass via env var to avoid exposing the passphrase in the process list
@@ -2010,7 +1878,6 @@ async fn start_daemon(
         behind_proxy: args.behind_proxy,
         allow_plaintext_remote: args.dangerously_allow_plaintext_remote,
         read_only: args.read_only,
-        cityhall: args.cityhall,
         remote: args.remote,
         tunnel_name: args.tunnel_name.clone(),
         tunnel_url: args.tunnel_url.clone(),
@@ -2900,7 +2767,7 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn only_a_hosting_process_takes_the_secrets_out_of_the_environment() {
-        use super::{BUNDLE_TOKEN_ENV, PASSPHRASE_ENV, SECRET_ENV};
+        use super::{PASSPHRASE_ENV, SECRET_ENV};
         use clap::Parser;
         let parse = |argv: &[&str]| match crate::cli::Cli::try_parse_from(
             ["aoe", "serve"].iter().chain(argv),
@@ -2934,8 +2801,7 @@ mod tests {
         ] {
             let _env =
                 crate::session::test_support::EnvGuard::set(&SECRET_ENV.map(|n| (n, "unused")))
-                    .and_set(PASSPHRASE_ENV, "from-env")
-                    .and_set(BUNDLE_TOKEN_ENV, "bundle");
+                    .and_set(PASSPHRASE_ENV, "from-env");
             let mut args = parse(argv);
             let from_argv = args.passphrase.is_some();
             // SAFETY: serial, and nextest runs each test in its own process.
@@ -2943,7 +2809,6 @@ mod tests {
             for name in SECRET_ENV {
                 assert!(std::env::var_os(name).is_none(), "{argv:?} kept {name}");
             }
-            assert_eq!(args.bundle_token.as_deref(), Some("bundle"), "{argv:?}");
             assert_eq!(
                 args.take_cli_secrets_from(&b""[..]).unwrap(),
                 from_argv,
@@ -3202,84 +3067,6 @@ mod tests {
                 assert!(elapsed < grace, "{elapsed:?}");
             }
         }
-    }
-
-    #[tokio::test]
-    async fn cityhall_refusal_cannot_reflect_the_bearer_into_errors() {
-        use tokio::io::{AsyncReadExt, AsyncWriteExt};
-        let token = "cityhall-secret-for-reflection";
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let address = listener.local_addr().unwrap();
-        let server = tokio::spawn(async move {
-            let (mut stream, _) = listener.accept().await.unwrap();
-            let mut request = [0; 4096];
-            let read = stream.read(&mut request).await.unwrap();
-            assert!(read > 0, "the client must send its request");
-            stream.write_all(format!("HTTP/1.1 403 Forbidden\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{token}", token.len()).as_bytes()).await.unwrap();
-        });
-        let error = fetch_cityhall_bundle(&format!("http://{address}/api/cityhall/bundle"), token)
-            .await
-            .unwrap_err();
-        server.await.unwrap();
-        assert!(!format!("{error:#} {error:?}").contains(token));
-        assert!(
-            matches!(error.downcast_ref::<crate::daemon::DaemonClientError>(),
-            Some(crate::daemon::DaemonClientError::Status { status, .. }) if *status == reqwest::StatusCode::FORBIDDEN)
-        );
-    }
-
-    #[tokio::test]
-    #[serial_test::serial]
-    async fn cityhall_cache_survives_a_failed_project_clone_and_an_outage() {
-        use tokio::io::{AsyncReadExt, AsyncWriteExt};
-        let _home = crate::session::test_support::isolate_app_dir();
-        let cache = crate::session::cityhall_bundle::cache_path().unwrap();
-
-        // No cache and no server: a first boot must fail.
-        let down = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let down_url = format!("http://{}/bundle", down.local_addr().unwrap());
-        drop(down);
-        let _env = crate::session::test_support::EnvGuard::set(&[(BUNDLE_URL_ENV, down_url)]);
-        assert!(apply_cityhall_bundle(None).await.is_err());
-        assert!(!cache.exists());
-
-        // Boot 1: the bundle applies but its project cannot be cloned.
-        let missing = _home.path().join("no-such-remote");
-        let body = format!(
-            "schema_version = 1\n[[projects]]\nname = \"p\"\nremote = \"{}\"\n",
-            missing.display()
-        );
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}/bundle", listener.local_addr().unwrap());
-        let served = body.clone();
-        let server = tokio::spawn(async move {
-            let (mut stream, _) = listener.accept().await.unwrap();
-            let mut request = [0; 4096];
-            assert!(stream.read(&mut request).await.unwrap() > 0);
-            let head = format!(
-                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{served}",
-                served.len()
-            );
-            stream.write_all(head.as_bytes()).await.unwrap();
-        });
-        let boot1 = crate::session::test_support::EnvGuard::set(&[(BUNDLE_URL_ENV, url)]);
-        apply_cityhall_bundle(None).await.unwrap();
-        server.await.unwrap();
-        assert!(!crate::session::get_app_dir()
-            .unwrap()
-            .join("repos/p")
-            .exists());
-        assert_eq!(std::fs::read_to_string(&cache).unwrap(), body);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mode = std::fs::metadata(&cache).unwrap().permissions().mode();
-            assert_eq!(mode & 0o777, 0o600);
-        }
-
-        // Boot 2: the service is down, the cache lets the workspace start.
-        drop(boot1);
-        apply_cityhall_bundle(None).await.unwrap();
     }
 
     #[test]
@@ -3651,7 +3438,6 @@ mod tests {
             behind_proxy: true,
             allow_plaintext_remote: true,
             read_only: true,
-            cityhall: true,
             remote: false,
             tunnel_name: Some("named".to_string()),
             tunnel_url: Some("aoe.example.com".to_string()),
@@ -4049,7 +3835,7 @@ mod tests {
             ]),
         );
         for args in [&local, &tunnel] {
-            assert!(args.read_only && args.behind_proxy && args.cityhall);
+            assert!(args.read_only && args.behind_proxy);
             assert!(args.dangerously_allow_plaintext_remote);
             assert_eq!(args.allowed_host, recorded.allowed_host);
             assert_eq!(args.allowed_origin, recorded.allowed_origin);
@@ -4737,7 +4523,6 @@ mod tests {
             behind_proxy: false,
             allow_plaintext_remote: false,
             read_only: false,
-            cityhall: false,
             remote: false,
             tunnel_name: None,
             tunnel_url: None,

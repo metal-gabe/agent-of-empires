@@ -231,7 +231,7 @@ impl NativeRuntime {
         let mutations = !state.read_only && *health == RuntimeHealth::Healthy;
         RuntimeCapabilities {
             mutations,
-            native_interaction: mutations && !state.cityhall_mode && self.tmux_socket.is_some(),
+            native_interaction: mutations && self.tmux_socket.is_some(),
         }
     }
 
@@ -510,7 +510,6 @@ impl NativeRuntime {
             local_owner,
             profiles,
             read_only: state.read_only,
-            cityhall_mode: state.cityhall_mode,
             health: snapshot.contents.health.clone(),
             interaction_capabilities,
             owner_diagnostics: if owner_detail && snapshot.contents.health != RuntimeHealth::Healthy
