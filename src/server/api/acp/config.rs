@@ -18,14 +18,6 @@ pub struct SetConfigOptionRequest {
     pub value: String,
 }
 
-/// Tally plan-mode adoption. `"plan"` is the plan value on both the mode and
-/// the config-option channel, and no other category uses it.
-fn count_plan_mode(state: &AppState, value: &str) {
-    if value == "plan" {
-        crate::telemetry::consent::bump(&state.telemetry_structured.plan_mode_seen);
-    }
-}
-
 pub async fn acp_set_mode(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
@@ -56,7 +48,6 @@ pub async fn acp_set_mode(
                 mode_id = %req.mode_id,
                 "mode set"
             );
-            count_plan_mode(&state, &req.mode_id);
             StatusCode::ACCEPTED.into_response()
         }
         Err(e) => supervisor_error_response("set_mode failed", &e),
@@ -282,7 +273,6 @@ pub async fn acp_set_config_option(
         value = %req.value,
         "config option set"
     );
-    count_plan_mode(&state, &req.value);
     StatusCode::ACCEPTED.into_response()
 }
 

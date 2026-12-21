@@ -9,7 +9,6 @@ Scanned: tracked files under src/, web/src/, docker/ and acp-worker/.
 
 Allowlist (the only places Claude may stay):
   - src/migrations/                  immutable migrations rewrite persisted Claude data
-  - src/telemetry/sanitize.rs        model-family bucket for Anthropic model names
   - CHANGELOG.md                     outside the scanned trees, listed for completeness
 
 CI wires this in disabled form until the removal work (C25 to C29) has landed on
@@ -30,7 +29,6 @@ SCANNED = ("src/", "web/src/", "docker/", "acp-worker/")
 
 ALLOWLIST = (
     "src/migrations/",
-    "src/telemetry/sanitize.rs",
     "CHANGELOG.md",
 )
 
@@ -63,8 +61,6 @@ def self_test():
         ("docker/Dockerfile", True),
         ("acp-worker/adapters/package.json", True),
         ("src/migrations/v012_acp_rename.rs", False),
-        ("src/telemetry/sanitize.rs", False),
-        ("src/telemetry/mod.rs", True),
         ("CHANGELOG.md", False),
         ("docs/claude.md", False),
         ("tests/e2e/harness.rs", False),

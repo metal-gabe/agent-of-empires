@@ -44,7 +44,6 @@ impl SettingsCategory {
     pub const TRASH: Self = Self("trash");
     pub const TUI_KEYS_AND_LIVE_SEND: Self = Self("tui-keys-and-live-send");
     pub const UPDATES: Self = Self("updates");
-    pub const USAGE_DATA: Self = Self("usage-data");
     pub const WEB_TERMINAL: Self = Self("web-terminal");
     pub const WORKTREES: Self = Self("worktrees");
 

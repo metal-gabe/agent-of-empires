@@ -28,7 +28,6 @@ mod session_feed;
 pub mod settings;
 pub(crate) mod structured_view;
 mod suggestions;
-mod telemetry;
 mod worker;
 
 pub(crate) use crate::theme as styles;
@@ -345,12 +344,6 @@ pub async fn run(profile: &str, startup_warning: Option<String>) -> Result<()> {
     // `_terminal_guard` restores the terminal on drop.
     drop(terminal);
     drop(_terminal_guard);
-    if telemetry::consent_in_flight() {
-        eprintln!("Waiting for the Daemon to save the telemetry setting…");
-    }
-    if let Some(message) = telemetry::finish_pending_consent().await {
-        eprintln!("{message}");
-    }
     if let (Ok(()), Some(handoff)) = (&result, browser_handoff) {
         first_run::hand_off_to_browser(profile, handoff).await;
     }

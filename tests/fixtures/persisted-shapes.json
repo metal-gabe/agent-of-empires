@@ -1,5 +1,5 @@
 {
-  "current_version": 86,
+  "current_version": 900,
   "types": {
     "AppStateConfig": {
       "archived_section_collapsed": "boolean",
@@ -9,7 +9,6 @@
       "group_by": "string",
       "has_acknowledged_agent_hooks": "boolean",
       "has_acknowledged_volume_ignores_globs": "boolean",
-      "has_responded_to_telemetry": "boolean",
       "has_seen_custom_instruction_warning": "boolean",
       "has_seen_non_git_project_warning": "boolean",
       "has_seen_welcome": "boolean",
@@ -344,9 +343,6 @@
         "slice": "string",
         "survive_daemon_restart": "boolean",
         "tasks_max": "number"
-      },
-      "telemetry": {
-        "enabled": "boolean"
       },
       "theme": {
         "color_mode": "string",

@@ -438,12 +438,6 @@ pub(super) const CITYHALL_MUTATION_ALLOW: &[(&str, &str)] = &[
     ("POST", "/api/plugins/{id}/settings/options/resolve"),
     // Lets a page frame load authenticate; grants nothing beyond rendering it.
     ("POST", "/api/plugins/{id}/pages/{page_id}/ticket"),
-    // Telemetry consent (its own surface, still prompted).
-    ("POST", "/api/telemetry/consent"),
-    ("POST", "/api/telemetry/reset-id"),
-    ("POST", "/api/telemetry/seen"),
-    ("POST", "/api/telemetry/feature-use"),
-    ("POST", "/api/telemetry/structured-interaction"),
     // Ephemeral foreground-presence heartbeat. Does not mutate user data.
     ("POST", "/api/presence"),
     // Per-device UI preferences / client log.
@@ -2092,11 +2086,6 @@ mod tests {
         ("POST", "/api/suggestions/start", Elevation::NotElevated, "{}"),
         ("POST", "/api/suggestions/start-batch", Elevation::NotElevated, "{}"),
         ("POST", "/api/suggestions/undismiss", Elevation::NotElevated, "{}"),
-        ("POST", "/api/telemetry/consent", Elevation::NotElevated, "{}"),
-        ("POST", "/api/telemetry/feature-use", Elevation::NotElevated, "{}"),
-        ("POST", "/api/telemetry/reset-id", Elevation::NotElevated, "{}"),
-        ("POST", "/api/telemetry/seen", Elevation::NotElevated, "{}"),
-        ("POST", "/api/telemetry/structured-interaction", Elevation::NotElevated, "{}"),
         ("PATCH", "/api/theme", Elevation::NotElevated, "{}"),
         ("POST", "/api/tips/show", Elevation::NotElevated, "{}"),
         ("PUT", "/api/workspace-ordering", Elevation::NotElevated, "{}"),

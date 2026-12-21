@@ -492,9 +492,7 @@ pub(super) async fn acp_event_listener(state: Arc<AppState>) {
         }
 
         // Retract resolved approvals on every device.
-        if let crate::acp::state::Event::ApprovalResolved { nonce, decision } = frame.event.as_ref()
-        {
-            record_approval_decision(&state, *decision);
+        if let crate::acp::state::Event::ApprovalResolved { nonce, .. } = frame.event.as_ref() {
             let state_for_push = state.clone();
             let session_id = frame.session_id.clone();
             let nonce = nonce.0.clone();
@@ -1288,28 +1286,6 @@ async fn persist_assigned_observation(
         Err(error) => tracing::warn!(target: "acp.event_listener",
             session = %frame.session_id, "spawn_blocking join error during acp_session_id save: {error}"),
     }
-}
-
-/// Tally a resolved approval for the opt-in telemetry snapshot.
-///
-/// Counted here rather than at the HTTP endpoint because only the
-/// permission handler knows which option the user's answer resolved to:
-/// an answered option list posts an allow-shaped decision whatever the
-/// option means, and a stale option id cancels instead of resolving.
-/// This event carries the decision that actually reached the agent.
-///
-/// `Cancelled` is not a user decision (the daemon-restart sweep and the
-/// stale-option path both emit it), so it counts as nothing; it is
-/// matched explicitly so a new variant is a compile error here.
-fn record_approval_decision(state: &AppState, decision: crate::acp::approvals::ApprovalDecision) {
-    use crate::acp::approvals::ApprovalDecision;
-    let counter = match decision {
-        ApprovalDecision::Allow => &state.telemetry_structured.approvals_allow,
-        ApprovalDecision::AllowAlways => &state.telemetry_structured.approvals_allow_always,
-        ApprovalDecision::Deny => &state.telemetry_structured.approvals_deny,
-        ApprovalDecision::Cancelled => return,
-    };
-    crate::telemetry::consent::bump(counter);
 }
 
 /// Seed each structured session's `Instance.status` from its event log at

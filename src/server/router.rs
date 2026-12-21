@@ -712,26 +712,6 @@ pub(super) fn build_router(state: Arc<AppState>) -> Router {
                 ))
                 .layer(read_only.clone()),
         )
-        // Telemetry consent (browser manages opt-in via the daemon; it never
-        // posts to the telemetry backend directly).
-        .route("/api/telemetry/status", get(api::get_telemetry_status))
-        .route(
-            "/api/telemetry/consent",
-            post(api::set_telemetry_consent).layer(read_only.clone()),
-        )
-        .route("/api/telemetry/reset-id", post(api::reset_telemetry_id))
-        .route(
-            "/api/telemetry/seen",
-            post(api::post_telemetry_seen).layer(read_only.clone()),
-        )
-        .route(
-            "/api/telemetry/feature-use",
-            post(api::post_telemetry_feature_use).layer(read_only.clone()),
-        )
-        .route(
-            "/api/telemetry/structured-interaction",
-            post(api::post_telemetry_structured_interaction).layer(read_only.clone()),
-        )
         // Terminal WebSockets (capture-streaming live view; the agent pane and
         // the paired host/container shells). The xterm PTY relay was removed.
         .route("/sessions/{id}/live-ws", get(live_ws::live_terminal_ws))

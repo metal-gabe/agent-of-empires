@@ -98,6 +98,7 @@ mod v083_acp_waits;
 mod v084_fixed_session_opening;
 mod v085_runtime_filter_core_target;
 mod v086_retire_bundled_acp_agent;
+mod v900_remove_telemetry;
 
 /// Fixtures shared by migrations that rewrite agent hook files.
 #[cfg(test)]
@@ -132,7 +133,7 @@ use anyhow::{Context, Result};
 use std::fs;
 use tracing::{debug, info};
 
-const CURRENT_VERSION: u32 = 86;
+const CURRENT_VERSION: u32 = 900;
 const VERSION_FILE: &str = ".schema_version";
 
 /// Version, log name, and the one-time transformation to run.
@@ -405,12 +406,12 @@ const MIGRATIONS: &[Migration] = &[
         "retire_bundled_acp_agent",
         v086_retire_bundled_acp_agent::run,
     ),
+    (900, "remove_telemetry", v900_remove_telemetry::run),
 ];
 
 /// The data-schema version this build targets, i.e. the version every install
 /// converges to after a successful startup (migration failures abort boot, so a
-/// running install is always at this version). Surfaced in telemetry as a coarse
-/// version-health signal; see `crate::telemetry`.
+/// running install is always at this version).
 pub fn current_schema_version() -> u32 {
     CURRENT_VERSION
 }

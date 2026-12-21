@@ -1038,9 +1038,6 @@ pub(crate) async fn spawn_structured_session(
             };
             let response_instance = instance.clone();
 
-            // Count the create for the opt-in telemetry trend counter.
-            crate::telemetry::consent::bump(&service.telemetry_session_creates);
-
             if let Some((
                 id,
                 tool,

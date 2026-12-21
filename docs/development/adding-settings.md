@@ -62,7 +62,6 @@ Existing examples: `theme-name` (dynamic select plus repaint), `sound-volume` (a
 - **`keybinds`** is a root-level action-to-keys map, read by the TUI only and shown on a read-only TUI keys & live-send page built from `src/tui/home/keybinds.rs`, so it is `config.toml` only.
 - **`mcp.toggles`** is a server-key-to-bool map with its own per-layer surfaces (global, Profile, Project, Session), so it has no `SettingsSection`. A profile's `[mcp.toggles]` merges per key over the global table.
 - **`diff`** is schema-backed for the TUI, but the web Layout page's diff controls are intentionally client-local.
-- **`telemetry`** is in the schema, but the web toggle uses a dedicated consent endpoint that records "has responded" and honors `DO_NOT_TRACK`.
 - **`app_state`** is global-only runtime bookkeeping persisted to `state.toml` (see the [configuration reference](../guides/configuration.md#file-locations)). Read and write it through `update_app_state` / `AppStateConfig::load`, never `update_config`, which writes `config.toml` and strips `app_state` on save. Before adding a field shaped like this, reconsider whether it is a setting at all.
 
 A plugin declares its own settings in its `aoe-plugin.toml` instead, and the host turns each into a virtual `plugin:<id>` schema section that renders and validates through the same path.

@@ -345,13 +345,6 @@ async fn run(
         run_startup_migrations(command_name, is_daemon_child, None).await?;
     }
 
-    // Skipped for the detached daemon child so a background `aoe serve` counts once.
-    if !is_daemon_child {
-        if let Some(name) = command_name {
-            agent_of_empires::telemetry::track_cli_command(name).await;
-        }
-    }
-
     // No app data or migrations needed; these work in read-only environments such as Nix builds.
     match cli.command {
         Some(Commands::Completion { shell }) => {
@@ -498,9 +491,6 @@ async fn run(
         Some(Commands::Worktree { command }) => cli::worktree::run(&profile, command).await,
         Some(Commands::Skill { command }) => cli::skill::run(command).await,
         Some(Commands::Cityhall { command }) => cli::cityhall::run(command).await,
-        Some(Commands::Telemetry { command }) => {
-            return exit_zero(cli::telemetry::run(command).await)
-        }
         Some(Commands::Serve(args)) => cli::serve::run(&profile, args, serve_lock).await,
         Some(Commands::Url(args)) => cli::url::run(args),
         Some(Commands::Sandbox { command }) => cli::sandbox::run(&profile, command).await,

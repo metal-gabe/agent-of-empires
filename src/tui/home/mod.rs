@@ -472,10 +472,6 @@ pub struct HomeView {
     pub(super) dashboard_launch: Option<super::dialogs::DashboardLaunch>,
     pub(super) dashboard_stop: Option<super::dialogs::DashboardStop>,
     pub(super) update_confirm_dialog: Option<UpdateConfirmDialog>,
-    /// The one-line usage-count question on Home, answered with `+` or `-`.
-    pub(super) telemetry_ask: bool,
-    /// Click targets on that line: `true` shares, `false` declines.
-    pub(super) telemetry_ask_targets: Vec<(bool, Rect)>,
     /// Pending setting notices the schema can describe, oldest first; the first one shows.
     pub(super) setting_notices: Vec<crate::session::config::SettingNotice>,
     /// Click target of `dismiss` on that line while it is drawn.

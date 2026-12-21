@@ -971,18 +971,6 @@ impl HomeView {
                 .is_some()
     }
 
-    /// Click on the usage-count line's `+ share` or `- no`, answering it like the key.
-    pub fn handle_telemetry_ask_click(&mut self, col: u16, row: u16) -> bool {
-        if self.has_non_live_send_overlay() {
-            return false;
-        }
-        let Some(opt_in) = crate::tui::dialogs::hit(&self.telemetry_ask_targets, col, row) else {
-            return false;
-        };
-        self.answer_telemetry_ask(opt_in);
-        true
-    }
-
     pub fn handle_setting_notice_click(&mut self, col: u16, row: u16) -> bool {
         if self.has_non_live_send_overlay() {
             return false;
@@ -2631,7 +2619,6 @@ impl HomeView {
                 }
                 SettingsAction::Close => {
                     self.settings_view = None;
-                    self.drop_telemetry_ask_if_answered();
                     // Refresh config-dependent state in case settings changed
                     self.refresh_from_config(crate::tui::home::ConfigRefreshOrigin::Interactive);
                     // Reload the theme from the global config (theme is a global
@@ -3620,18 +3607,6 @@ impl HomeView {
                     }
                 }
             }
-            // After the registry, so a user binding on `+` or `-` still wins. Only a
-            // question on screen takes an answer.
-            KeyCode::Char(c @ ('+' | '-'))
-                if self.telemetry_ask
-                    && !self.telemetry_ask_targets.is_empty()
-                    && !self.home_takes_char(c)
-                    && !key
-                        .modifiers
-                        .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) =>
-            {
-                self.answer_telemetry_ask(c == '+');
-            }
             // After the registry, so a user binding on `.` still wins. Only a line on
             // screen takes the key.
             KeyCode::Char('.')
@@ -3783,9 +3758,6 @@ impl HomeView {
             )
         {
             return None;
-        }
-        if let Some(feature) = id.feature_use() {
-            crate::tui::telemetry::report_feature_use(feature);
         }
         match id {
             ActionId::Quit => return Some(Action::Quit),
@@ -4861,9 +4833,6 @@ impl HomeView {
     }
 
     fn open_command_palette(&mut self) {
-        crate::tui::telemetry::report_feature_use(
-            crate::telemetry::feature_use::FeatureUse::CommandPalette,
-        );
         let mut entries: Vec<PaletteCommand> = builtin_commands(self.strict_hotkeys);
 
         // Quit lives in the registry but is excluded from `builtin_commands` (no palette
@@ -5268,9 +5237,7 @@ impl HomeView {
     }
 
     pub(super) fn apply_sort_order(&mut self, new_order: SortOrder) {
-        if new_order != self.sort_order {
-            crate::tui::telemetry::report_feature_use(new_order.into());
-        } else {
+        if new_order == self.sort_order {
             self.sort_changes += 1;
         }
         self.show_sidebar_view(self.group_by, new_order);
@@ -5281,7 +5248,6 @@ impl HomeView {
     }
 
     pub(super) fn apply_group_by(&mut self, new_mode: GroupByMode) {
-        crate::tui::telemetry::report_feature_use(new_mode.into());
         self.show_sidebar_view(new_mode, self.sort_order);
         let _ = self.save_sidebar_view(crate::daemon::SidebarViewPatch {
             group_by: Some(new_mode),
@@ -6118,9 +6084,6 @@ impl HomeView {
             self.flash_status("Still creating this session; it has no runtime yet");
             return;
         }
-        if let Some(feature) = action.feature_use() {
-            crate::tui::telemetry::report_feature_use(feature);
-        }
         match action {
             ContextMenuAction::Rename => self.open_rename_for_selected(),
             ContextMenuAction::Delete => self.open_delete_for_selected(),
@@ -6272,7 +6235,6 @@ impl HomeView {
     /// and the badge. Always opens, even with nothing eligible, so an explicit "Show tips"
     /// gives an empty state rather than silence.
     pub(super) fn open_tips_dialog(&mut self) {
-        crate::tui::telemetry::report_feature_use(crate::telemetry::feature_use::FeatureUse::Tips);
         let config = load_config().ok().flatten().unwrap_or_default();
         let signals = self.tip_signals(&config);
         let eligible = crate::tips::eligible(crate::tips::TipSurface::Tui, &signals);

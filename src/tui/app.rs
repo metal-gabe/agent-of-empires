@@ -505,10 +505,6 @@ impl App {
                 self.home
                     .show_changelog(app_state.last_seen_version.clone());
             }
-            // A line on Home, not a dialog, so it can sit under the changelog.
-            if !app_state.has_responded_to_telemetry && !crate::telemetry::do_not_track() {
-                self.home.ask_telemetry();
-            }
             self.home
                 .show_setting_notices(app_state.setting_notices.clone());
         }
@@ -612,7 +608,6 @@ impl App {
             || self.home.handle_sidebar_collapse_click(col, row)
             || self.home.handle_diagnostics_click(col, row)
             || self.home.handle_suggestions_pane_click(col, row)
-            || self.home.handle_telemetry_ask_click(col, row)
             || self.home.handle_setting_notice_click(col, row)
     }
 
@@ -838,11 +833,6 @@ impl App {
         self.home.active_tui_count = crate::session::count_active_tuis(PRESENCE_FRESH_WINDOW);
         self.home.request_serve_probe();
 
-        // Telemetry is opt-in; sends are detached and swallow errors.
-        let telemetry_seen_interval = crate::telemetry::snapshot_interval();
-        crate::telemetry::spawn_process_start(crate::telemetry::Surface::Tui);
-        crate::tui::telemetry::report_seen();
-        let mut last_telemetry_seen = std::time::Instant::now();
         // Previous iteration's deadline; a `continue` path can skip its repaint.
         let mut unpainted_deadline: Option<std::time::Instant> = None;
 
@@ -1587,28 +1577,6 @@ impl App {
             if last_heartbeat.elapsed() >= HEARTBEAT_INTERVAL {
                 crate::session::write_tui_heartbeat();
                 last_heartbeat = std::time::Instant::now();
-            }
-
-            match crate::tui::telemetry::take_consent_outcome() {
-                Some(crate::tui::telemetry::ConsentOutcome::Saved) => {
-                    if let Some(view) = self.home.settings_view.as_mut() {
-                        view.consent_saved();
-                    }
-                    needs_full_refresh = true;
-                }
-                Some(crate::tui::telemetry::ConsentOutcome::NotSaved(failure)) => {
-                    if let Some(view) = self.home.settings_view.as_mut() {
-                        view.consent_not_saved(failure.clone());
-                    }
-                    self.set_status(failure);
-                    needs_full_refresh = true;
-                }
-                None => {}
-            }
-
-            if last_telemetry_seen.elapsed() >= telemetry_seen_interval {
-                last_telemetry_seen = std::time::Instant::now();
-                crate::tui::telemetry::report_seen();
             }
 
             let serve_probe_due = last_serve_probe.elapsed() >= SERVE_PROBE_INTERVAL;
@@ -5834,7 +5802,6 @@ mod tests {
             crate::session::get_profile_dir("test").unwrap();
             update_app_state(|state| {
                 state.has_seen_welcome = true;
-                state.has_responded_to_telemetry = true;
                 state.last_seen_version = Some(env!("CARGO_PKG_VERSION").to_string());
             })
             .unwrap();
@@ -6012,55 +5979,6 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    #[serial_test::serial]
-    async fn startup_asks_about_usage_counts_on_a_line_until_answered_unless_do_not_track() {
-        // (answered, DO_NOT_TRACK, upgraded, asks)
-        for (answered, dnt, upgraded, asks) in [
-            (false, false, false, true),
-            (false, false, true, true),
-            (true, false, false, false),
-            (false, true, false, false),
-        ] {
-            let _home = crate::session::test_support::isolate_app_dir();
-            let _env = if dnt {
-                crate::session::test_support::EnvGuard::set(&[("DO_NOT_TRACK", "1")])
-            } else {
-                crate::session::test_support::EnvGuard::unset(&["DO_NOT_TRACK"])
-            };
-            crate::session::get_profile_dir("test").unwrap();
-            update_app_state(|state| {
-                state.has_seen_welcome = true;
-                state.has_responded_to_telemetry = answered;
-                state.last_seen_version = Some(if upgraded {
-                    "0.0.1".to_string()
-                } else {
-                    env!("CARGO_PKG_VERSION").to_string()
-                });
-            })
-            .unwrap();
-            let mut app = App::new(
-                "test",
-                AvailableTools::with_tools(&["claude"]),
-                false,
-                false,
-                crate::file_watch::FileWatchService::noop(),
-            )
-            .unwrap();
-            let (tx, rx) = tokio::sync::oneshot::channel();
-            app.available_tools_rx = Some(rx);
-            tx.send(DetectedTools {
-                tools: AvailableTools::with_tools(&["claude"]),
-            })
-            .unwrap();
-            assert!(app.poll_tool_detection());
-            let case = (answered, dnt, upgraded);
-            assert_eq!(app.home.telemetry_ask, asks, "{case:?}");
-            assert_eq!(app.home.changelog_dialog.is_some(), upgraded, "{case:?}");
-            assert_eq!(app.home.has_dialog(), upgraded, "the ask is never a dialog");
-        }
-    }
-
     fn start_app_with_claude() -> App {
         let mut app = App::new(
             "test",
@@ -6089,7 +6007,6 @@ mod tests {
         crate::session::get_profile_dir("test").unwrap();
         update_app_state(|state| {
             state.has_seen_welcome = true;
-            state.has_responded_to_telemetry = true;
             state.last_seen_version = Some(last_seen_version.to_string());
             state.setting_notices = vec![pending_attach_mode_notice()];
         })

@@ -36,12 +36,6 @@ impl HomeView {
         self.changelog_dialog = Some(ChangelogDialog::new(from_version));
     }
 
-    /// Show the usage-count question as a line on Home; it never takes keys Home binds.
-    pub fn ask_telemetry(&mut self) {
-        tracing::info!(target: "tui.dialog", dialog = "telemetry_ask", "opening");
-        self.telemetry_ask = true;
-    }
-
     /// Show pending setting notices one at a time, oldest first. A key the schema lacks is
     /// skipped here and left in `state.toml`.
     pub fn show_setting_notices(&mut self, notices: Vec<crate::session::config::SettingNotice>) {
@@ -68,25 +62,6 @@ impl HomeView {
             state.setting_notices.retain(|notice| notice.key != key);
         }) {
             tracing::warn!(target: "tui.home", %key, %error, "could not clear a dismissed setting notice");
-        }
-    }
-
-    /// Record the answer, unless Settings or the dashboard already gave one; the Daemon
-    /// marks the question answered either way.
-    pub(super) fn answer_telemetry_ask(&mut self, opt_in: bool) {
-        self.drop_telemetry_ask_if_answered();
-        if std::mem::take(&mut self.telemetry_ask) {
-            crate::tui::telemetry::set_consent(opt_in);
-        }
-    }
-
-    /// Settings and the dashboard can answer the question too, so stop asking once one has.
-    pub(super) fn drop_telemetry_ask_if_answered(&mut self) {
-        if self.telemetry_ask
-            && crate::session::config::AppStateConfig::load()
-                .is_ok_and(|state| state.has_responded_to_telemetry)
-        {
-            self.telemetry_ask = false;
         }
     }
 

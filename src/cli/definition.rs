@@ -30,7 +30,6 @@ use super::skill::SkillCommands;
 use super::sounds::SoundsCommands;
 use super::status::StatusArgs;
 use super::suggest::SuggestArgs;
-use super::telemetry::TelemetryCommands;
 use super::theme::ThemeCommands;
 use super::tmux::TmuxCommands;
 use super::uninstall::UninstallArgs;
@@ -231,12 +230,6 @@ pub enum Commands {
         command: CityHallCommands,
     },
 
-    /// Manage anonymous opt-in usage telemetry
-    Telemetry {
-        #[command(subcommand)]
-        command: TelemetryCommands,
-    },
-
     /// Inspect the effective MCP server set (provenance, conflicts, drift)
     Mcp {
         #[command(subcommand)]
@@ -378,7 +371,6 @@ pub fn command_name(command: &Commands) -> Option<&'static str> {
         Commands::Theme { .. } => "theme",
         Commands::Settings { .. } => "settings",
         Commands::Cityhall { .. } => "cityhall",
-        Commands::Telemetry { .. } => "telemetry",
         Commands::Mcp { .. } => "mcp",
         Commands::Skill { .. } => "skill",
         Commands::Hooks { .. } => "hooks",

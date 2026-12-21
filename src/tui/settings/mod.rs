@@ -9,7 +9,7 @@ use tui_input::Input;
 use crate::session::{
     list_profiles_for_display, load_profile_config, load_repo_config, merge_configs,
     profile_to_repo_config, repo_config_to_profile, save_repo_config, sort_profiles_for_display,
-    update_app_state, update_config, update_profile_config, Config, ProfileConfig, RepoConfig,
+    update_config, update_profile_config, Config, ProfileConfig, RepoConfig,
 };
 use crate::tui::dialogs::CustomInstructionDialog;
 
@@ -824,7 +824,6 @@ impl SettingsView {
         }
 
         let field = &self.fields[field_index];
-        let is_telemetry = field.ident() == "telemetry.enabled";
 
         match self.scope {
             SettingsScope::Global | SettingsScope::Profile => {
@@ -834,12 +833,6 @@ impl SettingsView {
                     &mut self.global_config,
                     &mut self.profile_config,
                 );
-                // Editing the telemetry toggle counts as responding to the
-                // opt-in prompt, so the one-time standalone consent popup
-                // never re-appears for a user who already made a choice here.
-                if is_telemetry {
-                    self.global_config.app_state.has_responded_to_telemetry = true;
-                }
             }
             SettingsScope::Repo => {
                 // Use Profile logic but against resolved_base and repo_as_profile
@@ -866,43 +859,6 @@ impl SettingsView {
             || config_to_json(&self.repo_config) != self.baseline_repo;
     }
 
-    /// Confirms a save once the Daemon has acknowledged its consent change. A view opened
-    /// while the change was in flight read the old value, so an unedited toggle adopts the
-    /// saved one.
-    pub(in crate::tui) fn consent_saved(&mut self) {
-        let baseline = self
-            .baseline_global
-            .pointer("/telemetry/enabled")
-            .and_then(serde_json::Value::as_bool);
-        let saved = crate::session::get_telemetry_settings().enabled;
-        if baseline == Some(self.global_config.telemetry.enabled)
-            && self.global_config.telemetry.enabled != saved
-        {
-            self.global_config.telemetry.enabled = saved;
-            if let Some(slot) = self.baseline_global.pointer_mut("/telemetry/enabled") {
-                *slot = saved.into();
-            }
-            self.rebuild_fields();
-            self.recompute_dirty();
-        }
-        self.success_message = Some("Settings saved".to_string());
-        self.success_message_expires_at = Some(std::time::Instant::now() + SUCCESS_MESSAGE_TTL);
-    }
-
-    /// A telemetry change the Daemon did not save: show why and put the toggle back.
-    pub(in crate::tui) fn consent_not_saved(&mut self, message: String) {
-        let saved = crate::session::get_telemetry_settings().enabled;
-        self.global_config.telemetry.enabled = saved;
-        if let Some(slot) = self.baseline_global.pointer_mut("/telemetry/enabled") {
-            *slot = saved.into();
-        }
-        self.rebuild_fields();
-        self.recompute_dirty();
-        self.success_message = None;
-        self.success_message_expires_at = None;
-        self.error_message = Some(message);
-    }
-
     /// Adopt the live configs as the new baseline and mark the view clean.
     /// Called after a save or a reload, when on-disk state matches memory.
     pub(super) fn snapshot_baseline(&mut self) {
@@ -926,18 +882,8 @@ impl SettingsView {
         }
 
         let mut accepted_toggles = Vec::new();
-        let mut consent_pending = false;
         match self.scope {
             SettingsScope::Global => {
-                // Saving the Telemetry page counts as answering the opt-in
-                // prompt even if the toggle was left untouched, so the one-time
-                // standalone popup doesn't reappear for someone who reviewed it
-                // here and chose to leave it off.
-                if self.current_category() == SettingsCategory::USAGE_DATA {
-                    self.global_config.app_state.has_responded_to_telemetry = true;
-                }
-                let has_responded_to_telemetry =
-                    self.global_config.app_state.has_responded_to_telemetry;
                 // Write back only the leaves the user actually edited, diffed
                 // against the snapshot taken when this view opened, rather than
                 // the whole in-memory `Config`. `update_config` hands us a
@@ -946,18 +892,8 @@ impl SettingsView {
                 // `aoe serve` PATCH, a second `aoe`, a hand edit) wrote to an
                 // unrelated field while the pane sat open, which is the same
                 // clobber the removed `save_config` caused.
-                let mut edited = config_to_json(&self.global_config);
+                let edited = config_to_json(&self.global_config);
                 let baseline = self.baseline_global.clone();
-                // The Daemon owns consent, so the toggle is sent to it, never written here.
-                let consent = self.global_config.telemetry.enabled;
-                let consent_changed =
-                    edited.pointer("/telemetry/enabled") != baseline.pointer("/telemetry/enabled");
-                if let (Some(slot), Some(saved)) = (
-                    edited.pointer_mut("/telemetry/enabled"),
-                    baseline.pointer("/telemetry/enabled"),
-                ) {
-                    *slot = saved.clone();
-                }
                 let baseline_plugins: std::collections::BTreeMap<
                     String,
                     crate::session::PluginConfig,
@@ -1005,20 +941,6 @@ impl SettingsView {
                     Ok(c.clone())
                 })??;
                 drop(_operation);
-                // `app_state` lives in state.toml now (not persisted by
-                // `update_config`); only write it when this save actually
-                // flipped it, so an already-true flag on disk is never
-                // clobbered back to false by an unrelated global save.
-                if has_responded_to_telemetry {
-                    update_app_state(|state| {
-                        state.has_responded_to_telemetry = true;
-                    })?;
-                }
-                if consent_changed {
-                    self.global_config.telemetry.enabled = consent;
-                    crate::tui::telemetry::set_consent(consent);
-                    consent_pending = true;
-                }
                 self.resolved_base =
                     merge_configs(self.global_config.clone(), &self.profile_config);
                 // Persist + live-apply the logging filter so a running
@@ -1082,13 +1004,8 @@ impl SettingsView {
 
         // The just-written state is the new clean baseline.
         self.snapshot_baseline();
-        if consent_pending || crate::tui::telemetry::consent_in_flight() {
-            // Held until the Daemon answers; see `consent_saved` and `consent_not_saved`.
-            self.success_message = Some("Saving telemetry setting…".to_string());
-            self.success_message_expires_at = None;
-        } else {
-            self.consent_saved();
-        }
+        self.success_message = Some("Settings saved".to_string());
+        self.success_message_expires_at = Some(std::time::Instant::now() + SUCCESS_MESSAGE_TTL);
         self.error_message = None;
         Ok(())
     }
@@ -1363,47 +1280,6 @@ mod dirty_tracking_tests {
         let _ = Storage::new_unwatched("test").unwrap();
         let view = SettingsView::new("test", None).unwrap();
         (home, temp, view)
-    }
-
-    /// A telemetry toggle the Daemon refused goes back to the saved value, with the error
-    /// shown, and leaves other unsaved edits flagged.
-    #[test]
-    #[serial]
-    fn an_unsaved_consent_change_restores_the_toggle() {
-        let (_home, _temp, mut view) = fresh_view();
-        view.global_config.telemetry.enabled = true;
-        view.save().unwrap();
-        assert_eq!(
-            view.success_message.as_deref(),
-            Some("Saving telemetry setting…"),
-            "a consent change is not reported saved before the Daemon answers"
-        );
-        assert!(view.success_message_expires_at.is_none());
-        // A view reopened before the Daemon answers read the old value.
-        let mut reopened = SettingsView::new("test", None).unwrap();
-        assert!(!reopened.global_config.telemetry.enabled);
-        crate::session::update_config(|c| c.telemetry.enabled = true).unwrap();
-        view.consent_saved();
-        assert_eq!(view.success_message.as_deref(), Some("Settings saved"));
-        assert!(view.global_config.telemetry.enabled);
-        reopened.consent_saved();
-        assert!(reopened.global_config.telemetry.enabled);
-        assert!(!reopened.has_changes);
-
-        crate::session::update_config(|c| c.telemetry.enabled = false).unwrap();
-
-        view.consent_not_saved("Telemetry setting not saved: read-only".into());
-        assert!(!view.global_config.telemetry.enabled);
-        assert!(!view.has_changes);
-        assert_eq!(view.success_message, None);
-        assert_eq!(
-            view.error_message.as_deref(),
-            Some("Telemetry setting not saved: read-only")
-        );
-
-        view.global_config.default_profile = "other".into();
-        view.consent_not_saved("again".into());
-        assert!(view.has_changes, "an unrelated edit stays unsaved");
     }
 
     /// Cycling to another profile adopts that profile as the baseline, so

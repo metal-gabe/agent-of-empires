@@ -98,4 +98,3 @@ mod serve_mcp_crud;
 mod serve_settings_layers;
 #[cfg(debug_assertions)]
 mod serve_settings_logging;
-mod telemetry;

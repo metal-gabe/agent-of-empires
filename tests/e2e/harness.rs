@@ -498,10 +498,6 @@ impl TuiTestHarness {
         }
 
         // Pre-seed config.toml to skip the welcome dialog and update checks.
-        // `has_responded_to_telemetry` is set so the one-time telemetry consent
-        // popup (gated on that flag alone in `App::new`) never renders over the
-        // TUI and swallows input in the general e2e tests; the telemetry consent
-        // surfaces are covered directly by their own unit and integration tests.
         // On Linux and macOS the app uses $XDG_CONFIG_HOME/agent-of-empires[-dev]/
         // (set below); other platforms use $HOME/.agent-of-empires[-dev]/. The
         // `-dev` suffix kicks in on debug builds, which is what `cargo test`
@@ -521,7 +517,6 @@ structured_view = "off"
 {SYSTEMD_OFF}
 [app_state]
 has_seen_welcome = true
-has_responded_to_telemetry = true
 has_acknowledged_agent_hooks = true
 last_seen_version = "{}"
 "#,
@@ -559,11 +554,6 @@ last_seen_version = "{}"
             extra_env: vec![
                 ("AOE_TMUX_SOCKET".into(), tmux_socket_env.into()),
                 ("AOE_E2E_FAKE_AGENT".into(), "1".into()),
-                // Discard port: tests that opt in to telemetry must never reach production.
-                (
-                    "AOE_TELEMETRY_ENDPOINT".into(),
-                    "http://127.0.0.1:9/ingest".into(),
-                ),
                 (
                     "XDG_RUNTIME_DIR".into(),
                     config_dir.join("runtime").into_os_string(),

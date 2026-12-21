@@ -26,7 +26,6 @@ pub mod session;
 pub mod sound;
 pub mod status_hooks;
 pub mod task_util;
-pub mod telemetry;
 pub mod terminal;
 /// Machine-state dump a test prints when it panics.
 #[cfg(any(test, debug_assertions))]

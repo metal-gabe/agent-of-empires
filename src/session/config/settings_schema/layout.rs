@@ -274,13 +274,6 @@ pub static SETTINGS_GROUPS: &[SettingsGroup] = &[
                 ..page("updates", "Updates")
             },
             SettingsPage {
-                blurb: Some("Share anonymous usage data, or don't."),
-                keywords: &["telemetry", "analytics", "privacy"],
-                replaces: &["telemetry"],
-                tui_sections: &["telemetry"],
-                ..page("usage-data", "Usage data")
-            },
-            SettingsPage {
                 blurb: Some("How much AoE writes to its log files, and recent log output."),
                 keywords: &["log level", "debug", "logging"],
                 replaces: &["logging"],
@@ -390,7 +383,6 @@ mod tests {
         for (path, page) in [
             ("diff.split_view", "layout"),
             ("skills.auto_propagate", "skills"),
-            ("telemetry.enabled", "usage-data"),
             ("status_hooks.enabled", "hooks"),
             ("auth.persist_sessions", "security"),
         ] {

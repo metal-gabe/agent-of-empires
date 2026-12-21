@@ -8,7 +8,7 @@ Build with `cargo build --profile dev-release`, then run:
 For a build with debug assertions enabled, add `--namespace dev`.
 
 Requires Python 3.11+, Unix, and tmux. Uses synthetic data, a private HOME and
-tmux socket, no telemetry, and optionally a local HTTP endpoint that never
+tmux socket, and optionally a local HTTP endpoint that never
 responds. Every launch, including the first, counts against the budget.
 """
 
@@ -69,14 +69,13 @@ def fixture(app, home, sessions, profiles, version, upgrade):
                        (ROOT / "src/migrations/mod.rs").read_text())[1]
     (app / ".schema_version").write_text(schema)
     (app / "config.toml").write_text(
-        '[telemetry]\nenabled = false\n[systemd]\nenabled = false\n'
+        '[systemd]\nenabled = false\n'
         '[session]\nconfirm_before_quit = false\n'
         'custom_agents = { startup-bench = "/usr/bin/false" }\n'
     )
     previous = "0.0.0" if upgrade else version
     (app / "state.toml").write_text(
         f'has_seen_welcome = true\nlast_seen_version = "{previous}"\n'
-        'has_responded_to_telemetry = true\n'
     )
     for index in range(profiles):
         profile = app / "profiles" / ("default" if index == 0 else f"bench-{index}")

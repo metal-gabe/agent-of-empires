@@ -912,18 +912,6 @@ pub async fn update_settings(
     .await
 }
 
-/// Removes `telemetry.enabled` from a machine patch, dropping an emptied section. A null
-/// leaf resets to the default, off.
-fn take_telemetry_consent(machine: &mut serde_json::Value) -> Option<bool> {
-    let root = machine.as_object_mut()?;
-    let section = root.get_mut("telemetry")?.as_object_mut()?;
-    let enabled = section.remove("enabled")?;
-    if section.is_empty() {
-        root.remove("telemetry");
-    }
-    Some(enabled.as_bool().unwrap_or(false))
-}
-
 /// Write the two halves of a split settings patch, `(machine, profile)`, and
 /// answer with the effective config of the layer written.
 async fn save_settings_patch(
@@ -981,7 +969,7 @@ async fn save_settings_patch(
         return stale_write_response();
     }
     let write_profile = profile.is_some() && !is_empty_patch(&profile_patch);
-    // The profile override is written first: a machine-wide or consent failure
+    // The profile override is written first: a machine-wide failure
     // then leaves the narrower half in place, which the partial-save messages say.
     if let Some(name) = profile.clone().filter(|_| write_profile) {
         let patch = profile_patch.clone();
@@ -1006,42 +994,6 @@ async fn save_settings_patch(
             }
             Err(e) => {
                 tracing::error!(target: "http.api.system", "Profile settings update panicked: {e}");
-                return internal_error();
-            }
-        }
-    }
-
-    // Consent goes through its single writer, which rotates the install id on opt-in.
-    if let Some(enabled) = take_telemetry_consent(&mut machine) {
-        let stamp = stamp.clone();
-        match write
-            .run(move |applied| {
-                let result = crate::telemetry::consent::set_consent(enabled);
-                if result.is_ok() {
-                    record_applied(
-                        applied,
-                        stamp.as_ref(),
-                        "",
-                        &serde_json::json!({"telemetry": {"enabled": enabled}}),
-                    );
-                }
-                result
-            })
-            .await
-        {
-            Ok((Ok(()), held)) => write = held,
-            Ok((Err(e), _)) => {
-                tracing::warn!(target: "http.api.system", "Telemetry consent update failed: {e}");
-                let message = match profile.as_deref().filter(|_| write_profile) {
-                    Some(name) => format!(
-                        "Failed to save telemetry setting. The profile layer of '{name}' was saved."
-                    ),
-                    None => "Failed to save telemetry setting".to_string(),
-                };
-                return api_error(StatusCode::INTERNAL_SERVER_ERROR, "save_failed", message);
-            }
-            Err(e) => {
-                tracing::error!(target: "http.api.system", "Telemetry consent update panicked: {e}");
                 return internal_error();
             }
         }
@@ -4229,13 +4181,6 @@ mod tests {
             .status(),
             StatusCode::OK
         );
-
-        // Consent has its own writer, and still records the stamp it applied.
-        let consent = |enabled: bool| json!({"telemetry": {"enabled": enabled}});
-        assert_eq!(save("tab3.2", consent(true)).await, StatusCode::OK);
-        assert_eq!(save("tab3.1", consent(false)).await, StatusCode::CONFLICT);
-        assert!(crate::session::get_telemetry_settings().enabled);
-        crate::telemetry::consent::set_consent(false).unwrap();
     }
 
     /// #7274: two windows that switch plugins without reading in between keep each other's switch.
