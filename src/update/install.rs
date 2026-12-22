@@ -250,7 +250,7 @@ pub fn current_platform_string() -> Result<&'static str> {
 }
 
 const DEFAULT_RELEASE_BASE: &str =
-    "https://github.com/agent-of-empires/agent-of-empires/releases/download";
+    "https://github.com/metal-gabe/agent-of-empires/releases/download";
 
 fn release_tarball_url(version: &str, platform: &str) -> String {
     let base =
@@ -558,10 +558,10 @@ async fn actionable_cached(
 }
 
 const CARGO_UPDATE_COMMAND: &str =
-    "cargo install --git https://github.com/agent-of-empires/agent-of-empires aoe";
+    "cargo install --git https://github.com/metal-gabe/agent-of-empires --branch vanilla aoe";
 const NIX_UPDATE_COMMAND: &str = "nix profile upgrade agent-of-empires";
 const INSTALL_SCRIPT_URL: &str =
-    "https://raw.githubusercontent.com/agent-of-empires/agent-of-empires/main/scripts/install.sh";
+    "https://raw.githubusercontent.com/metal-gabe/agent-of-empires/vanilla/scripts/install.sh";
 
 /// The install-script line for an install of unknown origin: into the directory of
 /// `binary_path` when known, on the channel `current_version` is on.

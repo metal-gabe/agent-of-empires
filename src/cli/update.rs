@@ -40,7 +40,7 @@ const MIGRATION_WARNING: &str = "WARNING: moving to a nightly or an older releas
 your data so that a stable build cannot read it until the next stable release.";
 
 const NOT_TARBALL: &str = "--channel and --version need an install-script (tarball) install. \
-Reinstall with:\n\n    curl -fsSL https://raw.githubusercontent.com/agent-of-empires/agent-of-empires/main/scripts/install.sh | bash -s -- --channel nightly\n\n\
+Reinstall with:\n\n    curl -fsSL https://raw.githubusercontent.com/metal-gabe/agent-of-empires/vanilla/scripts/install.sh | bash -s -- --channel nightly\n\n\
 Use --version TAG for one exact release; see docs/installation.md.";
 
 #[tracing::instrument(target = "cli.session", skip_all)]
@@ -291,7 +291,7 @@ fn daemon_restart_hint() -> &'static str {
 fn completion_refresh_hint() -> &'static str {
     "  If you use static shell completions, regenerate them so they pick up new\n  \
      commands, e.g. `aoe completion zsh > ~/.zfunc/_aoe`. Eval-on-startup setups\n  \
-     stay in sync automatically: https://www.agent-of-empires.com/guides/shell-completions/"
+     stay in sync automatically: https://github.com/metal-gabe/agent-of-empires/blob/vanilla/docs/guides/shell-completions.md"
 }
 
 #[cfg(test)]

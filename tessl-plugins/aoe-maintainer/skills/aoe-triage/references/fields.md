@@ -44,7 +44,7 @@ file paths, error text, commands and screenshots' captions, then confirm with
 | `area:docker` | `src/containers/`, `docker/`, sandboxing and images. |
 | `area:core` | `src/session/`, `src/daemon/`, `src/tmux/`, `src/git/`, `src/process/`, `src/plugin/`: session, storage, worktree and lifecycle logic shared by every surface. |
 | `area:infra` | CI, release, packaging, build, test harness, dependencies. |
-| `area:docs` | `docs/`, `website/`, README. |
+| `area:docs` | `docs/`, README. |
 
 When two areas fit, pick the one the fix would mostly touch. Never add a
 second area.

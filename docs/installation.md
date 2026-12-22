@@ -17,7 +17,7 @@ Intel macOS (`x86_64-apple-darwin`) binaries are built but not tested in CI.
 ```bash
 # Quick install (Linux and macOS)
 curl -fsSL \
-  https://raw.githubusercontent.com/agent-of-empires/agent-of-empires/main/scripts/install.sh \
+  https://raw.githubusercontent.com/metal-gabe/agent-of-empires/vanilla/scripts/install.sh \
   | bash
 
 # Homebrew
@@ -31,12 +31,12 @@ Nightly builds are daily prereleases of `main`, versioned like `1.22.2-nightly.2
 ```bash
 # Latest nightly
 curl -fsSL \
-  https://raw.githubusercontent.com/agent-of-empires/agent-of-empires/main/scripts/install.sh \
+  https://raw.githubusercontent.com/metal-gabe/agent-of-empires/vanilla/scripts/install.sh \
   | bash -s -- --channel nightly
 
 # A specific nightly or stable release, e.g. to step back a day
 curl -fsSL \
-  https://raw.githubusercontent.com/agent-of-empires/agent-of-empires/main/scripts/install.sh \
+  https://raw.githubusercontent.com/metal-gabe/agent-of-empires/vanilla/scripts/install.sh \
   | bash -s -- --version nightly-20261107
 ```
 
@@ -64,7 +64,7 @@ Nix, Cargo and Homebrew `--HEAD` builds report the stable version they build on,
 ## Build from Source
 
 ```bash
-git clone https://github.com/agent-of-empires/agent-of-empires
+git clone --branch vanilla https://github.com/metal-gabe/agent-of-empires
 cd agent-of-empires && cargo build --release
 ```
 

@@ -43,7 +43,7 @@ fn spawn_fixture_with(latest: serde_json::Value, releases: serde_json::Value) ->
 
             let app = axum::Router::new()
                 .route(
-                    "/repos/agent-of-empires/agent-of-empires/releases/latest",
+                    "/repos/metal-gabe/agent-of-empires/releases/latest",
                     axum::routing::get(move || {
                         let body = latest.clone();
                         async move {
@@ -55,7 +55,7 @@ fn spawn_fixture_with(latest: serde_json::Value, releases: serde_json::Value) ->
                     }),
                 )
                 .route(
-                    "/repos/agent-of-empires/agent-of-empires/releases/tags/{tag}",
+                    "/repos/metal-gabe/agent-of-empires/releases/tags/{tag}",
                     axum::routing::get(
                         move |axum::extract::Path(tag): axum::extract::Path<String>| {
                             let found = releases_value
@@ -80,7 +80,7 @@ fn spawn_fixture_with(latest: serde_json::Value, releases: serde_json::Value) ->
                     ),
                 )
                 .route(
-                    "/repos/agent-of-empires/agent-of-empires/releases",
+                    "/repos/metal-gabe/agent-of-empires/releases",
                     axum::routing::get(move || {
                         let body = releases.clone();
                         async move {

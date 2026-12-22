@@ -10,7 +10,7 @@ use tracing::warn;
 
 use crate::session::{get_app_dir, get_update_settings};
 
-const GITHUB_OWNER: &str = "agent-of-empires";
+const GITHUB_OWNER: &str = "metal-gabe";
 const GITHUB_REPO: &str = "agent-of-empires";
 
 pub const UPDATE_CHECK_INTERVAL_HOURS: u64 = 24;
@@ -23,7 +23,7 @@ fn github_api_base() -> String {
 
 pub fn release_page_url(version: &str) -> String {
     format!(
-        "https://github.com/agent-of-empires/agent-of-empires/releases/tag/{}",
+        "https://github.com/{GITHUB_OWNER}/{GITHUB_REPO}/releases/tag/{}",
         release_tag(version)
     )
 }
@@ -555,7 +555,7 @@ mod tests {
             { "tag_name": "v1.22.1", "name": "Agent of Empires v1.22.1" },
         ]);
         let app = axum::Router::new().route(
-            "/repos/agent-of-empires/agent-of-empires/releases",
+            "/repos/metal-gabe/agent-of-empires/releases",
             axum::routing::get(move || std::future::ready(axum::Json(releases.clone()))),
         );
         tokio::spawn(async move { axum::serve(listener, app).await });

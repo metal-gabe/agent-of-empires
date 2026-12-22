@@ -4694,7 +4694,7 @@ impl HomeView {
                             "Nix install: run `aoe update` in a terminal for instructions".to_string()
                         }
                         InstallMethod::Cargo => {
-                            "Cargo install: run `cargo install --git https://github.com/agent-of-empires/agent-of-empires aoe`".to_string()
+                            "Cargo install: run `cargo install --git https://github.com/metal-gabe/agent-of-empires --branch vanilla aoe`".to_string()
                         }
                         InstallMethod::Unknown { .. } => {
                             "Unknown install method: run `aoe update` in a terminal for instructions".to_string()

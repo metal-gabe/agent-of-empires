@@ -106,8 +106,8 @@ the commits in between show it as skipped
 
 On pull requests the `Change gate` job in tests.yml skips jobs a change cannot
 affect ([change-gate.cjs](.github/scripts/change-gate.cjs)). A rename counts
-under both its old and new path. Markdown, `docs/`
-and `website/` files are docs, except Markdown under `.github/`, `web/src/`
+under both its old and new path. Markdown and `docs/`
+files are docs, except Markdown under `.github/`, `web/src/`
 and `web/tests/helpers/`, which counts as code, and under `acp-worker/`, which
 counts as a web change. Docs-only PRs skip
 every web job and Rust test leg. PRs with no change to a non-Markdown file under `web/` and none under

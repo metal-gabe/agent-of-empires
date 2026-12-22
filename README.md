@@ -33,7 +33,7 @@ Requires [tmux](https://github.com/tmux/tmux/wiki) on Linux or macOS.
 [Docker](https://www.docker.com/) is optional, for sandboxing.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/agent-of-empires/agent-of-empires/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/metal-gabe/agent-of-empires/vanilla/scripts/install.sh | bash
 ```
 
 Or with Homebrew:
@@ -44,7 +44,7 @@ brew install aoe
 
 Then run `aoe` for the terminal UI. Nix, source
 builds and the nightly channel are covered in
-[Installation](https://www.agent-of-empires.com/docs/installation/).
+[Installation](docs/installation.md).
 
 <p align="center">
   <img src="docs/assets/demo.gif" alt="Agent of Empires Demo" width="800">
@@ -54,10 +54,10 @@ builds and the nightly channel are covered in
 
 ## Documentation
 
-- [Quick start](https://www.agent-of-empires.com/docs/quick-start/) and
-  [guides](https://www.agent-of-empires.com/guides/)
-- [CLI](https://www.agent-of-empires.com/docs/cli/reference/) and
-  [HTTP API](https://www.agent-of-empires.com/docs/api/) references
+- [Quick start](docs/quick-start.md) and
+  [guides](docs/guides/)
+- [CLI](docs/cli/reference.md) and
+  [HTTP API](docs/api.md) references
 - [Roadmap](https://github.com/orgs/agent-of-empires/projects/1)
 
 ## FAQ

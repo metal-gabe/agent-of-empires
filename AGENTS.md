@@ -189,9 +189,7 @@ Persisted schema or path changes require a migration in `src/migrations/`; see
 `docs/development/adding-a-migration.md`. Do not add inline compatibility paths.
 
 `docs/cli/reference.md` is generated from clap help via `cargo xtask gen-docs`.
-Edit the CLI source and regenerate it. Documentation content lives in `docs/`;
-the website publishes only the pages listed in `website/scripts/sync-docs.mjs`.
-Follow `docs/development/adding-a-website-page.md` for new pages.
+Edit the CLI source and regenerate it. Documentation content lives in `docs/`.
 
 Every non-Rust, non-TOML asset embedded with `include_*` must be added to
 `commonArgs.src` in `flake.nix`; CI checks this with
