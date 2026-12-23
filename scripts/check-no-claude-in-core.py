@@ -5,7 +5,7 @@ Claude support moves to the Claude plugin. Once it has, `claude`, `claudeCode`
 and `CLAUDE_` must not reappear in the core trees below. The match is
 case-insensitive, so it also catches `Claude` in prose.
 
-Scanned: tracked files under src/, docker/ and acp-worker/.
+Scanned: tracked files under src/ and acp-worker/.
 
 Allowlist (the only places Claude may stay):
   - src/migrations/                  immutable migrations rewrite persisted Claude data
@@ -25,7 +25,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-SCANNED = ("src/", "docker/", "acp-worker/")
+SCANNED = ("src/", "acp-worker/")
 
 ALLOWLIST = (
     "src/migrations/",
@@ -57,7 +57,6 @@ def tracked_files():
 def self_test():
     cases = [
         ("src/agents.rs", True),
-        ("docker/Dockerfile", True),
         ("acp-worker/adapters/package.json", True),
         ("src/migrations/v012_acp_rename.rs", False),
         ("CHANGELOG.md", False),

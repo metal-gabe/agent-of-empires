@@ -217,22 +217,18 @@ impl ContainerRuntime {
         parts.join(" ")
     }
 
-    /// Pulls only a missing image; returns the image to run, see
-    /// `sandbox_image::ensure_sandbox_image`. `automatic` says the user chose no image.
+    /// Pulls `image` unless it is already present locally.
     pub fn ensure_image(
         &self,
         image: &str,
-        automatic: bool,
         cancel: &tokio_util::sync::CancellationToken,
-    ) -> anyhow::Result<String> {
-        super::sandbox_image::ensure_sandbox_image(
-            &RuntimeImages {
-                runtime: self,
-                cancel,
-            },
-            image,
-            automatic,
-        )
+    ) -> Result<()> {
+        if self.base.image_exists_locally(image) {
+            tracing::info!(target: "containers.runtime", "Using local {} image '{}'", self.base.name, image);
+            return Ok(());
+        }
+        tracing::info!(target: "containers.runtime", "Pulling {} image '{}'", self.base.name, image);
+        self.pull_image_until_cancelled(image, cancel)
     }
 
     pub fn does_container_exist(&self, name: &str) -> Result<bool> {
@@ -1070,29 +1066,6 @@ fn parse_batch_states(stdout: &str, prefix: &str) -> HashMap<String, ContainerSt
             Some((name.to_string(), ContainerState::from_listing(state)))
         })
         .collect()
-}
-
-/// The runtime as an [`super::sandbox_image::ImageSource`]: a pull joins the one running for
-/// the same runtime and image.
-struct RuntimeImages<'a> {
-    runtime: &'a ContainerRuntime,
-    cancel: &'a tokio_util::sync::CancellationToken,
-}
-
-impl super::sandbox_image::ImageSource for RuntimeImages<'_> {
-    fn exists_locally(&self, image: &str) -> bool {
-        let base = self.runtime.base;
-        let exists = base.image_exists_locally(image);
-        if exists {
-            tracing::info!(target: "containers.runtime", "Using local {} image '{}'", base.name, image);
-        }
-        exists
-    }
-
-    fn pull(&self, image: &str) -> Result<()> {
-        tracing::info!(target: "containers.runtime", "Pulling {} image '{}'", self.runtime.base.name, image);
-        self.runtime.pull_image_until_cancelled(image, self.cancel)
-    }
 }
 
 #[cfg(test)]

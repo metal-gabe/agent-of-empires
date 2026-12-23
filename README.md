@@ -29,7 +29,8 @@ in.
 ## Install
 
 Requires [tmux](https://github.com/tmux/tmux/wiki) on Linux or macOS.
-[Docker](https://www.docker.com/) is optional, for sandboxing.
+[Docker](https://www.docker.com/) is optional, for sandboxing with an image you
+supply ([Sandbox image](docs/guides/sandbox.md#sandbox-image)).
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/metal-gabe/agent-of-empires/vanilla/scripts/install.sh | bash

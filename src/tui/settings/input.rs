@@ -1030,7 +1030,7 @@ mod tests {
         use serial_test::serial;
 
         /// Enter on a text row without editing it must not rewrite the value:
-        /// a profile's `default_image = ""` (automatic) would otherwise turn
+        /// a profile's `default_image = ""` (not set) would otherwise turn
         /// into "inherit" and pick up a custom global image.
         #[test]
         #[serial]
@@ -1077,7 +1077,7 @@ mod tests {
             let global = crate::session::Config::load().unwrap();
             assert_eq!(
                 merge_configs(global, &saved).sandbox.effective_image(),
-                crate::containers::sandbox_image::automatic_sandbox_image()
+                None
             );
         }
 

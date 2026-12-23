@@ -505,6 +505,11 @@ fn login_error_response(error: LoginError) -> Response {
             "sandbox_login_cancelled",
             error.to_string(),
         ),
+        LoginError::ImageUnset => (
+            StatusCode::BAD_REQUEST,
+            "sandbox_image_unset",
+            error.to_string(),
+        ),
         LoginError::Failed { message } => {
             (StatusCode::UNPROCESSABLE_ENTITY, "login_failed", message)
         }

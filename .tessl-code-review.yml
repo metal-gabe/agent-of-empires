@@ -56,7 +56,6 @@ lenses:
   - ref: ./tessl-plugins/aoe-maintainer/lenses/aoe-sandbox-boundary/SKILL.md
     globs:
       - src/**
-      - docker/**
       - acp-worker/**
       - '!src/tui/**'
   - ref: ./tessl-plugins/aoe-maintainer/lenses/aoe-keyboard-focus/SKILL.md

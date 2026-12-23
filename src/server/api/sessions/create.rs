@@ -1642,6 +1642,17 @@ pub(crate) async fn create_session_with(
                 error.to_string(),
             );
         }
+        Err(error)
+            if matches!(
+                error.downcast_ref(),
+                Some(crate::session::builder::BuildRefusal::SandboxImageUnset)
+            ) =>
+        {
+            return crate::server::api::api_error_with_code_header(
+                crate::daemon::ApiErrorCode::SandboxImageUnset,
+                error.to_string(),
+            );
+        }
         Err(error) if error.is::<super::cli_create::AgentUnavailable>() => {
             return crate::server::api::api_error_with_code_header(
                 crate::daemon::ApiErrorCode::AgentUnavailable,
@@ -2423,6 +2434,7 @@ pub(super) fn create_failure_response(
         crate::daemon::ApiErrorCode::CreateOutcomeUnknown,
         crate::daemon::ApiErrorCode::WorkingDirMissing,
         crate::daemon::ApiErrorCode::BranchNotFound,
+        crate::daemon::ApiErrorCode::SandboxImageUnset,
     ]
     .into_iter()
     .find(|code| failure.code == code.as_str());
@@ -2728,6 +2740,7 @@ pub(super) fn public_create_session_error(e: &anyhow::Error) -> (&'static str, S
                     "working_dir_missing",
                     "The Working directory doesn't exist where the Daemon runs.".to_string(),
                 ),
+                BuildRefusal::SandboxImageUnset => ("sandbox_image_unset", refusal.to_string()),
             };
         }
         if let Some(failed) =
@@ -2743,17 +2756,6 @@ pub(super) fn public_create_session_error(e: &anyhow::Error) -> (&'static str, S
                 crate::server::session_spawn::UpdateFailure::Pull(reason) => reason.user_text(),
             };
             return ("sandbox_image_update_failed", message);
-        }
-        if let Some(both) =
-            cause.downcast_ref::<crate::containers::sandbox_image::AutomaticImagesUnavailable>()
-        {
-            return (
-                "sandbox_image_pull_failed",
-                format!(
-                    "Couldn't pull the Sandbox image {} or its minor tag {}.",
-                    both.exact, both.minor
-                ),
-            );
         }
         match cause.downcast_ref::<DockerError>() {
             Some(DockerError::NotInstalled) => return unavailable(not_installed(runtime())),

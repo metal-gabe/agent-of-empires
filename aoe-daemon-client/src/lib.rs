@@ -14,7 +14,7 @@ mod wire;
 pub use endpoint::{DaemonEndpoint, Source};
 pub use error::{
     ApiErrorCode, ManagedResumeCause, TerminalSwitchReason, ERROR_CODE_HEADER,
-    MANAGED_RESUME_CAUSE_HEADER,
+    MANAGED_RESUME_CAUSE_HEADER, SANDBOX_IMAGE_UNSET_MESSAGE,
 };
 pub use runtime::*;
 pub use scope::SessionScope;
@@ -241,6 +241,7 @@ fn daemon_status_message(status: StatusCode, code: Option<ApiErrorCode>, body: &
             "The worktree branch was not found".into()
         }
         Some(ApiErrorCode::WorkingDirMissing | ApiErrorCode::BranchNotFound) => body.into(),
+        Some(ApiErrorCode::SandboxImageUnset) => SANDBOX_IMAGE_UNSET_MESSAGE.into(),
         Some(ApiErrorCode::PurgeFailed) => "Session purge failed".into(),
         Some(ApiErrorCode::AccountSwapUnavailable) => "Account swap refused, nothing changed. The target must be another account (a tool with its own `agent_config_dir`) of the same agent, the session needs a recorded Claude conversation and a launch that can carry it, and a terminal session needs `auto_resume_on_restart` on for the target profile".into(),
         Some(ApiErrorCode::HostOnlyAgentInSandbox) => "That agent only runs on the host, without a sandbox or worktree; nothing changed".into(),
@@ -291,6 +292,7 @@ fn public_creation_failure(body: &str, local_owner: bool) -> String {
             | "sandbox_unavailable"
             | "sandbox_image_pull_failed"
             | "sandbox_image_update_failed"
+            | "sandbox_image_unset"
             | "working_dir_missing"
             | "branch_not_found"
             | "create_outcome_unknown"

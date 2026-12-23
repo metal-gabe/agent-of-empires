@@ -19,7 +19,6 @@ The checklist below is for a bundled fallback: the `AGENTS` entries and `assets/
 | `src/acp/agent_registry.rs` | ACP adapter entry, if the agent ships an ACP server |
 | `src/acp/agent_profiles.rs` | Structured view profile, sent to clients on each session |
 | `src/acp/install_hints.rs` | Install hint for `aoe acp doctor` and handshake failures |
-| `docker/Dockerfile` | Install the agent in the sandbox image |
 | `docs/structured-view.md`, `docs/index.md`, `README.md` | Supported-agent lists |
 
 ## Levels of support
@@ -32,7 +31,7 @@ Each level is additive; do only what the agent supports.
 | 2. Pane-parse status | Status inferred from terminal output | A manifest plus `detect_<agent>_status` calling into it |
 | 3. Hook status | The agent writes status the instant it changes | `hook_config` with the generic `install_hooks()`, or `sidecar_hooks` with a custom installer |
 | 4. Session resume | A restart resumes the same native conversation | A `session_support` contract with verified resume argv |
-| 5. Sandbox | Runs isolated with host config synced in | A `BUILTIN_MOUNTS` row plus a Dockerfile install |
+| 5. Sandbox | Runs isolated with host config synced in | A `BUILTIN_MOUNTS` row; users install the agent in their own image |
 
 Levels 3 and 4 are independent. `session_support` declares verified native resume argv; its optional capture spec is the only backend allowed to supply an id, with each environment explicitly `PaneScoped`, `Preassigned`, `ManagedExclusiveStore`, or `Unsupported`. Use `capture: None` for argv-only support, and omit `session_support` entirely when the resume argv itself is unverified. Managed-store capture additionally requires a physically per-instance store, a cwd match, a launch-time floor, and a cross-process ownership lease.
 
@@ -62,13 +61,11 @@ An agent that shows a persistent mode line under its input box (Claude Code's `â
 
 **5. Container mount**: add a `BUILTIN_MOUNTS` row (`tool_name`, `host_rel`, `container_suffix`, `copy_files`, `native_state_paths`), or `sandbox_mounts` in a bundled fallback's declaration, so the resolved config store is mounted where the containerized binary reads it, and install hooks and session-id sidecars into that mounted store. Declare a sandbox capture context only after this path is proven.
 
-**6. Dockerfile**: install the agent and add its config dir to the `mkdir -p` block.
+**6. Structured view profile**, if the agent ships an ACP server (its CLI accepts `acp` / `--acp`, or it ships a `*-acp` adapter): add the binary to `agent_registry.rs::with_defaults()` keyed on the `src/agents.rs` name, an install hint, and a server profile registered in `resolve()`. That profile in `src/acp/agent_profiles.rs` is the only place to describe the agent: clients read it from the session's `agent_profile`. Keep profiles conservative: until you have observed the adapter's `_meta` convention for child tool calls, leave `parent_meta_namespaces` and the alias map empty, since missing indentation is safer than fake parent links and an empty alias map renders the correct generic card.
 
-**7. Structured view profile**, if the agent ships an ACP server (its CLI accepts `acp` / `--acp`, or it ships a `*-acp` adapter): add the binary to `agent_registry.rs::with_defaults()` keyed on the `src/agents.rs` name, an install hint, and a server profile registered in `resolve()`. That profile in `src/acp/agent_profiles.rs` is the only place to describe the agent: clients read it from the session's `agent_profile`. Keep profiles conservative: until you have observed the adapter's `_meta` convention for child tool calls, leave `parent_meta_namespaces` and the alias map empty, since missing indentation is safer than fake parent links and an empty alias map renders the correct generic card.
+**7. Tests**: update the existing tests that list every agent, then add one test each for resume argv, refusing to resume without an id, and two concurrent sessions in the same cwd, where the agent differs from the ones already covered. Managed-store tests must prove the launch floor and ownership lease reject stale or peer-owned ids, and hook agents that the declared identity field reaches the pane-scoped sidecar.
 
-**8. Tests**: update the existing tests that list every agent, then add one test each for resume argv, refusing to resume without an id, and two concurrent sessions in the same cwd, where the agent differs from the ones already covered. Managed-store tests must prove the launch floor and ownership lease reject stale or peer-owned ids, and hook agents that the declared identity field reaches the pane-scoped sidecar.
-
-**9. Verify**:
+**8. Verify**:
 
 ```bash
 cargo fmt && cargo clippy -- -D warnings

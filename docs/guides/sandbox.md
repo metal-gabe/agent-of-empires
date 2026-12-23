@@ -34,7 +34,7 @@ or unrelated agent stores to bypass the refusal.
 ```toml
 [sandbox]
 enabled_by_default = false
-# default_image unset: the aoe-sandbox image tagged with your AoE version
+default_image = "my-sandbox:latest"  # required: this fork publishes no image
 auto_cleanup = true
 cpu_limit = "4"
 memory_limit = "8g"
@@ -44,7 +44,7 @@ environment = ["ANTHROPIC_API_KEY"]
 | Option | Default | Description |
 |--------|---------|-------------|
 | `enabled_by_default` | `false` | Auto-enable the sandbox for new sessions (except `aoe add --fork-from`, which inherits the source session's sandbox). Overridable per project. `aoe add --no-sandbox` skips it for one non-fork session. If the sandbox is on this way but no container runtime is available, `aoe add` and the MCP `create_session` tool create a host session without a warning. |
-| `default_image` | (unset) | Image to run. Unset runs the [`aoe-sandbox` image](#available-images) tagged with your AoE version |
+| `default_image` | (unset) | Image to run. Required unless each sandboxed session names its own; see [Sandbox image](#sandbox-image) |
 | `allow_image_pull` | `true` | Allow image pull through the Daemon: lets the TUI and other clients pull a newer sandbox image on the host, as the daemon user. Off, they show the pull command to run instead. Global only, and the API can't turn it on; pulling is always blocked in read-only mode |
 | `container_runtime` | `docker` | `docker`, `podman`, or `apple_container`. Global only; a profile or repo override is ignored |
 | `auto_cleanup` | `true` | Remove the container when the session is deleted |
@@ -139,42 +139,20 @@ Trust activates the repo's `.claude/settings.json`, including hooks and permissi
 
 Custom wrappers must keep the managed container config path and AoE's config-dir variables. `session.agent_config_dir` names the host root; each sandbox gets a private child. Do not shadow its managed mount with `sandbox.extra_volumes`; AoE warns about overlapping source paths during preparation. Host-only account selection stays outside the sandbox.
 
-## Available images
+## Sandbox image
 
-Two official images are available:
+This fork publishes no sandbox image. Set `[sandbox] default_image` to an image you build or pull, or name one per session with `aoe add --sandbox-image <image>`, the API's `sandbox_image`, or the Image field of the TUI's new session dialog (`Ctrl+P` on the sandbox toggle). With neither, creating a sandboxed session is refused with `No Sandbox image is set: set [sandbox] default_image or pass --sandbox-image.`, and `aoe sandbox login` refuses the same way.
 
-| Image | Contents |
-|---|---|
-| `ghcr.io/agent-of-empires/aoe-sandbox` | Supported agent CLIs, git, ripgrep and fzf |
-| `ghcr.io/agent-of-empires/aoe-dev-sandbox` | Base image plus Rust, uv, Node.js LTS and GitHub CLI |
+A blank `default_image = ""` counts as not set. A profile inherits the global `default_image`; a profile's `""` overrides a global image so that profile has none, while clearing the field in the TUI's profile scope removes the override and inherits instead. Upgrading removes a stored blank `default_image`, in the global config and in every profile, so a profile that had one inherits the global image; a stored image, including an upstream `ghcr.io/agent-of-empires/` one, stays. Existing sessions keep the image they were created with. AoE pulls an image only when it is missing locally, so a `:latest` tag keeps whatever copy was pulled first.
 
-Each release publishes both as `:<version>` (e.g. `:1.19.0`), `:<major>.<minor>` and `:latest`. With `default_image` unset, AoE runs `aoe-sandbox:<version>` for the version you are running (`aoe --version`), so upgrading AoE also moves new sandboxes to the matching image. AoE pulls an image only when it is missing locally, so a pinned `:latest` keeps whatever copy was pulled first. Upgrading unpins a stored `default_image` that is exactly the old `ghcr.io/agent-of-empires/aoe-sandbox:latest` default; a profile keeps it as `""`, which also means automatic. Existing sessions keep the image they were created with.
+### What the image needs
 
-A profile inherits the global `default_image`. To use the automatic image in a profile while the global one is custom, set `default_image = ""` under `[sandbox]` in that profile's `config.toml`; clearing the field in the TUI's profile scope removes the override and inherits instead.
-
-If the matching tag cannot be pulled (right after a release, before the image is published, or offline), AoE uses the `:<major>.<minor>` tag instead, local or pulled. The session keeps that image, and AoE never pulls it again, so it does not pick up later updates to that tag. This also applies to a session created with `--sandbox-image` or the API's `sandbox_image` naming the exact tag of your version while no `default_image` is set. A nightly build uses `aoe-sandbox:nightly` and has no fallback. A pull that times out counts as failed, so the worst case waits for two pulls. If neither tag is available, session start fails naming both: retry later, or set `default_image` to an image you have locally.
-
-Use the dev image per session with `aoe add --sandbox-image ghcr.io/agent-of-empires/aoe-dev-sandbox:latest .`, or set `[sandbox] default_image`.
-
-When a newer version of the image a Sandbox uses is published, the Daemon offers it (while update checks are on, `[updates] update_check_mode`) and can pull it on the host with your `container_runtime`, as the daemon user; see [Sandbox image](../api.md#sandbox-image) for the endpoints. When a pull is not allowed (`allow_image_pull = false` or read-only mode), clients show the pull command to run instead. The check is cached, so the offer can take up to an hour to appear after a release.
-
-While a sandbox is in use (`enabled_by_default` is on, or a session is sandboxed), the TUI shows the Daemon's offer on its update bar. It pulls under the same rules (`allow_image_pull` and read-only mode). Press `u` (`Ctrl+U` with strict hotkeys) and confirm to pull it, and the bar follows the pull's progress. `Ctrl+X` hides a running pull, whose progress stays on the shortcut bar, or clears its outcome; to cancel it, press `Ctrl+E`, then `y` within 3 seconds. A Daemon from an earlier aoe doesn't name its pulls, so the TUI shows its pull but can't cancel it. Every client sees the same offer and the same pull. The TUI shows another client's pull of the Daemon's default sandbox image while it runs and a sandbox is in use, and an outcome only for a pull it started or saw running. While the TUI still shows an earlier outcome, another client's pull waits until you clear that outcome: any key clears a finished update, and `Ctrl+X` clears a failed or cancelled one. Dismissing the update clears it for every client, since the Daemon keeps the dismissal: a TUI on a remote Daemon dismisses it on that Daemon. If the Daemon can't save it, the TUI hides it for that session only and says so.
-
-A create can also pull the latest image first, under the same rules: the API takes `pull_latest_image` (see [POST /api/sessions](../api.md#post-apisessions)).
-
-A session keeps the container it was created with, so pulling a newer image only affects new sessions. To move an existing sandboxed session onto the current local image, call `POST /api/sessions/{id}/recreate-container`, or use **Recreate container** on the structured view's [adapter error screen](../structured-view/troubleshooting.md#an-adapter-is-missing-or-too-old). The container is removed and the session restarts on a new one: anything outside the working directory and the mounted folders is lost, including tools installed inside the container, and a running turn stops. Recreate container is also the recovery when a structured-view launch is refused because the project directory is no longer the one the container was created against (it was replaced, or its device number changed); a workspace identity mismatch itself leaves the container intact. If `extra_volumes` overrides the workspace mount, the launch fails naming the override: correct it first, since recreating with the same configuration fails the same way.
-
-Restarting a sandboxed session stops the old Agent in the container and every process its launch started there, backgrounded ones (dev servers, watchers) included, before the new Agent starts. A process that clears its environment (`env -i`, some daemonizers) isn't found and keeps running, as does anything an earlier launch left behind. If the stop fails, the restart goes ahead and the daemon log names the container; stop what is left with `<runtime> stop <container>`.
-
-## Custom Docker Images
-
-Extend either image for project dependencies:
-
-```dockerfile
-FROM ghcr.io/agent-of-empires/aoe-sandbox:<version>
-RUN apt-get update && apt-get install -y python3 python3-pip \
-    && rm -rf /var/lib/apt/lists/*
-```
+- A Linux userland that runs as `root` with `HOME=/root`: AoE mounts agent configs, `~/.gitconfig` and `~/.ssh` under `/root` and the project at `/workspace`.
+- `sleep`, `sh` and `git`. AoE starts the container with `sleep infinity` as its command and runs everything else through `exec`.
+- `jq`, for the shell hooks that publish session identity.
+- The CLI of every agent you run in a sandbox, on `PATH`. Run Claude Code with `IS_SANDBOX=1` set in the image so it accepts `--dangerously-skip-permissions` as root.
+- For structured view, each agent's ACP adapter on `PATH` under its bare name (for example `claude-agent-acp`, `codex-acp` or `pi-acp`; agents with a native ACP server need nothing extra). The pinned adapter manifests are in `acp-worker/adapters/`. Without the adapter the handshake fails.
+- The empty config directories each agent expects under `/root` (for example `/root/.claude` or `/root/.codex`), so the mounts land on directories.
 
 Build and select it:
 
@@ -183,9 +161,21 @@ docker build -t my-sandbox:latest .
 aoe add --sandbox-image my-sandbox:latest .
 ```
 
-Alternatively set `[sandbox] default_image = "my-sandbox:latest"`; push it to a registry if another host needs it. A custom image used with structured view must include the agent's ACP adapter or the handshake fails.
+Or set `[sandbox] default_image = "my-sandbox:latest"`; push it to a registry if another host needs it.
 
 For a custom agent whose wrapper points the CLI at another directory, name that host root in `session.agent_config_dir` and declare its native CLI with `session.agent_execution_as`; `agent_detect_as` selects status and ACP adapter behavior, not native-store ownership. A foreign declared root without a provable native identity is opaque during sandbox seeding. See [Custom agents](configuration.md#custom-agents). AoE stages a per-session child of that root and mounts it at the agent's canonical container path. Do not add an `extra_volumes` entry for that path, which would shadow the managed mount (AoE warns when one does), and leave the config-dir variables AoE sets in place inside the container.
+
+### Image updates
+
+When a newer version of the image a Sandbox uses is published, the Daemon offers it (while update checks are on, `[updates] update_check_mode`) and can pull it on the host with your `container_runtime`, as the daemon user; see [Sandbox image](../api.md#sandbox-image) for the endpoints. When a pull is not allowed (`allow_image_pull = false` or read-only mode), clients show the pull command to run instead. The check is cached, so the offer can take up to an hour to appear after a new image is pushed.
+
+While a sandbox is in use (`enabled_by_default` is on, or a session is sandboxed), the TUI shows the Daemon's offer on its update bar. It pulls under the same rules (`allow_image_pull` and read-only mode). Press `u` (`Ctrl+U` with strict hotkeys) and confirm to pull it, and the bar follows the pull's progress. `Ctrl+X` hides a running pull, whose progress stays on the shortcut bar, or clears its outcome; to cancel it, press `Ctrl+E`, then `y` within 3 seconds. A Daemon from an earlier aoe doesn't name its pulls, so the TUI shows its pull but can't cancel it. Every client sees the same offer and the same pull. The TUI shows another client's pull of the Daemon's default sandbox image while it runs and a sandbox is in use, and an outcome only for a pull it started or saw running. While the TUI still shows an earlier outcome, another client's pull waits until you clear that outcome: any key clears a finished update, and `Ctrl+X` clears a failed or cancelled one. Dismissing the update clears it for every client, since the Daemon keeps the dismissal: a TUI on a remote Daemon dismisses it on that Daemon. If the Daemon can't save it, the TUI hides it for that session only and says so.
+
+A create can also pull the latest image first, under the same rules: the API takes `pull_latest_image` (see [POST /api/sessions](../api.md#post-apisessions)).
+
+A session keeps the container it was created with, so pulling a newer image only affects new sessions. To move an existing sandboxed session onto the current local image, call `POST /api/sessions/{id}/recreate-container`, or use **Recreate container** on the structured view's [adapter error screen](../structured-view/troubleshooting.md#an-adapter-is-missing-or-too-old). The container is removed and the session restarts on a new one: anything outside the working directory and the mounted folders is lost, including tools installed inside the container, and a running turn stops. Recreate container is also the recovery when a structured-view launch is refused because the project directory is no longer the one the container was created against (it was replaced, or its device number changed); a workspace identity mismatch itself leaves the container intact. If `extra_volumes` overrides the workspace mount, the launch fails naming the override: correct it first, since recreating with the same configuration fails the same way.
+
+Restarting a sandboxed session stops the old Agent in the container and every process its launch started there, backgrounded ones (dev servers, watchers) included, before the new Agent starts. A process that clears its environment (`env -i`, some daemonizers) isn't found and keeps running, as does anything an earlier launch left behind. If the stop fails, the restart goes ahead and the daemon log names the container; stop what is left with `<runtime> stop <container>`.
 
 ## Per-session agent stores
 

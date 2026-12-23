@@ -8,7 +8,7 @@ Before tagging, set the tag's version in `Cargo.toml` and merge that to `main`; 
 
 Pushing a `vX.Y.Z` tag starts `release.yml`. It waits for approval when the `release` environment has required reviewers, runs `Deny advisories` (`cargo deny check advisories` on the tagged tree), and builds the platform binaries through `build-binaries.yml`, which smoke-runs each packaged binary (`.github/scripts/smoke-release-binary.sh`: version, completion, a loopback daemon answering `/api/sessions`, `list --json`) before uploading it. The GitHub release is created as a draft whose body is the version's `## [X.Y.Z]` section of `CHANGELOG.md`, or "No user-facing changes." when there is none. The `promote` job checks that exactly the four tarballs and their checksums are attached, verifies the checksums, and only then publishes it, once `Deny advisories` has not failed.
 
-No workflow publishes sandbox images; build them from `docker/`.
+No sandbox image is published; users supply their own (see [Sandbox image](../guides/sandbox.md#sandbox-image)).
 
 ## Featured plugin pins
 

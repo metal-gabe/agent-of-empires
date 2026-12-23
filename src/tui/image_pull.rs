@@ -39,7 +39,7 @@ pub(crate) enum PullReport {
     Gated {
         command: Option<String>,
     },
-    /// The Daemon no longer has this image configured.
+    /// The Daemon no longer has this image configured, or has none.
     UnknownImage,
     /// The cancel named a pull that has ended; the one running now replaced it.
     Replaced,
@@ -273,6 +273,7 @@ fn is_refusal(error: &HttpError) -> bool {
 
 fn is_unknown_image(error: &HttpError) -> bool {
     is_code(error, crate::daemon::ApiErrorCode::UnknownImage)
+        || is_code(error, crate::daemon::ApiErrorCode::SandboxImageUnset)
 }
 
 /// The client classifies by the `AoE-Error-Code` header and keeps only that code as `body`.

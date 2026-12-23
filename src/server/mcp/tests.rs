@@ -3238,7 +3238,11 @@ async fn create_session_without_a_sandbox_choice_follows_the_project_then_the_de
         (None, true, None, true),
         (Some(true), true, Some(false), false),
     ] {
-        crate::session::update_config(|c| c.sandbox.enabled_by_default = default).unwrap();
+        crate::session::update_config(|c| {
+            c.sandbox.enabled_by_default = default;
+            c.sandbox.default_image = Some("img".into());
+        })
+        .unwrap();
         crate::session::projects::update_overrides("default", scope, "repo", |overrides| {
             overrides.sandbox_enabled = project
         })

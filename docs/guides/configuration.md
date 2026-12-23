@@ -433,7 +433,7 @@ See [Git Worktrees](worktrees.md) for the remaining keys and path templates.
 ```toml
 [sandbox]
 enabled_by_default = false                                    # auto-enable sandbox for new sessions
-# default_image unset: the aoe-sandbox image tagged with your AoE version
+default_image = "my-sandbox:latest"                           # required: this fork publishes no image
 environment = ["GH_TOKEN=$AOE_GH_TOKEN"]                      # env vars forwarded into the container
 ```
 

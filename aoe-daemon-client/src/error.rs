@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 
 pub const ERROR_CODE_HEADER: &str = "aoe-error-code";
 pub const MANAGED_RESUME_CAUSE_HEADER: &str = "aoe-managed-resume-cause";
+pub const SANDBOX_IMAGE_UNSET_MESSAGE: &str =
+    "No Sandbox image is set: set [sandbox] default_image or pass --sandbox-image.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ApiErrorCode {
@@ -76,6 +78,8 @@ pub enum ApiErrorCode {
     AttachProjectRefused,
     /// A sandbox image request named an image no profile configures.
     UnknownImage,
+    /// A sandboxed Session needs an image, but none was requested or configured.
+    SandboxImageUnset,
     AgentHooksNotApproved,
     SmartRenameSkipped,
     SmartRenameFailed,
@@ -223,6 +227,7 @@ impl ApiErrorCode {
             Self::AttachResumeBound => "attach_resume_bound",
             Self::AttachProjectRefused => "attach_project_refused",
             Self::UnknownImage => "unknown_image",
+            Self::SandboxImageUnset => "sandbox_image_unset",
             Self::AgentHooksNotApproved => "agent_hooks_not_approved",
             Self::SmartRenameSkipped => "smart_rename_skipped",
             Self::SmartRenameFailed => "smart_rename_failed",
@@ -377,6 +382,7 @@ impl ApiErrorCode {
             | Self::BranchNotFound
             | Self::AttachProjectRefused
             | Self::UnknownImage
+            | Self::SandboxImageUnset
             | Self::WorktreeNotManaged
             | Self::RenameBranchInvalid
             | Self::RenameBranchNotManaged
@@ -510,6 +516,7 @@ impl ApiErrorCode {
             b"attach_resume_bound" => Self::AttachResumeBound,
             b"attach_project_refused" => Self::AttachProjectRefused,
             b"unknown_image" => Self::UnknownImage,
+            b"sandbox_image_unset" => Self::SandboxImageUnset,
             b"smart_rename_skipped" => Self::SmartRenameSkipped,
             b"smart_rename_failed" => Self::SmartRenameFailed,
             b"smart_rename_timeout" => Self::SmartRenameTimeout,
@@ -936,6 +943,7 @@ mod tests {
             AttachResumeBound,
             AttachProjectRefused,
             UnknownImage,
+            SandboxImageUnset,
             AgentHooksNotApproved,
             SmartRenameSkipped,
             SmartRenameFailed,

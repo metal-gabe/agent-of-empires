@@ -18,7 +18,7 @@ aoe refuses to start a session whose adapter is below the version floor: one in 
 - **Installs not allowed yet:** turn on `acp.allow_agent_install`. The setting is **off by default**, because a global install runs the package's lifecycle scripts as the daemon user. It is `local_only`, so a remote client can't turn it on: enable it from the TUI settings (Advanced) or the config file.
 - **A sandbox container that isn't running:** start the container first, so the install or command can run inside it.
 - **Not installable by aoe:** run the update command by hand, then restart the agent so the version check runs again.
-- **A sandboxed session, in any of these states:** recreating the container restarts the session on a new container from the current local image. Anything outside the working directory and the mounted folders is lost. See [Sandbox](../guides/sandbox.md#available-images).
+- **A sandboxed session, in any of these states:** recreating the container restarts the session on a new container from the current local image. Anything outside the working directory and the mounted folders is lost. See [Image updates](../guides/sandbox.md#image-updates).
 
 ### A sandboxed session's container is gone
 

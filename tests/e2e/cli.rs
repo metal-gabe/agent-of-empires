@@ -2081,7 +2081,7 @@ fn cli_deferred_sandbox_preserves_offline_creation_and_runtime_guards() {
         };
         h.append_config(&format!(
             "[sandbox]\ncontainer_runtime = \"docker\"\nenabled_by_default = {default_sandbox}\n\
-             [hooks]\non_create = {on_create:?}\non_launch = [{:?}]\n",
+             default_image = \"ubuntu:latest\"\n[hooks]\non_create = {on_create:?}\non_launch = [{:?}]\n",
             format!(
                 "touch {}",
                 shell_words::quote(launch_effect.to_str().unwrap())

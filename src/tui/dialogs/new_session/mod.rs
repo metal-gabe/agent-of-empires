@@ -101,7 +101,7 @@ pub(super) const FIELD_HELP: &[FieldHelp] = &[
     },
     FieldHelp {
         name: "Image",
-        description: "Container image. Edit config.toml [sandbox] default_image to change default",
+        description: "Container image. Required when [sandbox] default_image in config.toml is not set",
     },
     FieldHelp {
         name: "Environment",
@@ -766,7 +766,7 @@ impl NewSessionDialog {
             worktree_config_mode: false,
             worktree_config_focused_field: 0,
             sandbox_enabled,
-            sandbox_image: Input::new(config.sandbox.effective_image()),
+            sandbox_image: Input::new(config.sandbox.effective_image().unwrap_or_default()),
             docker_available,
             yolo_mode,
             yolo_mode_default: yolo_mode,
@@ -1535,7 +1535,7 @@ impl NewSessionDialog {
         self.worktree_dirty = false;
         self.sandbox_dirty = false;
 
-        self.sandbox_image = Input::new(config.sandbox.effective_image());
+        self.sandbox_image = Input::new(config.sandbox.effective_image().unwrap_or_default());
 
         if self.sandbox_enabled {
             self.extra_env = config.sandbox.environment.clone();
@@ -1629,7 +1629,7 @@ impl NewSessionDialog {
             worktree_config_mode: false,
             worktree_config_focused_field: 0,
             sandbox_enabled: false,
-            sandbox_image: Input::new(config.sandbox.effective_image()),
+            sandbox_image: Input::new(config.sandbox.effective_image().unwrap_or_default()),
             docker_available: false,
             yolo_mode: false,
             yolo_mode_default: false,
@@ -1730,7 +1730,7 @@ impl NewSessionDialog {
             worktree_config_mode: false,
             worktree_config_focused_field: 0,
             sandbox_enabled: false,
-            sandbox_image: Input::new(SandboxConfig::default().effective_image()),
+            sandbox_image: Input::default(),
             docker_available: false,
             yolo_mode: false,
             yolo_mode_default: false,

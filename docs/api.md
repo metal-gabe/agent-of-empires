@@ -925,8 +925,8 @@ For a single repository, base selectors accept its principal identity and the
 input worktree's path or name. Both aliases target the same repository.
 
 CLI sandbox image selections trim surrounding whitespace. A blank explicit image
-uses `sandbox.default_image`; if that configured value is blank too, creation uses
-the container runtime's default image.
+uses `sandbox.default_image`; if that configured value is blank too, creation is
+refused with `400 sandbox_image_unset`.
 Deferred CLI terminal creation requires an installed sandbox runtime, but not a
 running engine, when no effective `on_create` hooks need a container. Container
 creation hooks and later launch still require the engine. Non-CLI creation
@@ -986,6 +986,7 @@ A project path that is not a directory on the Daemon host returns `400` with
 `aoe-error-code: working_dir_missing`, from this review and from creation.
 Checking out a worktree branch that exists neither locally nor on a remote fails
 creation with `400` and `aoe-error-code: branch_not_found`.
+A sandboxed creation with no `sandbox_image` and no `sandbox.default_image` set for its profile fails with `400` and `aoe-error-code: sandbox_image_unset`.
 
 For an interactive generated worktree title, the review may also receive
 `generated_worktree_branch` and `create_new_branch`. It returns `suggested_title`
@@ -1158,10 +1159,11 @@ When `profile` is omitted, creation uses the server's selected profile or the co
 ## Sandbox image
 
 These endpoints back the TUI's pull
-line (see [Available images](guides/sandbox.md#available-images)). They act only
+line (see [Image updates](guides/sandbox.md#image-updates)). They act only
 on a configured image: the global or a profile's `sandbox.default_image`. Any
 other image is refused with `400 unknown_image`, and an omitted one means the
-global `sandbox.default_image`. `unknown_image`, `pull_replaced` and the pull
+global `sandbox.default_image`, or `400 sandbox_image_unset` when none is set.
+`unknown_image`, `sandbox_image_unset`, `pull_replaced` and the pull
 gate's three refusals set `AoE-Error-Code` to their code, so a client tells them
 apart without reading the body. Images are checked and pulled with the configured
 `container_runtime`. When the configuration can't be read, every endpoint except

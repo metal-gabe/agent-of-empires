@@ -101,6 +101,7 @@ mod v086_retire_bundled_acp_agent;
 mod v900_remove_telemetry;
 mod v901_remove_cityhall;
 mod v902_remove_web_dashboard;
+mod v903_clear_blank_sandbox_image;
 
 /// Fixtures shared by migrations that rewrite agent hook files.
 #[cfg(test)]
@@ -135,7 +136,7 @@ use anyhow::{Context, Result};
 use std::fs;
 use tracing::{debug, info};
 
-const CURRENT_VERSION: u32 = 902;
+const CURRENT_VERSION: u32 = 903;
 const VERSION_FILE: &str = ".schema_version";
 
 /// Version, log name, and the one-time transformation to run.
@@ -411,6 +412,11 @@ const MIGRATIONS: &[Migration] = &[
     (900, "remove_telemetry", v900_remove_telemetry::run),
     (901, "remove_cityhall", v901_remove_cityhall::run),
     (902, "remove_web_dashboard", v902_remove_web_dashboard::run),
+    (
+        903,
+        "clear_upstream_sandbox_image",
+        v903_clear_blank_sandbox_image::run,
+    ),
 ];
 
 /// The data-schema version this build targets, i.e. the version every install

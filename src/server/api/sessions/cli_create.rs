@@ -734,7 +734,12 @@ fn resolve_host_creation(
                 body.sandbox = true;
                 let explicit =
                     (!inherited.image.trim().is_empty()).then_some(inherited.image.as_str());
-                body.sandbox_image = Some(config.sandbox.resolve_image(explicit));
+                body.sandbox_image = Some(
+                    config
+                        .sandbox
+                        .resolve_image(explicit)
+                        .ok_or(crate::session::builder::BuildRefusal::SandboxImageUnset)?,
+                );
                 body.extra_env = inherited.extra_env;
                 body.hook_env = inherited.hook_env;
             }
@@ -751,7 +756,8 @@ fn resolve_host_creation(
             body.sandbox_image = Some(
                 config
                     .sandbox
-                    .resolve_image(body.sandbox_image.take().as_deref()),
+                    .resolve_image(body.sandbox_image.take().as_deref())
+                    .ok_or(crate::session::builder::BuildRefusal::SandboxImageUnset)?,
             );
         }
     }
@@ -1028,8 +1034,11 @@ provider_versions = ["^18"]
     ) -> std::path::PathBuf {
         let repo = home.join("repo");
         std::fs::create_dir(&repo).unwrap();
-        crate::session::update_config(|config| config.sandbox.enabled_by_default = default)
-            .unwrap();
+        crate::session::update_config(|config| {
+            config.sandbox.enabled_by_default = default;
+            config.sandbox.default_image = Some("img".into());
+        })
+        .unwrap();
         let scope = crate::session::ProjectScope::Global;
         let mut project = crate::session::Project::new("repo", repo.to_string_lossy(), scope);
         project.overrides.sandbox_enabled = setting;
@@ -1151,6 +1160,7 @@ provider_versions = ["^18"]
         let repo = home.path().join("repo");
         std::fs::create_dir(&repo).unwrap();
         crate::session::update_config(|config| {
+            config.sandbox.default_image = Some("img".into());
             config
                 .session
                 .custom_agents

@@ -653,6 +653,8 @@ pub enum BuildRefusal {
     RuntimeNotRunning,
     #[error("Project path does not exist: {0}")]
     WorkingDirMissing(String),
+    #[error("{}", crate::daemon::SANDBOX_IMAGE_UNSET_MESSAGE)]
+    SandboxImageUnset,
 }
 
 /// Build an instance with all setup (worktree resolution, sandbox config).
@@ -1146,7 +1148,10 @@ pub fn plan_instance(
         instance.sandbox_info = Some(SandboxInfo {
             enabled: true,
             container_id: None,
-            image: config.sandbox.resolve_image(Some(&params.sandbox_image)),
+            image: config
+                .sandbox
+                .resolve_image(Some(&params.sandbox_image))
+                .ok_or(BuildRefusal::SandboxImageUnset)?,
             container_name: containers::DockerContainer::generate_name(&instance.id),
             extra_env: if params.extra_env.is_empty() {
                 None

@@ -357,14 +357,9 @@ fn value_display_string(value: &FieldValue) -> String {
     }
 }
 
-/// An unset `sandbox.default_image` resolves to the image for this AoE version.
+/// An unset `sandbox.default_image` leaves sandboxed sessions without an image.
 fn unset_display(section: &str, field: &str) -> Option<String> {
-    (section == "sandbox" && field == "default_image").then(|| {
-        format!(
-            "automatic ({})",
-            crate::containers::sandbox_image::automatic_sandbox_image_short()
-        )
-    })
+    (section == "sandbox" && field == "default_image").then(|| "not set".to_string())
 }
 
 /// [`value_display_string`] that names what an unset optional field resolves to.

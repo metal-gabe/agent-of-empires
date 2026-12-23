@@ -167,9 +167,9 @@ where
 /// What the Daemon would sandbox with. Only these are checked or pulled, so a request can't
 /// make the Daemon contact an arbitrary registry or pull an arbitrary image.
 struct Configured {
-    default_image: String,
+    default_image: Option<String>,
     /// What each profile resolves to, for a request that names no image.
-    profile_images: HashMap<String, String>,
+    profile_images: HashMap<String, Option<String>>,
     images: Vec<String>,
     runtime: ContainerRuntimeName,
     checks_enabled: bool,
@@ -192,13 +192,13 @@ impl Configured {
 fn load_configured() -> anyhow::Result<Configured> {
     let config = crate::session::Config::load()?;
     let default_image = config.sandbox.effective_image();
-    let mut images = vec![default_image.clone()];
+    let mut images: Vec<String> = default_image.iter().cloned().collect();
     let mut profile_images = HashMap::new();
     for profile in crate::session::list_profiles()? {
         match crate::session::resolve_config(&profile) {
             Ok(resolved) => {
                 let image = resolved.sandbox.effective_image();
-                if !images.contains(&image) {
+                if let Some(image) = image.as_ref().filter(|image| !images.contains(*image)) {
                     images.push(image.clone());
                 }
                 profile_images.insert(profile, image);
@@ -235,18 +235,24 @@ async fn configured() -> Result<Configured, Response> {
     })
 }
 
-/// A blank request is the automatic image, as everywhere an image resolves; with no image
-/// named the launching `profile`'s image applies, else the global one.
+/// A blank request names no image, as everywhere an image resolves; with no image named the
+/// launching `profile`'s image applies, else the global one, else the request is refused.
 fn resolve_image(
     configured: &Configured,
     requested: Option<&str>,
     profile: Option<&str>,
 ) -> Result<String, Response> {
     match requested.filter(|image| !image.trim().is_empty()) {
-        None => Ok(profile
+        None => profile
             .and_then(|profile| configured.profile_images.get(profile))
             .unwrap_or(&configured.default_image)
-            .clone()),
+            .clone()
+            .ok_or_else(|| {
+                api_error_with_code_header(
+                    ApiErrorCode::SandboxImageUnset,
+                    crate::daemon::SANDBOX_IMAGE_UNSET_MESSAGE,
+                )
+            }),
         // The configured images are trimmed, as every sandbox image resolves.
         Some(image) if configured.images.iter().any(|i| i == image.trim()) => {
             Ok(image.trim().to_string())
@@ -830,6 +836,7 @@ mod tests {
         crate::session::update_config(|c| {
             c.updates.update_check_mode = crate::session::config::UpdateCheckMode::Off;
             c.sandbox.allow_image_pull = false;
+            c.sandbox.default_image = Some("aoe-test/status:latest".into());
         })
         .unwrap();
         let state = crate::server::test_support::build_test_app_state(Vec::new());
@@ -848,7 +855,8 @@ mod tests {
         assert_eq!(code, StatusCode::OK);
         let default_image = crate::session::Config::load_or_warn()
             .sandbox
-            .effective_image();
+            .effective_image()
+            .unwrap();
         assert_eq!(body["image"], default_image.as_str());
         // Checks off: no registry request, and never "current".
         assert_eq!(body["state"], "unknown");
@@ -933,8 +941,8 @@ mod tests {
     #[test]
     fn a_blank_request_is_the_launching_profiles_image() {
         let configured = Configured {
-            default_image: "global:1".to_string(),
-            profile_images: HashMap::from([("work".to_string(), "work:2".to_string())]),
+            default_image: Some("global:1".to_string()),
+            profile_images: HashMap::from([("work".to_string(), Some("work:2".to_string()))]),
             images: vec!["global:1".to_string(), "work:2".to_string()],
             runtime: ContainerRuntimeName::Docker,
             checks_enabled: true,

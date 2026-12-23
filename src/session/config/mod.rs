@@ -3328,9 +3328,8 @@ pub struct SandboxConfig {
     )]
     pub enabled_by_default: bool,
 
-    /// Container image to use for sandboxes. Unset uses the aoe-sandbox image
-    /// tagged with this AoE version.
-    // Unset is never written back, so a save cannot pin today's tag.
+    /// Container image to use for sandboxes. Required unless each sandboxed
+    /// session passes its own image.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[setting(
         label = "Image",
@@ -3715,30 +3714,19 @@ impl Default for SandboxConfig {
 
 impl SandboxConfig {
     /// The image new sandboxes use when nothing more specific is requested.
-    pub fn effective_image(&self) -> String {
+    pub fn effective_image(&self) -> Option<String> {
         self.resolve_image(None)
     }
 
-    /// The first non-blank of `requested` and `default_image`, otherwise the
-    /// automatic image for this AoE version. Every path that picks a sandbox
-    /// image resolves through here.
-    pub fn resolve_image(&self, requested: Option<&str>) -> String {
+    /// The first non-blank of `requested` and `default_image`. Every path that
+    /// picks a sandbox image resolves through here.
+    pub fn resolve_image(&self, requested: Option<&str>) -> Option<String> {
         [requested, self.default_image.as_deref()]
             .into_iter()
             .flatten()
             .map(str::trim)
             .find(|image| !image.is_empty())
-            .unwrap_or(crate::containers::sandbox_image::automatic_sandbox_image())
-            .to_string()
-    }
-
-    /// Whether `image` is the automatic image because the config pins none.
-    /// A `default_image` naming the same tag is an explicit choice.
-    pub fn picks_automatic_image(&self, image: &str) -> bool {
-        self.default_image
-            .as_deref()
-            .is_none_or(|configured| configured.trim().is_empty())
-            && image == crate::containers::sandbox_image::automatic_sandbox_image()
+            .map(str::to_string)
     }
 }
 
@@ -6045,62 +6033,51 @@ mod tests {
         assert_eq!(state.sort_order, Some(SortOrder::LastActivity));
     }
 
-    /// A blank or absent `default_image` is the automatic image; a request
-    /// (CLI flag, dialog, API) beats the config, and a profile value beats the
-    /// global one. A profile's blank value opts back into automatic.
+    /// A request (CLI flag, dialog, API) beats the config, and a profile value
+    /// beats the global one. A blank value is unset.
     #[test]
     fn sandbox_image_resolution_and_profile_precedence() {
-        let automatic = crate::containers::sandbox_image::automatic_sandbox_image();
         let sandbox = |image: Option<&str>| SandboxConfig {
             default_image: image.map(str::to_string),
             ..SandboxConfig::default()
         };
         for (configured, requested, expected) in [
-            (None, None, automatic),
-            (Some(""), None, automatic),
-            (Some("  "), None, automatic),
-            (Some(" my/img:1 "), None, "my/img:1"),
-            (Some("my/img:1"), Some("flag/img:2"), "flag/img:2"),
-            (Some("my/img:1"), Some(" "), "my/img:1"),
-            (None, Some(""), automatic),
+            (None, None, None),
+            (Some(""), None, None),
+            (Some("  "), None, None),
+            (Some(" my/img:1 "), None, Some("my/img:1")),
+            (Some("my/img:1"), Some("flag/img:2"), Some("flag/img:2")),
+            (Some("my/img:1"), Some(" "), Some("my/img:1")),
+            (None, Some(""), None),
         ] {
             assert_eq!(
-                sandbox(configured).resolve_image(requested),
+                sandbox(configured).resolve_image(requested).as_deref(),
                 expected,
                 "{configured:?} {requested:?}"
             );
         }
 
-        for (configured, image, expected) in [
-            (None, automatic, true),
-            (Some(" "), automatic, true),
-            (Some(automatic), automatic, false),
-            (None, "my/img:1", false),
-        ] {
-            assert_eq!(
-                sandbox(configured).picks_automatic_image(image),
-                expected,
-                "{configured:?} {image:?}"
-            );
-        }
-
         for (global, profile, expected) in [
-            (None, serde_json::json!({}), automatic),
-            (Some("global/img:1"), serde_json::json!({}), "global/img:1"),
+            (None, serde_json::json!({}), None),
+            (
+                Some("global/img:1"),
+                serde_json::json!({}),
+                Some("global/img:1"),
+            ),
             (
                 None,
                 serde_json::json!({"sandbox": {"default_image": "profile/img:1"}}),
-                "profile/img:1",
+                Some("profile/img:1"),
             ),
             (
                 Some("global/img:1"),
                 serde_json::json!({"sandbox": {"default_image": "profile/img:1"}}),
-                "profile/img:1",
+                Some("profile/img:1"),
             ),
             (
                 Some("global/img:1"),
                 serde_json::json!({"sandbox": {"default_image": ""}}),
-                automatic,
+                None,
             ),
         ] {
             let config = Config {
@@ -6112,55 +6089,12 @@ mod tests {
             assert_eq!(
                 profile_config::merge_configs(config, &overrides)
                     .sandbox
-                    .effective_image(),
+                    .effective_image()
+                    .as_deref(),
                 expected,
                 "{global:?} {profile}"
             );
         }
-    }
-
-    /// The settings API, profile merge and `config.toml` all see an automatic
-    /// image as an absent key, never as the tag or null.
-    #[test]
-    fn automatic_image_serializes_as_an_absent_key() {
-        let json = serde_json::to_value(SandboxConfig::default()).unwrap();
-        assert!(json.get("default_image").is_none(), "{json}");
-        let toml = toml::Table::try_from(SandboxConfig::default()).unwrap();
-        assert!(!toml.contains_key("default_image"), "{toml}");
-
-        let custom = SandboxConfig {
-            default_image: Some("my/img:1".into()),
-            ..SandboxConfig::default()
-        };
-        assert_eq!(
-            serde_json::to_value(custom).unwrap()["default_image"],
-            serde_json::json!("my/img:1")
-        );
-    }
-
-    /// Saving any setting must not write the automatic image back, or the
-    /// first save would pin the tag of the build that wrote it.
-    #[test]
-    #[serial_test::serial]
-    fn saving_config_leaves_the_automatic_image_unset() {
-        let _guard = crate::session::test_support::isolate_app_dir();
-        fs::create_dir_all(get_app_dir().unwrap()).unwrap();
-        let saved_image = || {
-            let raw = fs::read_to_string(config_path().unwrap()).unwrap();
-            let table: toml::Table = raw.parse().unwrap();
-            table
-                .get("sandbox")
-                .and_then(|sandbox| sandbox.get("default_image"))
-                .map(|image| image.as_str().unwrap().to_string())
-        };
-
-        update_config(|config| config.default_profile = "x".to_string()).unwrap();
-        assert_eq!(saved_image(), None);
-
-        update_config(|config| config.sandbox.default_image = Some("my/img:1".into())).unwrap();
-        assert_eq!(saved_image().as_deref(), Some("my/img:1"));
-        update_config(|config| config.sandbox.default_image = None).unwrap();
-        assert_eq!(saved_image(), None);
     }
 
     #[test]

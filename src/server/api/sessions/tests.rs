@@ -5611,42 +5611,6 @@ fn public_create_session_error_forwards_typed_causes_as_fixed_templates() {
                 "Couldn't pull the Sandbox image ghcr.io/acme/sandbox:1.".into(),
             ),
         ),
-        // Both automatic tags failed: both are named, the runtime's output still is not.
-        (
-            "both automatic tags",
-            crate::containers::sandbox_image::AutomaticImagesUnavailable {
-                exact: "ghcr.io/acme/sandbox:1.19.0".into(),
-                minor: "ghcr.io/acme/sandbox:1.19".into(),
-                source: DockerError::ImagePullFailed {
-                    runtime: "Podman",
-                    image: "ghcr.io/acme/sandbox:1.19.0".into(),
-                    detail: format!("denied: token {SECRET} at /root/.docker/config.json"),
-                    reason: crate::containers::image_pull::PullFailureReason::Other,
-                },
-            }
-            .into(),
-            (
-                "sandbox_image_pull_failed",
-                "Couldn't pull the Sandbox image ghcr.io/acme/sandbox:1.19.0 or its minor tag \
-                 ghcr.io/acme/sandbox:1.19."
-                    .into(),
-            ),
-        ),
-        (
-            "both automatic tags, not found",
-            crate::containers::sandbox_image::AutomaticImagesUnavailable {
-                exact: "ghcr.io/acme/sandbox:1.19.0".into(),
-                minor: "ghcr.io/acme/sandbox:1.19".into(),
-                source: DockerError::ImageNotFound(format!("img {SECRET}")),
-            }
-            .into(),
-            (
-                "sandbox_image_pull_failed",
-                "Couldn't pull the Sandbox image ghcr.io/acme/sandbox:1.19.0 or its minor tag \
-                 ghcr.io/acme/sandbox:1.19."
-                    .into(),
-            ),
-        ),
         (
             "latest image pull",
             anyhow::Error::new(crate::server::session_spawn::ImageUpdateFailed {
@@ -10151,12 +10115,17 @@ async fn create_refuses_pull_latest_image_when_it_cannot_pull() {
     }
     // An allowed create would spawn a real pull, so check its gate directly.
     let _home = crate::session::test_support::isolate_app_dir();
-    crate::session::config::update_config(|config| config.sandbox.allow_image_pull = true).unwrap();
+    crate::session::config::update_config(|config| {
+        config.sandbox.allow_image_pull = true;
+        config.sandbox.default_image = Some("aoe-test/pull-gate:latest".into());
+    })
+    .unwrap();
     let state = crate::server::test_support::build_test_app_state_configured(Vec::new(), |_| {});
     let default_image = crate::session::Config::load()
         .unwrap()
         .sandbox
-        .effective_image();
+        .effective_image()
+        .unwrap();
     for (requested, refused) in [
         (None, None),
         (Some(default_image.as_str()), None),

@@ -39,7 +39,7 @@ file paths, error text, commands and screenshots' captions, then confirm with
 | `area:tui` | `src/tui/`, the terminal UI. |
 | `area:server` | `src/server/`, the HTTP and WebSocket API behind `aoe serve`: endpoints, auth, profile and settings writes. |
 | `area:agents` | `src/agents.rs`, `src/acp/`, `src/hooks/`, status detection, agent and plugin integrations. |
-| `area:docker` | `src/containers/`, `docker/`, sandboxing and images. |
+| `area:docker` | `src/containers/`, sandboxing and images. |
 | `area:core` | `src/session/`, `src/daemon/`, `src/tmux/`, `src/git/`, `src/process/`, `src/plugin/`: session, storage, worktree and lifecycle logic shared by every surface. |
 | `area:infra` | CI, release, packaging, build, test harness, dependencies. |
 | `area:docs` | `docs/`, README. |

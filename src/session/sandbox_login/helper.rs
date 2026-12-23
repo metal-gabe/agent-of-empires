@@ -97,6 +97,8 @@ pub enum LoginError {
     Timeout,
     #[error("the sandbox login was cancelled")]
     Cancelled,
+    #[error("No Sandbox image is set: set [sandbox] default_image")]
+    ImageUnset,
     #[error("the sandbox login failed:\n{message}")]
     Failed { message: String },
     #[error("this login is no longer running")]
@@ -443,8 +445,10 @@ impl LoginHelper {
         let login = target.login;
         let shared = target.credential;
         let binary = runtime.base.binary;
-        let image = config.sandbox.effective_image();
-        let automatic = config.sandbox.picks_automatic_image(&image);
+        let image = config
+            .sandbox
+            .effective_image()
+            .ok_or(LoginError::ImageUnset)?;
         let root = shared.parent().context("shared credential has no parent")?;
         let id = random_id();
         let name = format!("{HELPER_NAME_PREFIX}{id}");
@@ -469,11 +473,11 @@ impl LoginHelper {
             () = cancel.cancelled() => return Err(LoginError::Cancelled),
             () = sweep_root(kind, binary, &shared) => {}
         }
-        // The automatic image may fall back to its minor tag: the helper runs what was ensured.
         let pull_cancel = cancel.clone();
+        let pull_image = image.clone();
         let pulled = tokio::task::spawn_blocking(move || {
             runtime
-                .ensure_image(&image, automatic, &pull_cancel)
+                .ensure_image(&pull_image, &pull_cancel)
                 .map_err(|e| anyhow::anyhow!("pulling the sandbox image: {e}"))
         })
         .await
@@ -481,7 +485,7 @@ impl LoginHelper {
         if cancel.is_cancelled() {
             return Err(LoginError::Cancelled);
         }
-        let image = pulled?;
+        pulled?;
         let argv = helper_argv(kind, binary, &image, &name, &mounts, login, relabel)?;
         let seed = mounts.home_seed.clone();
         let lock = blocking("the login helper seed write", move || {
@@ -1862,6 +1866,7 @@ esac
         crate::session::config::update_config(|c| {
             c.sandbox.shared_credential = SharedCredentialMode::SeparateLogin;
             c.sandbox.container_runtime = crate::session::config::ContainerRuntimeName::Docker;
+            c.sandbox.default_image = Some("aoe-test/login:latest".into());
         })
         .unwrap();
         let cancel = tokio_util::sync::CancellationToken::new();
@@ -1915,6 +1920,7 @@ esac
         crate::session::config::update_config(|c| {
             c.sandbox.shared_credential = SharedCredentialMode::SeparateLogin;
             c.sandbox.container_runtime = crate::session::config::ContainerRuntimeName::Docker;
+            c.sandbox.default_image = Some("aoe-test/login:latest".into());
         })
         .unwrap();
         let cancel = tokio_util::sync::CancellationToken::new();
