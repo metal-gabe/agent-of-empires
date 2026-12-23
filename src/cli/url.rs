@@ -1,4 +1,4 @@
-//! `aoe url` command -- print the live dashboard URL of a running `aoe serve` daemon.
+//! `aoe url`: print the live URL of a running `aoe serve` daemon.
 
 use anyhow::{bail, Result};
 use clap::Args;
@@ -15,7 +15,7 @@ pub struct UrlArgs {
     pub all: bool,
 
     /// Print only the auth token from the primary URL's `?token=` query
-    /// parameter. Useful for scripted login flows or pasting into the PWA.
+    /// parameter. Useful for scripted login flows.
     /// Exits non-zero when the URL has no token (e.g. `--no-auth` server).
     #[arg(long, conflicts_with = "all")]
     pub token_only: bool,

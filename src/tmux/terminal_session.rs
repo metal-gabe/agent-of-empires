@@ -362,7 +362,7 @@ impl TerminalSession {
         Self::resolve_name_indexed(id, title, 0)
     }
 
-    /// [`Self::resolve_name`] for the web dashboard's additional terminal tabs.
+    /// [`Self::resolve_name`] for a client's additional terminal tabs.
     pub fn resolve_name_indexed(id: &str, title: &str, index: u32) -> String {
         PairedTerminal::resolve_name(TerminalKind::Host, id, title, index)
     }
@@ -470,7 +470,7 @@ impl ContainerTerminalSession {
         Self::resolve_name_indexed(id, title, 0)
     }
 
-    /// [`Self::resolve_name`] for the web dashboard's additional terminal tabs.
+    /// [`Self::resolve_name`] for a client's additional terminal tabs.
     pub fn resolve_name_indexed(id: &str, title: &str, index: u32) -> String {
         PairedTerminal::resolve_name(TerminalKind::Container, id, title, index)
     }

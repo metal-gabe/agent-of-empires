@@ -2325,7 +2325,7 @@ pub(super) fn message_day(
     Some((zone, day))
 }
 
-/// A row the dashboard shows as the user's own message.
+/// A row shown as the user's own message.
 fn is_user_turn_row(kind: TranscriptRowKind) -> bool {
     matches!(
         kind,
@@ -2409,7 +2409,7 @@ fn transcript_lines(
     };
 
     let mut out = TranscriptText::new();
-    // The agent's side of a turn carries one time, from its first row, as on the web.
+    // The agent's side of a turn carries one time, from its first row.
     let mut reply_time_due = true;
     let mut unprompted_turn = None;
     let mut i = 0;

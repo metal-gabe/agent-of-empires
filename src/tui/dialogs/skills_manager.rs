@@ -535,8 +535,7 @@ impl SkillsManagerDialog {
                             Style::default().fg(theme.text),
                         ),
                         // AoE's own skills carry the accent so they are
-                        // pickable out of the list at a glance, matching the
-                        // branded badge the dashboard gives them; every other
+                        // pickable out of the list at a glance; every other
                         // source stays dim so the managed ones stand out.
                         Span::styled(
                             format!("{:<10}", row.provenance.source_label()),

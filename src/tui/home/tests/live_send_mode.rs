@@ -108,7 +108,7 @@ fn a_takeover_ends_live_mode_with_a_footer_line_not_a_dialog() {
 
     // (lock owner id, footer line)
     for (owner, line) in [
-        (Some("live-3"), "Web dashboard took control"),
+        (Some("live-3"), "A browser client took control"),
         (Some("tui-4812-2"), "Another TUI took control"),
         (Some("pty-1"), "Another window took control"),
         (None, "Another window took control"),

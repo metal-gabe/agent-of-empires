@@ -8,7 +8,7 @@ use thiserror::Error;
 use crate::daemon::status::daemon_pid;
 use crate::daemon::{DaemonEndpoint, Source};
 
-/// Resolve the local dashboard origin without coupling the transport value to disk.
+/// Resolve the local browser origin without coupling the transport value to disk.
 pub fn local_unix_endpoint(path: PathBuf) -> DaemonEndpoint {
     let dashboard_url = crate::daemon::serve_files::read_serve_urls()
         .into_iter()

@@ -1,4 +1,4 @@
-//! The dashboard's project tree: list one folder, create, move or delete entries.
+//! The project tree: list one folder, create, move or delete entries.
 
 use std::collections::HashSet;
 use std::ffi::OsString;

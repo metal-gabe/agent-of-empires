@@ -132,7 +132,7 @@ fn session_not_found() -> Response {
     (StatusCode::NOT_FOUND, "session not found").into_response()
 }
 
-/// 503 for a worker that did not come up or was lost. The dashboard matches the body,
+/// 503 for a worker that did not come up or was lost. Clients match the body,
 /// which must start with `worker_not_ready`; native clients read the header.
 fn worker_not_ready_response(body: impl Into<String>) -> Response {
     (
@@ -143,7 +143,7 @@ fn worker_not_ready_response(body: impl Into<String>) -> Response {
         .into_response()
 }
 
-/// Plain-text status mapping for a `SupervisorError`. The dashboard matches
+/// Plain-text status mapping for a `SupervisorError`. Clients match
 /// body prefixes (`worker_not_ready`, `rate_limited`, `spawn_cancelled`).
 fn supervisor_error_response(context: &str, err: &SupervisorError) -> Response {
     let (status, body) = match err {

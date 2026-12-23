@@ -992,7 +992,7 @@ fn cli_terminal_start_shows_the_local_cause_of_a_committed_launch_failure() {
 
 /// #3625: `aoe session capture` must run the profile's own
 /// `[[agents.<name>.status_rules]]`, which the manifest-backed branch skipped,
-/// so the CLI and the dashboard agree on a pane's status.
+/// so the CLI and the Daemon agree on a pane's status.
 #[test]
 #[parallel]
 fn cli_session_capture_honors_configured_status_rules() {

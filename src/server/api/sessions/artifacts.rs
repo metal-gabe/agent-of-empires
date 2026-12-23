@@ -2,7 +2,7 @@
 
 use super::*;
 
-/// Largest raw file the dashboard serves; the cap just bounds a pathological
+/// Largest raw file the API serves; the cap just bounds a pathological
 /// read.
 pub(super) const MAX_RAW_FILE_BYTES: u64 = 50 * 1024 * 1024;
 
@@ -78,8 +78,8 @@ pub(super) fn is_scriptable(essence: &str) -> bool {
     ) || essence.ends_with("+xml")
 }
 
-/// Raw file bytes served as `mime` with `nosniff`. The frontend opens these
-/// through a blob URL, which inherits the dashboard's authenticated origin, so
+/// Raw file bytes served as `mime` with `nosniff`. A browser client opens these
+/// through a blob URL, which inherits its authenticated origin, so
 /// a scriptable type is sent as an opaque attachment and never renders there
 /// (#2587).
 pub(super) fn raw_file_response(

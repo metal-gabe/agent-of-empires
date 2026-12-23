@@ -250,7 +250,7 @@ pub(super) fn session_response_from_instance_with_plan(
             ),
         structured_view_off: false,
         // Same agent resolution as `acp_agent` above; computed once here so
-        // the web dashboard and native TUI stop mirroring the gate.
+        // clients stop mirroring the gate.
         // Config-free; the list overlay refines it from its cached config.
         keeps_context: crate::agents::acp_transcript_cli_resumable(
             &inst.tool,

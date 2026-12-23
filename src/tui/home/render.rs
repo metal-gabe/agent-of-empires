@@ -63,7 +63,7 @@ fn compose_list_title(
         suffix.push_str(&sort_order.label().to_lowercase());
     }
     if web_plugin_sort {
-        suffix.push_str(" (plugin sort on web)");
+        suffix.push_str(" (plugin sort in a browser client)");
     }
     let profile_tag = match profile {
         Some(name) => format!(" [{}]", name),
@@ -1140,9 +1140,9 @@ impl HomeView {
                 return;
             }
             let message = if self.dashboard_stop.is_some() {
-                "Connecting to runtime…\n\nEnter: back to the Web dashboard stop   q: Quit"
+                "Connecting to runtime…\n\nEnter: back to the API server stop   q: Quit"
             } else if self.dashboard_launch.is_some() {
-                "Connecting to runtime…\n\nEnter: back to the Web dashboard start   q: Quit"
+                "Connecting to runtime…\n\nEnter: back to the API server start   q: Quit"
             } else {
                 "Connecting to runtime…\n\nq: Quit"
             };
@@ -2663,7 +2663,7 @@ impl HomeView {
 
     /// Point the split worker at the passive half's pane, or drop it when there is none.
     /// Passive capture is observer-only: idle cadence, plain `capture-pane`, never a
-    /// resize, since the terminal is shared with the web dashboard.
+    /// resize, since the terminal is shared with other clients.
     fn sync_split_capture_worker(&mut self, desired: Option<String>) {
         let Some(target) = desired else {
             self.split_capture_worker = None;
@@ -5003,7 +5003,7 @@ impl HomeView {
 
         // Priority-tagged shortcut groups: lower priority survives longer when the footer
         // can't fit everything (iPhone Mosh landscape is ~80 cols). Essentials (Enter / Help
-        // / the running web dashboard) survive first; Diff / Search / Mode / Group drop
+        // / the running API server) survive first; Diff / Search / Mode / Group drop
         // first. Groups render in declaration order, joined with · at render time.
         let mk = |key: &str, desc: &str| -> Vec<Span<'static>> {
             vec![
@@ -5184,7 +5184,7 @@ impl HomeView {
                 groups.push((1, Some(event), mk(&label.replace("Ctrl+", "^"), "New")));
             }
 
-            // Priority 1 is the core daily workflow (new, message, the web dashboard), which
+            // Priority 1 is the core daily workflow (new, message, the API server), which
             // survives the greedy pack at ~80 cols; del stays at p3 and can drop first.
             if self.selected_session.is_some() {
                 let (click, key) = bound(ActionId::SendMessage);

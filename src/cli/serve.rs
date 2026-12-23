@@ -57,7 +57,7 @@ impl From<AuthModeArg> for AuthMode {
 
 #[derive(Args)]
 pub struct ServeArgs {
-    /// Serve the private local API without opening TCP or a dashboard.
+    /// Serve the private local API without opening TCP.
     #[arg(long, conflicts_with_all = ["remote", "tailnet", "behind_proxy", "port", "host", "auth", "no_auth", "no_open", "passphrase", "passphrase_stdin", "allowed_host", "allowed_origin"])]
     pub core_only: bool,
 
@@ -129,7 +129,7 @@ pub struct ServeArgs {
 
     /// Expose the daemon over a public HTTPS tunnel. Prefers Tailscale
     /// Funnel when `tailscale` is installed and logged in (stable
-    /// `.ts.net` URL, installable PWAs survive restarts). Falls back to a
+    /// `.ts.net` URL that survives restarts). Falls back to a
     /// Cloudflare quick tunnel otherwise (fresh URL on every restart).
     #[arg(long)]
     pub remote: bool,
@@ -248,7 +248,7 @@ pub struct ServeArgs {
     )]
     pub restart: bool,
 
-    /// Restore the retained managed launch, including a core replaced by the dashboard.
+    /// Restore the retained managed launch, including a core replaced by a TCP daemon.
     #[arg(long, conflicts_with_all = [
         "stop", "status", "restart", "daemon", "foreground", "daemon_child", "core_only",
         "remote", "tailnet", "no_auth", "auth", "behind_proxy", "read_only",
@@ -662,7 +662,9 @@ pub async fn lock_for_startup(
                 "replacing core-only daemon with full daemon"
             );
             if announce {
-                println!("Replacing the background aoe daemon (PID {pid}) with the web dashboard");
+                println!(
+                    "Replacing the background aoe daemon (PID {pid}) with one that listens on TCP"
+                );
             }
             stop_daemon_locked(&transaction, AfterStop::Replacement, false).await?;
         }
@@ -752,7 +754,7 @@ fn to_serve_args(launch: &ServeLaunch, passphrase: Option<String>) -> ServeArgs 
 }
 
 /// Replay the recorded launch, taking only what the TUI restart controls
-/// (bind, exposure, port, dashboard enablement, passphrase) from `requested`,
+/// (bind, exposure, port, TCP listener, passphrase) from `requested`,
 /// so recorded policy such as `--read-only` and the allowlists survives.
 fn overlay_tui_args(launch: &ServeLaunch, requested: ServeArgs) -> ServeArgs {
     let mut args = to_serve_args(launch, None);
@@ -1019,25 +1021,25 @@ pub fn funnel_notice(
             "Reachable from your tailnet only, not the public internet. Tailscale Funnel is off for this link.",
         ),
         (FunnelReach::Public, _, _) => Some(
-            "Tailscale Funnel is on for this tailnet link, so this dashboard is reachable from the public internet. aoe has withdrawn the link, but the route keeps serving it until you turn Funnel off with `tailscale funnel --https=443 off`.",
+            "Tailscale Funnel is on for this tailnet link, so this Daemon is reachable from the public internet. aoe has withdrawn the link, but the route keeps serving it until you turn Funnel off with `tailscale funnel --https=443 off`.",
         ),
         (FunnelReach::Lost, false, NoticeSurface::Tui) => Some(
-            "Tailscale Funnel now routes to another server. This dashboard is reachable from this machine only. Restart Remote Access once the other server stops.",
+            "Tailscale Funnel now routes to another server. This Daemon is reachable from this machine only. Restart Remote Access once the other server stops.",
         ),
         (FunnelReach::Lost, false, NoticeSurface::Cli) => Some(
-            "Tailscale Funnel now routes to another server. This dashboard is reachable from this machine only. Restart `aoe serve` once the other server stops.",
+            "Tailscale Funnel now routes to another server. This Daemon is reachable from this machine only. Restart `aoe serve` once the other server stops.",
         ),
         (FunnelReach::Lost, true, NoticeSurface::Tui) => Some(
-            "Tailscale Serve no longer routes to this dashboard. It is reachable from this machine only. Restart Remote Access to publish the tailnet link again.",
+            "Tailscale Serve no longer routes to this Daemon. It is reachable from this machine only. Restart Remote Access to publish the tailnet link again.",
         ),
         (FunnelReach::Lost, true, NoticeSurface::Cli) => Some(
-            "Tailscale Serve no longer routes to this dashboard. It is reachable from this machine only. Restart `aoe serve` to publish the tailnet link again.",
+            "Tailscale Serve no longer routes to this Daemon. It is reachable from this machine only. Restart `aoe serve` to publish the tailnet link again.",
         ),
         (FunnelReach::Unknown, false, _) => Some(
-            "Tailscale isn't answering, so the Funnel link is hidden until it does. This dashboard is reachable from this machine only for now.",
+            "Tailscale isn't answering, so the Funnel link is hidden until it does. This Daemon is reachable from this machine only for now.",
         ),
         (FunnelReach::Unknown, true, _) => Some(
-            "Tailscale isn't answering, so the tailnet link is hidden until it does. This dashboard is reachable from this machine only for now.",
+            "Tailscale isn't answering, so the tailnet link is hidden until it does. This Daemon is reachable from this machine only for now.",
         ),
     }
 }
@@ -1200,7 +1202,7 @@ pub(crate) fn daemon_runs_passphrase(passphrase: &str) -> bool {
         .is_some_and(|running| running == passphrase)
 }
 
-/// Returns a verified daemon only when it exposes the web dashboard.
+/// Returns a verified daemon only when it listens on TCP.
 pub(crate) fn web_daemon_pid() -> Option<u32> {
     let pid = daemon_pid()?;
     (!managed_launch(pid).is_ok_and(|launch| launch.core_only)).then_some(pid)
@@ -1574,7 +1576,7 @@ pub(crate) async fn start_dashboard_for_tui(
         } else {
             let startup = lock_for_startup(profile, &mut args, false)
                 .await?
-                .context("Dashboard startup guard is unavailable")?;
+                .context("Daemon startup guard is unavailable")?;
             let startup = tokio::task::spawn_blocking(move || {
                 startup.run_migrations(None)?;
                 Ok::<_, anyhow::Error>(startup)
@@ -1587,7 +1589,7 @@ pub(crate) async fn start_dashboard_for_tui(
             drop(lock);
             start_daemon(profile, &args, &transaction, false).await?;
             tokio::task::spawn_blocking(|| {
-                managed_launch(daemon_pid().context("Dashboard successor is unavailable")?)
+                managed_launch(daemon_pid().context("Daemon successor is unavailable")?)
             })
             .await??
         };
@@ -1607,7 +1609,10 @@ async fn connect_owned_dashboard(
     launch: ServeLaunch,
 ) -> std::result::Result<TuiDashboardLaunch, TuiDashboardLaunchFailure> {
     let target = async {
-        anyhow::ensure!(!launch.core_only, "Successor did not enable the dashboard");
+        anyhow::ensure!(
+            !launch.core_only,
+            "Successor did not enable the TCP listener"
+        );
         let instance = launch
             .instance_id
             .as_deref()
@@ -1617,7 +1622,7 @@ async fn connect_owned_dashboard(
             target.process.as_ref().is_some_and(|(pid, _, owner)| {
                 *pid == launch.pid && owner.as_deref() == Some(instance)
             }),
-            "Dashboard successor identity changed before reconnect"
+            "Daemon successor identity changed before reconnect"
         );
         Ok::<_, anyhow::Error>(target)
     }
@@ -1643,16 +1648,16 @@ async fn connect_owned_dashboard(
         .await?;
         anyhow::ensure!(
             connection.info().owner_instance_id.as_deref() == Some(instance),
-            "Dashboard successor identity changed before reconnect"
+            "Daemon successor identity changed before reconnect"
         );
         anyhow::ensure!(
             predecessor_epoch.is_none_or(|epoch| epoch != connection.info().epoch),
-            "Dashboard successor reused the predecessor epoch"
+            "Daemon successor reused the predecessor epoch"
         );
         let client = endpoint.daemon_client()?;
         anyhow::ensure!(
             tokio::task::spawn_blocking(tui_control_target).await?? == target,
-            "Dashboard successor identity changed before observation"
+            "Daemon successor identity changed before observation"
         );
         Ok::<_, anyhow::Error>((connection, client))
     }
@@ -2079,7 +2084,7 @@ fn replay_args(
         resolve_launch_passphrase(args.passphrase.take(), Some(predecessor_passphrase), || {
             None
         });
-    // A core-only record has no port to replay when the request enables the dashboard.
+    // A core-only record has no port to replay when the request enables TCP.
     resolve_port(&mut args)?;
     Ok(args)
 }

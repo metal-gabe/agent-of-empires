@@ -59,7 +59,7 @@ pub enum LiveTransportReason {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LiveOwnerKind {
-    /// A Web dashboard live view (`live-*`).
+    /// A browser live view (`live-*`).
     Web,
     /// A TUI in live mode (`tui-*`).
     Tui,

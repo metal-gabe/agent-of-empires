@@ -3,7 +3,7 @@
 //! A read is allowed only when the canonicalized target is under one of the
 //! session's project roots, or is a path the session's agent actually touched,
 //! recovered from the ACP event log. Provenance, not a directory allowlist, is
-//! the boundary: the dashboard can open exactly what the agent already worked
+//! the boundary: a client can open exactly what the agent already worked
 //! with, and nothing it never touched.
 //!
 //! The final read opens the file beneath a `cap_std` capability directory, which

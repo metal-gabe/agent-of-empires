@@ -1975,7 +1975,7 @@ pub fn nudge_daemon_enabled(changes: Vec<(String, bool)>) {
             // releasing the settings operation lease.
             if let Err(e) = client.restart_plugin_worker(&id).await {
                 tracing::warn!(
-                    "plugin toggle: daemon did not refresh {id} (saved enabled={enabled}): {e}; restart the daemon or toggle from the dashboard"
+                    "plugin toggle: daemon did not refresh {id} (saved enabled={enabled}): {e}; restart the daemon"
                 );
             }
         }
@@ -2378,7 +2378,7 @@ fn confirm_capabilities(
         }
     }
     if !ui.is_empty() {
-        println!("Plugin {id} will add UI elements to these dashboard slots:");
+        println!("Plugin {id} will add UI elements to these client slots:");
         for u in ui {
             println!("  - {} ({})", u.slot.as_str(), u.id);
             if let Some(command) = terminal_command(u) {

@@ -1,7 +1,7 @@
 // On a push to main, decides whether this commit runs `Cargo Test (macos)`.
 // One commit at a time does, and only the newest waits: it gives way once a
-// newer commit has reached this job too. The macOS job is then skipped, since
-// canceling it would turn the commit red and stop a release or nightly.
+// newer commit has reached this job too. The macOS job is then skipped rather
+// than canceled, so the commit does not turn red.
 // Fails open: anything it cannot establish runs macOS.
 
 const TURN = 'macOS turn';
@@ -22,7 +22,7 @@ const takesTurn = ({ turn, macos }) => macos
   ? macos.status !== 'completed' || ['success', 'failure'].includes(macos.conclusion)
   : Boolean(turn) && turn.status !== 'completed';
 
-// release.yml and nightly.yml build this commit only if it passed macOS.
+// Whether a release or nightly run builds this commit.
 async function needed(github, context) {
   for (const workflow_id of ['release.yml', 'nightly.yml']) {
     const { data } = await github.rest.actions.listWorkflowRuns({

@@ -629,7 +629,7 @@ pub async fn session_diff_file(
     }
 }
 
-/// Serve the current worktree bytes of a diffed file for the dashboard's
+/// Serve the current worktree bytes of a diffed file for a client's
 /// "Open file". The path is confined to the selected repo's worktree with the
 /// session file reader's checks and no provenance fallback, so a file deleted
 /// from the worktree is a 404.
@@ -811,7 +811,7 @@ impl SessionFileScope {
     }
 }
 
-/// Read a session file for the dashboard file viewer.
+/// Read a session file for a client file viewer.
 pub async fn session_file(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,

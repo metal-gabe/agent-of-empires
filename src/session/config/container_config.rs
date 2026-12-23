@@ -3640,7 +3640,7 @@ pub(crate) fn build_container_config(
 
     // Bind-mount the session's managed artifact dir and point the agent at it
     // via AOE_ARTIFACT_DIR, so screenshots/status files the agent writes land
-    // in the host dir the dashboard can serve. See #2587.
+    // in the host dir the Daemon serves. See #2587.
     if let Ok(host_artifact_dir) = crate::session::artifacts::session_artifact_dir(instance_id) {
         volumes.push(VolumeMount {
             host_path: host_artifact_dir.to_string_lossy().to_string(),

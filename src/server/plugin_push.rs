@@ -162,7 +162,7 @@ async fn held_back(state: &AppState, request: &PhonePush) -> Option<&'static str
     let toast = request.toast;
     let watch = state.web_watch_within(IN_USE_WINDOW);
     if toast && (watch == WebWatch::Everything || session.is_some_and(|id| watch.covers(id))) {
-        return Some("the web dashboard is active");
+        return Some("a browser client is active");
     }
     let plugin_id = request.plugin_id.clone();
     tokio::task::spawn_blocking(move || {

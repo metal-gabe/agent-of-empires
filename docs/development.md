@@ -63,7 +63,7 @@ aoe logs
 ```
 
 Use explicit dotted tracing area targets so per-target logging overrides affect
-native and dashboard failures consistently. Every explicit tracing target in
+native and API client failures consistently. Every explicit tracing target in
 `src/` or `aoe-daemon-client/src/` must have a root listed in `DEFAULT_TARGET_ROOTS`
 in `src/logging.rs`. A unit test checks both trees. Targets outside the default
 roots log at `warn` and above unless overridden. Clearing one override in

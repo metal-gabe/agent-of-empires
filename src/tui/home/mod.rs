@@ -334,7 +334,7 @@ pub struct HomeView {
     /// The Daemon's grouping and sort as of the last applied snapshot. Cleared on reconnect,
     /// so the new connection's first value is adopted.
     pub(in crate::tui) observed_sidebar_view: Option<crate::session::config::SidebarView>,
-    /// A web dashboard applies a plugin sort in place of the shared one.
+    /// A browser client applies a plugin sort in place of the shared one.
     pub(super) web_plugin_sort: bool,
     /// An order write that offers Undo once it commits.
     pending_order_change: Option<reorder::OrderChange>,
@@ -424,7 +424,6 @@ pub struct HomeView {
     pub(super) volume_ignores_glob_dialog: Option<ConfirmDialog>,
     pub(super) pending_volume_ignores_glob_data: Option<NewSessionData>,
     pub(super) welcome_dialog: Option<WelcomeDialog>,
-    /// Set when the welcome hands first run to the dashboard; read after the TUI exits.
     pub(super) no_agents_dialog: Option<NoAgentsDialog>,
     pub(super) changelog_dialog: Option<ChangelogDialog>,
     pub(super) info_dialog: Option<InfoDialog>,

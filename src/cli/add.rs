@@ -192,7 +192,7 @@ pub struct AddArgs {
 
     /// First turn sent to the agent once it is ready. A structured session gets
     /// it when `aoe serve` starts the worker. A terminal session keeps it until
-    /// the agent starts (`--launch`, or later from the dashboard or TUI) and
+    /// the agent starts (`--launch`, or later from the TUI or the API) and
     /// types it into a known agent: one with a ready marker, or one without,
     /// which gets 5 seconds to start. A shell and a `--cmd-override` command are
     /// refused here, with nothing created. A terminal session whose agent times
@@ -690,7 +690,7 @@ pub async fn run(profile: &str, args: AddArgs) -> Result<()> {
             );
             crate::tmux::Session::from_name(&receipt.outcome.tmux_session).attach()?;
         } else {
-            println!("(session started without local attachment; use the Daemon host or dashboard to view it)");
+            println!("(session started without local attachment; use the Daemon host or the TUI to view it)");
         }
     } else if row.view == crate::session::View::Structured {
         println!("Structured session lifecycle is managed by the Daemon.");
@@ -706,7 +706,6 @@ pub async fn run(profile: &str, args: AddArgs) -> Result<()> {
             shell_words::quote(&profile),
             shell_words::quote(&row.id)
         );
-        println!("Or use the Daemon dashboard to start the session.");
     }
     Ok(())
 }

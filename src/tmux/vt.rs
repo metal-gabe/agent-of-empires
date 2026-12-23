@@ -3450,7 +3450,7 @@ pub struct Osc52Channel {
     target: String,
     clipboard: Arc<Mutex<Option<String>>>,
     /// Monotonically bumps after publishing a clipboard value. Consumers keep
-    /// their own cursor so one dashboard viewer cannot consume an event for
+    /// their own cursor so one viewer cannot consume an event for
     /// another, and a newly promoted size owner cannot replay an old copy.
     clipboard_seq: Arc<AtomicU64>,
     alive: Arc<AtomicBool>,

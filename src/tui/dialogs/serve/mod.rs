@@ -79,7 +79,7 @@ impl ServeStopRequest {
             match ticket.finish(attempt).await? {
                 JobResult::Stopped | JobResult::Retried { .. } => Ok(()),
                 JobResult::Failed(message) => Err(anyhow::anyhow!(message)),
-                _ => anyhow::bail!("The dashboard stop returned an unrelated result"),
+                _ => anyhow::bail!("The API server stop returned an unrelated result"),
             }
         }
     }
@@ -125,8 +125,8 @@ impl From<crate::cli::serve::TuiDashboardLaunchFailure> for ServeLaunchFailure {
             ) {
             crate::session::sanitized_load_failure(&error)
         } else {
-            tracing::warn!(target: "tui.home", error = %format_args!("{error:#}"), "dashboard launch failed");
-            "Dashboard start failed. Check `aoe logs`; use `aoe serve --status` to inspect the current daemon. If replacement stopped its predecessor, restore the retained launch explicitly with `aoe serve --rollback`.".to_owned()
+            tracing::warn!(target: "tui.home", error = %format_args!("{error:#}"), "API server launch failed");
+            "API server start failed. Check `aoe logs`; use `aoe serve --status` to inspect the current daemon. If replacement stopped its predecessor, restore the retained launch explicitly with `aoe serve --rollback`.".to_owned()
         };
         let mut captured = Self::capture(message);
         captured.target = failure.target;
@@ -134,7 +134,7 @@ impl From<crate::cli::serve::TuiDashboardLaunchFailure> for ServeLaunchFailure {
     }
 }
 
-/// A dashboard launch the App runs, kept on Home so a view opened meanwhile shows it.
+/// An API server launch the App runs, kept on Home so a view opened meanwhile shows it.
 #[derive(Clone)]
 pub enum DashboardLaunch {
     Running {
@@ -323,7 +323,7 @@ impl ServeMode {
     }
 }
 
-/// How the running Web dashboard is reachable, for the Connections hub.
+/// How the running API server is reachable, for the Connections hub.
 pub fn served_via() -> Option<&'static str> {
     ServeMode::reachability(&read_app_file("serve.mode")?)
 }
@@ -1648,7 +1648,7 @@ impl ServeView {
                 self.fail_work(
                     mode,
                     transport,
-                    "Restart requires a verified Daemon identity. Reopen the dashboard before retrying.".to_owned(),
+                    "Restart requires a verified Daemon identity. Reopen the API server view before retrying.".to_owned(),
                 );
                 return;
             };

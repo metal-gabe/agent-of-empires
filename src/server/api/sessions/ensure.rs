@@ -729,9 +729,9 @@ pub async fn ensure_container_terminal(
 }
 
 /// Kill an additional paired terminal (host + container) at `index`. Used when
-/// the web dashboard closes an extra terminal tab so its tmux shell does not
+/// a client closes an extra terminal tab so its tmux shell does not
 /// leak for the session's lifetime. Index 0 is the primary terminal shared with
-/// the native TUI; closing it in the web UI only hides the pane (the TUI keeps
+/// the native TUI; closing it in a client only hides the pane (the TUI keeps
 /// its shell), so this endpoint rejects index 0. See #2437.
 pub async fn kill_terminal(
     State(state): State<Arc<AppState>>,

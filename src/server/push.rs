@@ -1,5 +1,5 @@
 #![allow(clippy::result_large_err)]
-//! Web Push notifications for the dashboard PWA.
+//! Web Push notifications for browser clients.
 //!
 //! Sends VAPID-signed pushes to subscribed browsers when session status
 //! transitions require user attention (v1: Running -> Waiting only).
@@ -369,7 +369,7 @@ impl SubscriptionStore {
             .collect()
     }
 
-    /// Record the device behind a subscription when the dashboard that owns it
+    /// Record the device behind a subscription when the browser client that owns it
     /// asks for its status, binding subscriptions stored before device tracking.
     pub async fn bind_client(
         &self,
@@ -618,7 +618,7 @@ struct DwellState {
 /// behind the semaphore and are processed in FIFO order.
 pub const SEND_CONCURRENCY: usize = 8;
 
-/// Subscriptions to notify when a dashboard device is active: only that device's
+/// Subscriptions to notify when a browser device is active: only that device's
 /// subscriptions when it has one, else every subscriber.
 fn select_subscriptions_for_device(
     subs: Vec<Subscription>,
@@ -639,7 +639,7 @@ fn select_subscriptions_for_device(
     }
 }
 
-/// Subscriptions to notify for a session push: the foreground dashboard's device
+/// Subscriptions to notify for a session push: the foreground browser's device
 /// when it has a subscription, else every subscriber.
 pub async fn subscriptions_for_session(
     state: &super::AppState,
@@ -674,7 +674,7 @@ pub async fn spawn_consumer(state: std::sync::Arc<super::AppState>) {
         let mut dwell: HashMap<String, DwellState> = HashMap::new();
         // Tracks the last suppression reason so we only log on transitions
         // (active → suppressed, suppressed → active, or reason flip),
-        // instead of every 500ms tick while the dashboard is open.
+        // instead of every 500ms tick while a client is open.
         let mut last_suppress_reason: Option<&'static str> = None;
 
         // Interleave receiving status changes with polling the dwell map for sessions whose
@@ -901,13 +901,13 @@ async fn fire_due_pushes(
     };
     let push = push.clone();
 
-    // Suppress pushes when the user is actively using aoe (TUI or web dashboard).
+    // Suppress pushes when the user is actively using aoe (TUI or browser client).
     // Focus-mode windows only cover their own session; the others still fire.
     let web_watch = app_state.web_watch_within(std::time::Duration::from_secs(30));
     let suppress_reason = if crate::session::is_tui_active(std::time::Duration::from_secs(30)) {
         Some("TUI is active")
     } else if web_watch == super::state::WebWatch::Everything {
-        Some("web dashboard is active")
+        Some("browser client is active")
     } else {
         None
     };
@@ -1068,7 +1068,7 @@ pub async fn fire_wake_fired_push(
         tracing::debug!(
             target: "push.wake_fired",
             session = %session_id,
-            "suppressed: web dashboard is active"
+            "suppressed: browser client is active"
         );
         return;
     }
@@ -1188,7 +1188,7 @@ pub async fn fire_sandbox_login_push(
         .web_watch_within(std::time::Duration::from_secs(30))
         .covers(session_id)
     {
-        tracing::debug!(target: "push.sandbox_login", session = %session_id, "suppressed: web dashboard is active");
+        tracing::debug!(target: "push.sandbox_login", session = %session_id, "suppressed: browser client is active");
         return;
     }
     let subs = subscriptions_for_session(&state, &push).await;
@@ -1817,7 +1817,7 @@ mod tests {
         assert_eq!(
             endpoints(select_subscriptions_for_device(all(), Some([1u8; 32]))),
             ["https://p/desktop"],
-            "only the active dashboard device is notified"
+            "only the active browser device is notified"
         );
         assert_eq!(
             endpoints(select_subscriptions_for_device(all(), Some([3u8; 32]))).len(),
@@ -1827,7 +1827,7 @@ mod tests {
         assert_eq!(
             endpoints(select_subscriptions_for_device(all(), None)).len(),
             3,
-            "no active dashboard device notifies every subscriber"
+            "no active browser device notifies every subscriber"
         );
 
         let mut with_originless_match = all();

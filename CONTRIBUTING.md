@@ -1,8 +1,8 @@
 # Contributing to AoE
 
-Search existing [issues](../../issues) and [pull requests](../../pulls) before
-starting. Discuss significant features or architecture changes in an issue.
-All contributions follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+This is a personal fork of agent-of-empires with GitHub Issues turned off.
+Search existing [pull requests](https://github.com/metal-gabe/agent-of-empires/pulls)
+before starting. All contributions follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Contribution scope
 
@@ -14,9 +14,9 @@ these guidelines do not guarantee acceptance.
 - Keep initial feature suggestions brief: explain the user problem, existing
   workflow's limits, and proposed change. Read and edit your submission yourself,
   including AI-generated text; respect maintainer reading time.
-- Check assignees and active PRs to avoid duplicate work. Agree on significant
-  designs, acceptance criteria, and non-goals before implementation; an issue
-  alone is not approval. Follow the latest agreed scope or ask to revisit it.
+- Check active PRs to avoid duplicate work. Agree on significant designs,
+  acceptance criteria, and non-goals before implementation. Follow the latest
+  agreed scope or ask to revisit it.
 - Fix the responsible layer, respect user configuration, and keep approved
   opt-in behavior opt-in. Reuse existing sources of truth; justify new dependencies
   and explain which build paths need them.
@@ -31,7 +31,7 @@ cargo-nextest --locked`).
 ```sh
 git clone https://github.com/YOUR_USERNAME/agent-of-empires.git
 cd agent-of-empires
-git remote add upstream https://github.com/agent-of-empires/agent-of-empires.git
+git remote add upstream https://github.com/metal-gabe/agent-of-empires.git
 cargo build
 cargo nextest run --workspace
 ```
@@ -55,18 +55,14 @@ optional shared build cache.
 
 `feat`, `fix`, `perf`, `security`, and `revert` changes appear in generated
 release notes. Maintenance types such as `build`, `chore`, `ci`, `docs`,
-`refactor`, `style`, and `test` do not. A web scope follows the same rule, so
-`feat(web)` is visible and `refactor(web)` is not. The PR title check enforces
+`refactor`, `style`, and `test` do not, whatever the scope. The PR title check enforces
 `<type>(<scope>)?: <lowercase subject>`. A `!` after the type or scope proposes
 a major release; use it only for breaking changes that warrant one.
 
 ## Pull requests
 
-Open the PR against `main` and complete the template. Include:
-
-- what changed and why;
-- how it was tested;
-- related issues.
+Open the PR against `main` and complete the template. Include what changed and
+why, and how it was tested.
 
 A change people can see in the TUI needs a screenshot or a short video of it
 in the PR description before it merges.
@@ -91,12 +87,9 @@ adds or removes a macOS `cfg`, a portable `aoe-daemon-client` module stops
 being portable, or the PR touches any `aoe-daemon-client` file outside the
 portable list in the gate. It also runs macOS when it cannot inspect the diff: 300 or more
 changed files, or a Rust or TOML file with no patch, by its new or old name.
-`Cargo.lock` is sensitive only in the merge queue, so a lockfile-only PR skips
-macOS and the queue runs it, unless the PR already passed macOS on that head.
 When adding macOS-specific code or tests outside its covered paths, extend the sensitive-file list in
 [macos-gate.cjs](.github/scripts/macos-gate.cjs). To force a run, add
-`ci-macos` and re-run the `macOS gate` job. The first merge-queue entry skips
-macOS when its PR already passed it on the same head, label or not.
+`ci-macos` and re-run the `macOS gate` job.
 
 On pushes to `main` one commit at a time runs macOS and only the newest waits;
 the commits in between show it as skipped
@@ -108,13 +101,13 @@ under both its old and new path. Markdown and `docs/`
 files are docs, except Markdown under `.github/`, which counts as code.
 Docs-only PRs skip Clippy, MSRV and every Rust test leg. These skips need the
 gate to read the full file list: a diff of 300 or more files, or a failed gate,
-runs every job. The merge queue runs every job.
+runs every job.
 
 Releases ship from `v*` tags, with optional daily nightlies of `main`.
 Maintainer instructions live in
 [docs/development/releases.md](docs/development/releases.md).
 
-Merge rules and area owners are in [MAINTAINERS.md](MAINTAINERS.md).
+Merge rules are in [MAINTAINERS.md](MAINTAINERS.md).
 
 ## Review rubric
 
@@ -138,8 +131,8 @@ and name the document that must change. Do not ask for docs describing behavior
 the PR does not change; correcting documentation that is already wrong is in
 scope for any PR.
 
-Reviewers also check open issues and epics for architectural or design direction
-before approving. A change that works against an agreed plan, such as adding
+Reviewers also check the ADRs and `CONTEXT.md` for architectural or design
+direction before approving. A change that works against an agreed plan, such as adding
 agent-specific code to core where the plan moves that behavior into a plugin
 (#5308, #5289), is a blocking finding even when it is locally correct; name the
 conflicting issue or ADR in the review. Behavior the plan keeps in core, such as
@@ -151,7 +144,5 @@ the reviewer may push the fixes to the PR branch instead of waiting on the
 contributor. Push a normal commit on top of the branch and say in the review
 what was pushed. If the branch is behind `main` or conflicts, merge `main` into
 it with a merge commit. Never rebase or force-push. Pushing needs the PR's
-"Allow edits by maintainers" setting, which organisation-owned forks lack. For
-those forks, and for contributors on the [exclusion
-list](MAINTAINERS.md#reviewer-push-exclusions), leave the fixes to the
+"Allow edits by maintainers" setting; without it, leave the fixes to the
 contributor and apply the rubric as usual.

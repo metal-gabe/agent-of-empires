@@ -514,7 +514,7 @@ impl HomeView {
         }
         let (id, mut message) = self.prompt_failure_queue.remove(0);
         // A Session started from a suggestion holds no turn locally, so the
-        // prompt comes from the item's link, the same one the web dashboard copies.
+        // prompt comes from the item's link.
         let prompt = self
             .get_instance(&id)
             .and_then(|i| i.pending_initial_turn.as_ref())

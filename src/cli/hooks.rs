@@ -41,7 +41,7 @@ fn print_status(profile: &str) -> Result<()> {
     } else {
         println!("Agent hooks: not approved");
         println!("  Run `aoe hooks approve`, answer the `aoe serve` prompt, or click Allow");
-        println!("  in the TUI or web dashboard when a launch asks.");
+        println!("  in the TUI or another client when a launch asks.");
     }
     print_disclosure(profile);
     Ok(())
@@ -92,9 +92,9 @@ fn installs_hooks(profile: &str) -> bool {
 /// How long the `aoe serve` question waits before starting without an answer.
 const PROMPT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
-/// Asks once in an interactive `aoe serve`, so a dashboard launch never stops on
+/// Asks once in an interactive `aoe serve`, so a client's launch never stops on
 /// unapproved hooks, and returns whether the user accepted. Enter accepts; end of input
-/// or no answer within 30 seconds declines, and the web can still approve later.
+/// or no answer within 30 seconds declines, and a client can still approve later.
 /// It asks only when stdin is a terminal this process holds the foreground of, where a
 /// read can't stop it with SIGTTIN, and the question goes to stderr, which must be a
 /// terminal too, so `> log` can't hide it. An unreadable config skips the question rather

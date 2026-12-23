@@ -1,5 +1,5 @@
 //! Host and AoE-agent resource sampling for the system-health views, shared by
-//! the TUI strip and the web dashboard's strip.
+//! the TUI strip and the API.
 
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
@@ -25,7 +25,7 @@ pub enum PressureBand {
 }
 
 impl PressureBand {
-    /// The band's wire and display name. Both dashboards spell a band from
+    /// The band's wire and display name. Clients spell a band from
     /// this one mapping; the TUI upper-cases it for its status row.
     pub fn as_str(self) -> &'static str {
         match self {

@@ -1,4 +1,4 @@
-//! Token-based authentication middleware for the web dashboard.
+//! Token-based authentication middleware for the Daemon's HTTP API.
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
@@ -1031,7 +1031,7 @@ pub async fn auth_middleware(
         return handle_session_authenticated(&state, client_ip, request, next, session_id).await;
     }
 
-    // A browser can drop the token cookie, a frame load's only credential, so the dashboard puts
+    // A browser can drop the token cookie, a frame load's only credential, so a client puts
     // a one-time ticket in the frame's address. It opens that page alone: the request gets no
     // principal and the response no token.
     let page_frame = match unbound_claim(&request) {
@@ -1937,7 +1937,7 @@ mod tests {
                 async move { app.oneshot(req).await.unwrap().status() }
             };
 
-            // 404 when the build embeds no dashboard; either way auth let it through.
+            // No route serves this path; either way auth let it through.
             let shell = get("/plugins/github/prs", Some(&cookie)).await;
             assert!(
                 matches!(shell, StatusCode::OK | StatusCode::NOT_FOUND),

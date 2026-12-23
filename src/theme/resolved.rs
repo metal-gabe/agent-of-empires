@@ -1,6 +1,6 @@
 //! Server-side theme projections.
 //!
-//! `ResolvedTheme` is the payload the web dashboard consumes from
+//! `ResolvedTheme` is the payload clients read from
 //! `GET /api/themes/:name` and `GET /api/theme/current`. It is derived
 //! from the canonical [`Theme`] (loaded from a builtin TOML or a custom
 //! TOML in `~/.agent-of-empires/themes/*.toml`) by:

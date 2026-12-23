@@ -456,7 +456,7 @@ pub(super) async fn acp_event_listener(state: Arc<AppState>) {
         }
 
         // Approval pushes bypass active-session suppression but wait out the configured
-        // response window first, so answering from the TUI or dashboard sends nothing.
+        // response window first, so answering from any client sends nothing.
         if let crate::acp::state::Event::ApprovalRequested { approval } = frame.event.as_ref() {
             let state_for_push = state.clone();
             let session_id = frame.session_id.clone();
@@ -2016,7 +2016,7 @@ async fn revert_retry_starting(
 
 /// Fold a projected status into an `Instance` under `policy`. Pure mutation;
 /// callers hold the write lock. Sends a `StatusChange` on
-/// `status_tx` so push notifications and the dashboard see the
+/// `status_tx` so push notifications and clients see the
 /// transition like any tmux-driven one.
 pub(crate) fn apply_status_intent(
     inst: &mut Instance,

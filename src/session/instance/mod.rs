@@ -736,7 +736,7 @@ pub struct Instance {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_accessed_at: Option<Timestamp>,
     /// Wall-clock time of the most recent transition into `Idle`. Used by
-    /// the TUI and web dashboard to highlight a freshly-stopped session
+    /// clients to highlight a freshly-stopped session
     /// for the duration of the configured idle-decay window
     /// (`Config.theme.idle_decay_minutes`); past the window the row drops
     /// back to the regular static idle look. Distinct from

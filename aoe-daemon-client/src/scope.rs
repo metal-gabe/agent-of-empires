@@ -16,8 +16,8 @@ pub enum SessionScope {
     /// archived nor trashed. Matches what a user thinks of as "my active
     /// sessions".
     Live,
-    /// Everything except trashed sessions: the dashboard sidebar, which
-    /// still shows archived rows but loads the trash on demand.
+    /// Everything except trashed sessions: a sidebar that still shows
+    /// archived rows but loads the trash on demand.
     Untrashed,
     /// Sessions currently in the trash (`remove` but not yet purged). Kept
     /// separate because #3156 flagged that an external supervisor keying on

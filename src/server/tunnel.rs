@@ -714,7 +714,7 @@ pub enum TailscaleProbe {
 
 impl TailscaleProbe {
     /// Whether to start Tailscale Funnel. A timeout fails closed rather than silently picking a
-    /// Cloudflare quick tunnel, whose rotating URL breaks installed PWAs.
+    /// Cloudflare quick tunnel, whose URL rotates on every restart.
     pub fn use_funnel(self) -> anyhow::Result<bool> {
         match self {
             Self::Available => Ok(true),
@@ -1555,7 +1555,7 @@ impl RouteWatch {
                 info!(target: "serve.tunnel", https_port, "Tailscale Serve routes to this daemon again; advertising its URL")
             }
             (Self::Serve, FunnelReach::Public) => {
-                error!(target: "serve.tunnel", https_port, "Tailscale Funnel was switched on for this --tailnet route; the dashboard is publicly reachable, so its URL is withdrawn. Turn it off with `tailscale funnel --https={https_port} off`")
+                error!(target: "serve.tunnel", https_port, "Tailscale Funnel was switched on for this --tailnet route; the Daemon is publicly reachable, so its URL is withdrawn. Turn it off with `tailscale funnel --https={https_port} off`")
             }
             (_, FunnelReach::Lost) => {
                 warn!(target: "serve.tunnel", https_port, "Tailscale {name} no longer routes to this daemon, so its URL is no longer advertised")

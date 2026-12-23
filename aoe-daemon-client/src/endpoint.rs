@@ -1,4 +1,4 @@
-//! Resolved Daemon transport and dashboard coordinates, independent of host discovery.
+//! Resolved Daemon transport and browser origin, independent of host discovery.
 
 #[cfg(unix)]
 use crate::transport::UnixTransport;
@@ -7,7 +7,7 @@ use super::{DaemonClient, DaemonClientError};
 
 #[derive(Clone)]
 pub struct DaemonEndpoint {
-    /// Browser-reachable dashboard origin, independent of the API transport.
+    /// Browser-reachable Daemon origin, independent of the API transport.
     dashboard_url: Option<String>,
     pub base_url: String,
     token: Option<String>,
@@ -26,12 +26,12 @@ impl std::fmt::Debug for DaemonEndpoint {
 }
 
 impl DaemonEndpoint {
-    /// Local Unix transport with an already-resolved dashboard origin, if any.
+    /// Local Unix transport with an already-resolved browser origin, if any.
     /// Peer ownership authorizes it, so it carries no bearer token.
     #[cfg(unix)]
     pub fn local_unix(unix: UnixTransport, dashboard_url: Option<String>) -> Self {
         Self {
-            // HTTP request targets use this placeholder, not the dashboard origin.
+            // HTTP request targets use this placeholder, not the browser origin.
             base_url: "http://localhost".to_owned(),
             dashboard_url,
             token: None,
@@ -77,7 +77,7 @@ impl DaemonEndpoint {
         self.token.is_some()
     }
 
-    /// Browser origin for dashboard navigation, separate from API reachability.
+    /// Browser origin for navigation, separate from API reachability.
     pub fn dashboard_url(&self) -> Option<&str> {
         self.dashboard_url.as_deref()
     }

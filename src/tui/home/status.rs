@@ -1165,7 +1165,7 @@ impl HomeView {
             ApprovalResolution::Resolved => {
                 self.remove_structured_pending_approval(&result.session_id, &result.nonce);
             }
-            // Already resolved elsewhere (the dashboard, or the server's compare-and-set
+            // Already resolved elsewhere (another client, or the server's compare-and-set
             // lost the race): clear it and say so, matching the structured view's feedback
             // instead of dropping it silently. Guarded so it can't stomp an info dialog the
             // user is mid-read on.

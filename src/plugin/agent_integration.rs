@@ -1381,7 +1381,7 @@ fn acp_consent_lines(acp: &AcpDeclaration, inherited: Option<AcpEnv>) -> Vec<Str
     lines
 }
 
-/// The declared client profile: capability flags and name lists the dashboard and TUI act on,
+/// The declared client profile: capability flags and name lists clients act on,
 /// and the memory path regex a browser runs.
 fn profile_consent_lines(profile: &AgentProfileDeclaration) -> Vec<String> {
     let flags: Vec<&str> = [

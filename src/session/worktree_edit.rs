@@ -160,7 +160,7 @@ pub fn ensure_sandbox_container_released(session_id: &str, is_sandboxed: bool) -
             // container that came back up between the probe above and here is
             // refused rather than force-killed: only the two server callers hold
             // `instance_lock`, and the CLI, TUI, and trash paths race a daemon
-            // reconcile or a Start from the dashboard.
+            // reconcile or a Start through the API.
             match container.discard_if_stopped() {
                 Teardown::Removed => {
                     tracing::info!(

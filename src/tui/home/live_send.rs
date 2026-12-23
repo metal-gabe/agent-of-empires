@@ -311,7 +311,7 @@ pub(in crate::tui) struct TakenLive {
 }
 
 /// Which kind of window took a Session's live control from this TUI, read from the
-/// size-owner id: the Web dashboard registers `live-*`, a TUI `tui-*`.
+/// size-owner id: a browser client registers `live-*`, a TUI `tui-*`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::tui) enum LiveTakeover {
     Web,
@@ -330,7 +330,7 @@ impl LiveTakeover {
 
     pub(in crate::tui) fn label(self) -> &'static str {
         match self {
-            Self::Web => "Web dashboard took control",
+            Self::Web => "A browser client took control",
             Self::Tui => "Another TUI took control",
             Self::Other => "Another window took control",
         }

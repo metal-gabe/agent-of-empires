@@ -1361,8 +1361,7 @@ impl SettingsView {
             s
         };
 
-        // The save/error status renders on its own footer row below the hints
-        // (the dashboard's hints-then-bar ordering), so it can never collide
+        // The save/error status renders on its own footer row below the hints, so it can never collide
         // with field content the way the old in-panel message did (issue
         // #2083). Only the message text is coloured; errors are red and stick
         // until the next keypress, the "Settings saved" toast is green and

@@ -542,15 +542,14 @@ fn spawn_worker() -> Worker<Req, Res> {
 }
 
 /// The empty pane's setup advice for the plugin providers' `enabled` flags.
-/// `offered` says whether the dashboard shows Set up suggestions, which it
-/// does only while a featured plugin offers them.
+/// `offered` says whether a featured plugin offers suggestions.
 fn setup_lines(enabled: &[bool], offered: bool) -> Option<&'static [&'static str]> {
     if enabled.contains(&true) {
         None
     } else if !enabled.is_empty() {
         Some(&[
-            "Your suggestion sources are off. Turn one on in the web",
-            "dashboard under Settings › Suggestions.",
+            "Your suggestion sources are off. Turn one on with",
+            "PATCH /api/suggestions/sources on the Daemon's API.",
         ])
     } else if offered {
         Some(&[
@@ -560,11 +559,11 @@ fn setup_lines(enabled: &[bool], offered: bool) -> Option<&'static [&'static str
             "  suggest_session tool, or run: aoe suggest \"<title>\" --prompt \"<prompt>\"",
             "",
             "Suggestions stay until you start or dismiss them. For GitHub issues and",
-            "PRs too, use Set up suggestions on the web dashboard's homepage, or run:",
+            "PRs too, install a featured suggestions plugin, for example:",
             "",
             "  aoe plugin install gh:agent-of-empires/plugin-github",
             "",
-            "then turn it on in the web dashboard under Settings › Suggestions.",
+            "then turn its sources on with PATCH /api/suggestions/sources.",
         ])
     } else {
         Some(&[
@@ -578,7 +577,7 @@ fn setup_lines(enabled: &[bool], offered: bool) -> Option<&'static [&'static str
             "",
             "  aoe plugin install gh:agent-of-empires/plugin-github",
             "",
-            "then turn it on in the web dashboard under Settings › Suggestions.",
+            "then turn its sources on with PATCH /api/suggestions/sources.",
         ])
     }
 }
@@ -1477,7 +1476,7 @@ impl SuggestionsView {
         {
             notes.push((
                 format!(
-                    "{0} suggestions are hidden because {0} is off in Settings › Suggestions.",
+                    "{0} suggestions are hidden because {0} is off for this Profile.",
                     provider.name
                 ),
                 Style::default().fg(theme.dimmed),

@@ -135,7 +135,7 @@ tower-http = { version = "0.7", features = ["compression-gzip", "compression-zst
 mime_guess = "2.0"
 argon2 = "0.6"
 subtle = "2"
-# Passkey (WebAuthn) sign-in for the web dashboard. Links OpenSSL: vendored by the default
+# Passkey (WebAuthn) sign-in for browser clients. Links OpenSSL: vendored by the default
 # `vendored` feature, from the system otherwise.
 webauthn-rs = "0.5"
 

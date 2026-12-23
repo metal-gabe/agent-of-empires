@@ -587,7 +587,7 @@ impl HttpClient {
     }
 
     /// `GET /api/plugins/ui-state`. The daemon-wide plugin UI snapshot
-    /// (host-rendered slots + notifications) the web dashboard polls; the
+    /// (host-rendered slots + notifications) clients poll; the
     /// native structured view renders the TUI-applicable subset (#2402).
     /// Global, not session-scoped, so a miss must not be classified as a
     /// session-not-found.
@@ -1319,8 +1319,7 @@ impl HttpClient {
     /// off. Read from the daemon rather than local config on purpose: the
     /// native view can attach to a remote daemon over `AOE_DAEMON_URL`,
     /// where this host's `config.toml` describes a different install, and
-    /// the daemon already resolves the active profile's value for the web
-    /// dashboard. See #3253.
+    /// the daemon already resolves the active profile's value. See #3253.
     pub async fn compaction_reminder(&self) -> Result<Option<u8>, HttpError> {
         /// The two `/api/about` fields the view needs.
         #[derive(serde::Deserialize)]

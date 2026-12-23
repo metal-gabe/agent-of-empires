@@ -3173,7 +3173,7 @@ async fn ignore_refuses_an_archived_or_trashed_session() -> anyhow::Result<()> {
     }
 
     // The snapshot can go stale between the handler's read and the commit: a
-    // local CLI archives the stored row while the dashboard still sees it live.
+    // local CLI archives the stored row while a client still sees it live.
     storage.update(|stored, _| {
         let row = stored
             .iter_mut()
@@ -3312,7 +3312,7 @@ async fn reclaim_ownership_clears_manager_and_ignore_in_one_commit() -> anyhow::
 }
 
 /// A trashed row is shelved, not mid-lifecycle: `/access` used to answer a
-/// generic `lifecycle_busy`, which the dashboard cannot act on, while every
+/// generic `lifecycle_busy`, which a client cannot act on, while every
 /// other entry point returned the row's own code.
 #[tokio::test]
 #[serial_test::serial]
@@ -10170,7 +10170,7 @@ async fn create_refuses_pull_latest_image_when_it_cannot_pull() {
     }
 }
 
-/// The dashboard pulls only a configured image; a create that pulls must not reach further.
+/// A client pulls only a configured image; a create that pulls must not reach further.
 #[tokio::test]
 async fn create_refuses_to_pull_an_unconfigured_image() {
     use std::os::unix::fs::PermissionsExt;
@@ -10457,7 +10457,7 @@ async fn create_persists_initial_prompt_as_pending_turn() {
         axum::http::HeaderName::from_static("x-aoe-prompt-origin"),
         axum::http::HeaderValue::from_static("tui"),
     );
-    // A multi-line preset prompt, as the dashboard and the TUI send it.
+    // A multi-line preset prompt, as clients send it.
     const MULTI_LINE: &str = "Review it\n\n1. Find it.   Then run:\r\n2. Done\n";
     for (title, headers) in [
         ("with-prompt", axum::http::HeaderMap::new()),

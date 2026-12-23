@@ -187,7 +187,7 @@ pub(crate) fn builtin_acp_registry() -> &'static crate::acp::AgentRegistry {
 ///
 /// Whether an agent can fork does not depend on which generation is installed,
 /// so these two predicates read the descriptor directly instead of probing the
-/// binary. They answer per row while a menu or a dashboard renders, and a probe
+/// binary. They answer per row while a menu or a list renders, and a probe
 /// there would spawn a subprocess on the render thread.
 pub fn structured_fork_capable(tool: &str, agent_name: Option<&str>) -> bool {
     let resolved = agent_name.filter(|s| !s.is_empty()).unwrap_or(tool);

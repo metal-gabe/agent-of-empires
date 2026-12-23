@@ -361,7 +361,7 @@ pub fn check_merge_base_status(repo_path: &Path, base_branch: &str) -> Option<St
     }
 }
 
-/// Limits on diffing one file, shared by the TUI and the dashboard. The byte
+/// Limits on diffing one file, shared by the TUI and the API. The byte
 /// limit counts old plus new content.
 pub const MAX_CONTENTS_BYTES: usize = 5_000_000;
 pub const MAX_CONTENTS_LINES: usize = 200_000;

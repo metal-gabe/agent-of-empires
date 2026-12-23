@@ -48,15 +48,15 @@ pub struct PluginPageView {
     pub url: String,
     /// The page's bridge gates on these; the grant covers all of them for an active plugin.
     pub capabilities: Vec<String>,
-    /// The page opted in to receive the `?link=` value of its dashboard URL.
+    /// The page opted in to receive the `?link=` value of its client URL.
     pub deep_link: bool,
-    /// `"header"` or `"sidebar"`: where the desktop dashboard lists the page.
+    /// `"header"` or `"sidebar"`: where a desktop client lists the page.
     pub placement: &'static str,
     /// The page opted in to showing the session it opens in a split pane.
     pub split_view: bool,
-    /// The page's `visible_when` setting is off: the dashboard leaves the page out of its lists, and a direct link still opens it.
+    /// The page's `visible_when` setting is off: clients leave the page out of its lists, and a direct link still opens it.
     pub hidden: bool,
-    /// Lets the dashboard tell an open page that another version of its file is installed.
+    /// Lets a client tell an open page that another version of its file is installed.
     pub revision: Option<String>,
 }
 

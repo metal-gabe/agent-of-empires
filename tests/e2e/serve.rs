@@ -1727,7 +1727,7 @@ fn tui_local_restart_preserves_the_gate_without_the_env_variable() {
     let (port, token) = wait_for_local_dashboard(&h);
     assert!(
         login_status_required(port, &token).unwrap(),
-        "the TUI-launched Local dashboard did not enable the passphrase gate"
+        "the TUI-launched local API server did not enable the passphrase gate"
     );
 
     // A fresh tmux server is required: tmux pins the global environment from
@@ -1759,7 +1759,7 @@ fn tui_local_restart_preserves_the_gate_without_the_env_variable() {
     h.send_keys_unfenced("R");
     h.wait_for("Press Enter to restart.");
     h.send_keys_unfenced("Enter");
-    h.wait_for("Dashboard start failed");
+    h.wait_for("API server start failed");
     assert_eq!(daemon_pid(&h), Some(successor));
     assert!(
         wait_for_login_status(&h),

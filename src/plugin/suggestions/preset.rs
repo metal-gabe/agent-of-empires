@@ -33,9 +33,8 @@ pub fn default_preset(config: &Config) -> Preset {
         available.available_list(),
     )
     .unwrap_or_default();
-    // Same rule as the web wizard, including the Agent's own default view; the spawn
-    // fills model and effort from `acp_defaults`.
-    // A suggestion starts from the dashboard, where `auto` means Structured view.
+    // Includes the Agent's own default view; the spawn fills model and effort from
+    // `acp_defaults`. A suggestion's `auto` means Structured view.
     let structured = config
         .acp
         .starts_structured_for(&agent, crate::session::config::AutoView::Structured)

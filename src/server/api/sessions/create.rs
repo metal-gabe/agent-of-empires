@@ -3,7 +3,7 @@
 use super::*;
 
 /// A failed on_create hook in the words the TUI and local owners have always seen. It keeps
-/// its cause, so the Web dashboard can still name a Repo hook; no `source`, so `{:#}` doesn't
+/// its cause, so a client can still name a Repo hook; no `source`, so `{:#}` doesn't
 /// repeat the cause the text already includes.
 #[derive(Debug, thiserror::Error)]
 #[error("{text}")]

@@ -1,4 +1,4 @@
-//! The Connections hub behind R: this computer's Web dashboard, plus its Daemon whenever the
+//! The Connections hub behind R: this computer's API server, plus its Daemon whenever the
 //! Daemon needs attention. While the Daemon is offline it is also the home screen's takeover.
 
 use std::time::{Duration, Instant};
@@ -175,7 +175,7 @@ impl DaemonAttention {
     }
 }
 
-/// What the Web dashboard row says.
+/// What the API server row says.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WebState {
     Off,
@@ -227,8 +227,8 @@ impl ConnectionsView {
         view
     }
 
-    /// The home screen's takeover while the Daemon can't be reached. `launch_failed`: a Web
-    /// dashboard start hidden with Esc failed, and Enter shows why.
+    /// The home screen's takeover while the Daemon can't be reached. `launch_failed`: an API
+    /// server start hidden with Esc failed, and Enter shows why.
     pub fn offline(attention: DaemonAttention, reason: Option<&str>, launch_failed: bool) -> Self {
         let web = if launch_failed {
             WebState::Failed
@@ -249,7 +249,7 @@ impl ConnectionsView {
         }
     }
 
-    /// Follow the Daemon and Web dashboard while open, keeping the selected row.
+    /// Follow the Daemon and API server while open, keeping the selected row.
     pub fn refresh(&mut self, daemon: Option<DaemonAttention>, web: WebState) {
         let selected = self.rows().get(self.selected).copied();
         self.daemon = daemon;
@@ -266,7 +266,7 @@ impl ConnectionsView {
         self.reason = reason;
     }
 
-    /// The Web dashboard row's state, so a refresh can keep a known transport.
+    /// The API server row's state, so a refresh can keep a known transport.
     pub fn web(&self) -> &WebState {
         &self.web
     }
@@ -293,7 +293,7 @@ impl ConnectionsView {
         self.offline_takeover() || self.restartable()
     }
 
-    /// Enter on the Web dashboard row submits; the Daemon row has nothing to open. The Serve
+    /// Enter on the API server row submits; the Daemon row has nothing to open. The Serve
     /// key that opened the hub submits from any row, except on a takeover, once it is a
     /// separate press: 700 ms after the last one, or after any other key. A key-repeat event
     /// never counts.
@@ -544,7 +544,7 @@ mod tests {
             DialogResult::Cancel
         ));
 
-        // With the Daemon row first, Enter on it does nothing; Down reaches the dashboard.
+        // With the Daemon row first, Enter on it does nothing; Down reaches the API server.
         let mut view = ConnectionsView::new(Some(DaemonAttention::ReadOnly), WebState::Off);
         assert!(matches!(
             press(&mut view, KeyCode::Enter),

@@ -2874,7 +2874,7 @@ async fn sandbox_login_queue_keeps_http_prompt() {
             })
             .collect()
     };
-    // The cause lets the dashboard offer its Log in button beside the guidance.
+    // The cause lets a client offer its Log in button beside the guidance.
     assert_eq!(
         guidance(),
         vec![(

@@ -1205,7 +1205,7 @@ impl Session {
     }
 
     /// [`Self::capture_window_composited_with_cursor`] plus which rows
-    /// soft-wrap, for the Web dashboard. A composited window reports none.
+    /// soft-wrap, for browser clients. A composited window reports none.
     /// Reuses `pane0` across calls so a steady poll skips the `list-panes`
     /// fork; a failed or empty capture clears it, so a blank pane re-lists
     /// panes on every call. A pane moved to another session is

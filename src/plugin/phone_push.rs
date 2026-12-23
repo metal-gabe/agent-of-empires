@@ -36,7 +36,7 @@ pub struct PhonePush {
 /// What a tap opens.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PushTarget {
-    /// A dashboard path the host built.
+    /// A client path the host built.
     Page(String),
     /// An id the plugin named; it may not exist.
     Session(String),

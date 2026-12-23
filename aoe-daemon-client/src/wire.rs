@@ -1805,7 +1805,7 @@ impl PromptOrigin {
         *self == Self::Unknown
     }
 
-    /// Request header the dashboard, TUI and CLI identify themselves with.
+    /// Request header the browser client, TUI and CLI identify themselves with.
     pub const HEADER: &'static str = "x-aoe-prompt-origin";
 
     /// The origin a client may claim over HTTP. Anything else is `Unknown`.
@@ -2025,7 +2025,7 @@ pub struct SessionResponse {
     pub lifecycle_generation: u64,
     /// True when the session's structured-view worker was auto-stopped for
     /// inactivity (resumable/dormant), as opposed to a deliberate Stop. Lets
-    /// the dashboard render a distinct dormant dot instead of a live-idle one.
+    /// a client render a distinct dormant dot instead of a live-idle one.
     /// A deliberate Stop keeps `status: "Stopped"` and reports `false` here.
     /// See #2250.
     #[serde(default)]
@@ -2043,8 +2043,8 @@ pub struct SessionResponse {
     #[serde(default)]
     pub created_at: String,
     pub last_accessed_at: Option<String>,
-    /// Wall-clock time of the most recent transition into Idle. Used by the
-    /// web dashboard to fade a freshly-stopped session's color toward neutral.
+    /// Wall-clock time of the most recent transition into Idle. Lets a
+    /// client fade a freshly-stopped session's color toward neutral.
     /// Distinct from `last_accessed_at`: viewing or messaging a session bumps
     /// `last_accessed_at` but leaves `idle_entered_at` alone.
     pub idle_entered_at: Option<String>,
@@ -2235,8 +2235,8 @@ pub struct SessionResponse {
     pub notify_on_idle: Option<bool>,
     pub notify_on_error: Option<bool>,
     /// How this session is rendered: `structured` (ACP native rendering) or
-    /// `terminal` (tmux-backed PTY). The web dashboard branches on this to
-    /// pick the structured panels vs the terminal view.
+    /// `terminal` (tmux-backed PTY). Clients branch on this to
+    /// pick the structured panels or the terminal view.
     #[serde(default, skip_serializing_if = "crate::View::is_terminal")]
     pub view: crate::View,
     /// Whether the daemon can preserve this agent's context across a future
@@ -2287,7 +2287,7 @@ pub struct SessionResponse {
     #[serde(default)]
     pub acp_capable: bool,
     /// The session's captured ACP session id, present only once the
-    /// structured-view worker has minted one. The web dashboard passes this
+    /// structured-view worker has minted one. A client passes this
     /// as `fork_from` on a structured fork create and gates the "Fork" action
     /// on it together with `acp_can_fork`. Omitted when absent (terminal
     /// sessions, or structured ones whose worker has not minted an id yet).
@@ -2324,7 +2324,7 @@ pub struct SessionResponse {
     /// Whether switching this session between terminal and structured view
     /// preserves the conversation (only claude pairings share one
     /// CLI-resumable transcript). Server-owned via
-    /// `agents::acp_transcript_cli_resumable` so the dashboard and TUI stop
+    /// `agents::acp_transcript_cli_resumable` so clients stop
     /// each recomputing it from `tool` + `acp_agent`. Omitted for
     /// non-preserving pairings.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -2336,7 +2336,7 @@ pub struct SessionResponse {
     #[serde(default)]
     pub agent_profile: AgentProfileWire,
     /// Repos in the multi-repo workspace (empty for single-repo sessions).
-    /// Each entry mirrors `WorkspaceRepo` minus paths the dashboard does
+    /// Each entry mirrors `WorkspaceRepo` minus paths a client does
     /// not need to display.
     #[serde(default)]
     pub workspace_repos: Vec<WorkspaceRepoSummary>,

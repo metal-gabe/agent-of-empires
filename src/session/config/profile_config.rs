@@ -58,8 +58,7 @@ impl ProfileConfig {
 ///
 /// Pure read: never creates the profile directory. Goes through the
 /// non-creating path resolver so a GET `/api/settings?profile=<unknown>`
-/// (which the dashboard fires on mount before profiles resolve) does
-/// not pollute `profiles/` with a stub directory.
+/// does not pollute `profiles/` with a stub directory.
 pub fn load_profile_config(profile: &str) -> Result<ProfileConfig> {
     load_profile_config_via(profile, &super::read_file)
 }
@@ -372,8 +371,7 @@ pub fn validate_volume_format(volume: &str) -> Result<(), String> {
 
 /// Validate a sandbox env entry: bare `KEY` or `KEY=VALUE`. The key is
 /// letters, digits, and underscores and must not start with a digit; the
-/// value (after `=`) is unconstrained. Mirrors the dashboard's client-side
-/// check so the schema drives both surfaces.
+/// value (after `=`) is unconstrained.
 pub fn validate_env_format(entry: &str) -> Result<(), String> {
     let re = regex::Regex::new(r"^[A-Za-z_][A-Za-z0-9_]*(=.*)?$").unwrap();
     if re.is_match(entry) {

@@ -479,7 +479,7 @@ pub struct SessionService {
 /// so a caller cannot forge an identity (#2897).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum SessionCaller {
-    /// A human-facing surface (HTTP dashboard, TUI).
+    /// A human-facing surface (TUI, CLI, browser client).
     User,
     /// A plugin worker, identified by its connection's plugin id.
     Plugin { plugin_id: String },

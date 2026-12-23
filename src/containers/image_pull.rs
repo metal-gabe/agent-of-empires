@@ -129,7 +129,7 @@ struct FlightState {
 }
 
 /// Flight ids start from this process's start time in microseconds, so a restarted Daemon
-/// doesn't hand out an id a client still holds. They stay below 2^53, so the dashboard's numbers
+/// doesn't hand out an id a client still holds. They stay below 2^53, so a JavaScript client's numbers
 /// keep them exact.
 static NEXT_FLIGHT: LazyLock<AtomicU64> = LazyLock::new(|| {
     let started = std::time::SystemTime::now()

@@ -1031,7 +1031,7 @@ impl Instance {
 
     /// The sidebar workspace this session belongs to, which the shared Custom order stores:
     /// `repoPath::branch`, or `repoPath::__session__::id` without a worktree. Mirrors the
-    /// Daemon's `workspace_id_for_session` and the dashboard's `useWorkspaces`.
+    /// Daemon's `workspace_id_for_session`.
     pub fn workspace_id(&self) -> String {
         let repo = self.repo_path().trim_end_matches('/');
         match &self.worktree_info {

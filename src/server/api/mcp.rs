@@ -1,7 +1,7 @@
 //! REST handlers for the unified MCP management surface (#1996).
 //!
 //! `GET /api/mcp/servers` resolves the effective MCP set for an agent and
-//! returns the redaction-safe view the dashboard renders. The mutating routes
+//! returns the redaction-safe view clients render. The mutating routes
 //! resolve a conflict and keep or drop a server removed from a native config,
 //! and create, edit or delete AoE-owned global servers.
 //! All values are redacted; AoE never writes an agent-native config.

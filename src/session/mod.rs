@@ -2069,8 +2069,8 @@ mod tests {
         // Regression: previously `load_profile_config` flowed through
         // `get_profile_dir` which `create_dir_all`'d the profile dir as a
         // side effect of the read. That meant any GET against a profile
-        // name that did not yet exist (the dashboard's mount-time settings
-        // fetch fires before the profile list resolves) polluted
+        // name that did not yet exist (a settings fetch racing the profile
+        // list) polluted
         // `profiles/` with a stub directory, and the stub then showed up
         // in subsequent GET /api/profiles responses. The read must stay
         // pure.

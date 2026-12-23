@@ -22,7 +22,7 @@ Live send works for the Terminal and Tool views too, not just the agent pane: wh
 
 A structured session has no agent pane to relay into, so its live form is the native structured view: `Enter` and `Tab` open that view instead of relaying keystrokes. Its Terminal and Tool views are still relayed, since those panes are real tmux targets. A single click only selects such a row while Structured view is on screen, where there is no pane to relay into. Archived and trashed rows are only selected too.
 
-If another window takes live control of the session, from the Web dashboard or another TUI, AoE leaves live mode and the shortcut bar names who took it, followed by the key that takes it back (`Enter`). A structured session's agent pane has no live mode, so there the line names no key. With the shortcut bar hidden, a one-time status flash says the same.
+If another window takes live control of the session, from another TUI or a browser client, AoE leaves live mode and the shortcut bar names who took it, followed by the key that takes it back (`Enter`). A structured session's agent pane has no live mode, so there the line names no key. With the shortcut bar hidden, a one-time status flash says the same.
 
 If a shell replaces the agent in its pane, AoE leaves live mode within a few seconds, so what you type until then still reaches that shell. It does not notice a shell inside a container, or one that replaced the agent before live mode had seen it running.
 
@@ -87,11 +87,11 @@ If the session's tmux window is split, by hand or by an agent that spawns a pane
 
 ## The VT live transport
 
-The TUI's agent preview and the dashboard's agent terminal render through a persistent VT channel by default. `tmux pipe-pane` streams the agent's raw output into an in-process terminal grid instead of polling `capture-pane`. Agent clipboard writes (OSC 52) reach your clipboard, and synchronized output keeps partial repaints off screen. Managed terminal input uses separate tmux commands that check the original pane identity before delivering keys or paste.
+The TUI's agent preview and the Daemon's live terminal stream render through a persistent VT channel by default. `tmux pipe-pane` streams the agent's raw output into an in-process terminal grid instead of polling `capture-pane`. Agent clipboard writes (OSC 52) reach your clipboard, and synchronized output keeps partial repaints off screen. Managed terminal input uses separate tmux commands that check the original pane identity before delivering keys or paste.
 
 The channel needs tmux 3.4 or newer. A pane that cannot arm one, a grid that could not be seeded or is catching up with a resize, an older tmux, or a non-Unix host falls back to polling automatically: everything still works, with more latency and no synchronized-output hold. A split window is composited from `capture-pane` snapshots, with the TUI preview keeping pane 0 on its VT grid. The paired host and container shells always render from `capture-pane` snapshots, which avoids prompt-paint races. On Unix they arm a raw `pipe-pane` observer that wakes the capture loop on pane output and forwards OSC 52, so an idle shell is not captured repeatedly. If the observer cannot arm, dies, or the pane already has a `pipe-pane` of your own, or the window is split into several panes, they poll on a timer instead.
 
-To rule the transport in or out while troubleshooting, toggle **Live terminal stream** under Settings (Tmux tab, Advanced) or set `[tmux] vt_live = false`. The TUI applies a change on its next capture cycle; web connections pick it up when they reconnect.
+To rule the transport in or out while troubleshooting, toggle **Live terminal stream** under Settings (Tmux tab, Advanced) or set `[tmux] vt_live = false`. The TUI applies a change on its next capture cycle; live terminal WebSocket clients pick it up when they reconnect.
 
 Without native access, the TUI agent preview falls back to `capture-pane` and
 does not re-arm pane input. This also applies to output-only VT channels on

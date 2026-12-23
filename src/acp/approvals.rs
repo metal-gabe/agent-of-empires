@@ -96,8 +96,8 @@ pub struct Approval {
     /// Options the agent offered.
     #[serde(default)]
     pub options: Vec<ApprovalOption>,
-    /// `is_choice_list(&options)`, resolved server-side so the TUI and the
-    /// web dashboard cannot disagree about which cards are answer lists.
+    /// `is_choice_list(&options)`, resolved server-side so clients
+    /// cannot disagree about which cards are answer lists.
     #[serde(default)]
     pub choice: bool,
     /// Full ExitPlanMode markdown, which `tool_call.args_preview` may truncate.

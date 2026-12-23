@@ -27,7 +27,7 @@ pub(super) fn build_router(state: Arc<AppState>) -> Router {
         )
         .route("/api/runtime/ws", get(super::runtime::runtime_ws))
         // Explicit browser visibility heartbeat. Ordinary API requests do not
-        // imply the dashboard is foregrounded, so they must not suppress push.
+        // imply a browser client is foregrounded, so they must not suppress push.
         .route("/api/presence", post(api::post_dashboard_presence))
         // Sessions
         .route(
@@ -1145,7 +1145,7 @@ mod tests {
         let ids: [(&str, bool); 3] = [
             ("forged status=200 path=/pwned", false),
             (overlong.as_str(), false),
-            // A uuid, which is what the dashboard's fetch interceptor sends.
+            // A uuid, which is what a browser client sends.
             ("6f1c2b7e-0f2a-4a1e-9d3c-2b8f5a0c7d11", true),
         ];
         for (header, echoed) in ids {

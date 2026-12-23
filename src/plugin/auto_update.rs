@@ -63,7 +63,7 @@ pub struct SweepSummary {
 ///
 /// When a `notifier` is present (the `aoe serve` daemon), an applied update
 /// restarts its worker there, and an update skipped because it needs fresh
-/// consent also surfaces a notification so the dashboard shows it in-product
+/// consent also surfaces a notification so clients show it in-product
 /// instead of only logging a CLI instruction, unless the user already dismissed
 /// that exact version. Without one, a running daemon is asked to reload each
 /// applied update.

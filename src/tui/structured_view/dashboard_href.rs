@@ -1,4 +1,4 @@
-/// Resolve a link against the browser-reachable dashboard, not the Daemon's
+/// Resolve a link against the Daemon's browser-reachable origin, not its
 /// API transport. Absolute HTTP(S) links pass through. Keep bootstrap query
 /// parameters such as `token` when resolving a relative link.
 pub(super) fn resolve_href(dashboard_url: Option<&str>, href: &str) -> std::io::Result<String> {
@@ -8,13 +8,13 @@ pub(super) fn resolve_href(dashboard_url: Option<&str>, href: &str) -> std::io::
     let dashboard_url = dashboard_url.ok_or_else(|| {
         std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
-            "this relative link needs a reachable dashboard; start `aoe serve` or set AOE_DASHBOARD_URL",
+            "this relative link needs the Daemon's HTTP address; start `aoe serve` or set AOE_DASHBOARD_URL",
         )
     })?;
     let mut base = reqwest::Url::parse(dashboard_url).map_err(|error| {
         std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
-            format!("invalid dashboard origin: {error}"),
+            format!("invalid Daemon origin: {error}"),
         )
     })?;
     let (href_path, href_fragment) = match href.split_once('#') {

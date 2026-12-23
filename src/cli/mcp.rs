@@ -1620,7 +1620,7 @@ fn unsupported_auth(launch: &ServeLaunch) -> Option<String> {
     if launch.core_only {
         return Some(
             "The running daemon is core-only and does not listen on TCP, so it has no /mcp URL.\n\
-             Start a dashboard daemon with: aoe serve"
+             Start a TCP daemon with: aoe serve"
                 .into(),
         );
     }
@@ -1671,7 +1671,7 @@ impl RouteProbe {
             StatusCode::UPGRADE_REQUIRED => Self::PlaintextRefused,
             // Auth middleware rate-limits before route dispatch, even for an absent route.
             StatusCode::TOO_MANY_REQUESTS => Self::RateLimited,
-            // Without the route, a `web` build's GET-only dashboard fallback answers 405.
+            // A GET-only fallback route answers 405.
             StatusCode::NOT_FOUND | StatusCode::METHOD_NOT_ALLOWED => Self::Absent,
             _ if status.is_server_error() || status.is_redirection() => Self::Unverified,
             _ => Self::Served,

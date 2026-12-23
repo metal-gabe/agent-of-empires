@@ -154,7 +154,7 @@ This document contains the help content for the `aoe` command-line program.
 
 Agent of Empires (aoe) is a terminal session manager that uses tmux to help you manage and monitor AI coding agents like Claude Code and OpenCode.
 
-Run without arguments to launch the TUI dashboard.
+Run without arguments to launch the TUI.
 
 **Usage:** `aoe [OPTIONS] [COMMAND]`
 
@@ -187,7 +187,7 @@ Run without arguments to launch the TUI dashboard.
 * `mcp` — Inspect the effective MCP server set (provenance, conflicts, drift)
 * `skill` — Query and manage agent skills
 * `hooks` — Let AoE write agent hooks into each agent's own config, for every agent and every profile
-* `serve` — Start the aoe daemon: REST/WebSocket API, plus the web dashboard in builds that embed it
+* `serve` — Start the aoe daemon and its REST/WebSocket API
 * `daemon` — Control the background aoe daemon; `start` is `aoe serve --no-open`, the other verbs are its `--stop`, `--status` and `--restart` flags
 * `url` — Print the URL of a running `aoe serve` daemon
 * `acp` — Manage the ACP structured-view workers (doctor, ps, logs, prompt, approve, ...)
@@ -249,7 +249,7 @@ Add a new session
 * `--cmd-override <CMD_OVERRIDE>` — Override the agent binary command
 * `--structured-view` — Render this session in the structured view (ACP-based native rendering) instead of the Agent's default view. Without this (or `--agent`) the session opens in the view configured for its Agent: `acp.structured_view_agents` first, then `acp.structured_view`, and terminal view for an Agent that cannot run structured view. Ignored for tools with no ACP adapter
 * `--terminal-view` — Render this session in the terminal view even when its Agent's configured default view is structured
-* `--prompt <PROMPT>` — First turn sent to the agent once it is ready. A structured session gets it when `aoe serve` starts the worker. A terminal session keeps it until the agent starts (`--launch`, or later from the dashboard or TUI) and types it into a known agent: one with a ready marker, or one without, which gets 5 seconds to start. A shell and a `--cmd-override` command are refused here, with nothing created. A terminal session whose agent times out or shows a dialog carries `initial_prompt_error`
+* `--prompt <PROMPT>` — First turn sent to the agent once it is ready. A structured session gets it when `aoe serve` starts the worker. A terminal session keeps it until the agent starts (`--launch`, or later from the TUI or the API) and types it into a known agent: one with a ready marker, or one without, which gets 5 seconds to start. A shell and a `--cmd-override` command are refused here, with nothing created. A terminal session whose agent times out or shows a dialog carries `initial_prompt_error`
 * `--prompt-file <PATH>` — Read the first turn from a file. Same rules as `--prompt`
 * `--agent <AGENT>` — Pick a specific ACP agent for the structured view (e.g., claude-code, codex)
 * `--model <MODEL>` — Override the model used by the ACP agent (e.g., claude-opus-4-7, gpt-5, gemini-2.5-pro). Forwarded to the agent at session start
@@ -494,7 +494,7 @@ Manage session lifecycle (start, stop, attach, etc.)
 * `set-base` — Set or clear the per-session diff base branch. The diff view compares the worktree against this ref instead of the auto-detected default. Useful when the PR target differs from the project default (stacked PRs, hotfix off `release/*`, renamed default branch). See #970
 * `snooze` — Snooze a session for a duration (temporary archive, auto wakes)
 * `unsnooze` — Wake a snoozed session immediately
-* `pin` — Pin a session to the top of its header in the session list and the web dashboard, under every sort, with the sessions sharing its worktree. Pinning cancels archive, ignore and snooze; archiving, ignoring or snoozing it clears the pin
+* `pin` — Pin a session to the top of its header in the session list, under every sort, with the sessions sharing its worktree. Pinning cancels archive, ignore and snooze; archiving, ignoring or snoozing it clears the pin
 * `unpin` — Unpin a session
 * `hide` — Hide a session: move it to the Hidden section of the session list. It keeps running, notifying and taking sends, and using it does not unhide it. Hiding clears the pin; pinning clears the session's own hide, not its group's
 * `unhide` — Unhide a session. One in a hidden group stays hidden until the group is unhidden
@@ -770,7 +770,7 @@ Wake a snoozed session immediately
 
 ## `aoe session pin`
 
-Pin a session to the top of its header in the session list and the web dashboard, under every sort, with the sessions sharing its worktree. Pinning cancels archive, ignore and snooze; archiving, ignoring or snoozing it clears the pin
+Pin a session to the top of its header in the session list, under every sort, with the sessions sharing its worktree. Pinning cancels archive, ignore and snooze; archiving, ignoring or snoozing it clears the pin
 
 **Usage:** `aoe session pin <IDENTIFIER>`
 
@@ -869,7 +869,7 @@ Import existing Claude Code sessions from disk. Scans the given path(s) (default
 ###### **Options:**
 
 * `--all` — Import every discoverable Claude session, ignoring the path filter
-* `--structured` — Import as structured-view sessions (rendered in the web dashboard and the structured TUI view) instead of terminal/tmux sessions. Structured sessions replay their transcript under `aoe serve`
+* `--structured` — Import as structured-view sessions (rendered in the structured TUI view) instead of terminal/tmux sessions. Structured sessions replay their transcript under `aoe serve`
 * `--group <GROUP>` — Place imported sessions under this session group
 * `--launch` — Start terminal sessions immediately after importing (spawns the tmux pane running `claude --resume <id>`). Ignored for structured imports
 * `--dry-run` — List what would be imported without creating anything
@@ -1950,13 +1950,13 @@ Let AoE write agent hooks for every agent, on every profile
 
 ## `aoe serve`
 
-Start the aoe daemon: REST/WebSocket API, plus the web dashboard in builds that embed it
+Start the aoe daemon and its REST/WebSocket API
 
 **Usage:** `aoe serve [OPTIONS]`
 
 ###### **Options:**
 
-* `--core-only` — Serve the private local API without opening TCP or a dashboard
+* `--core-only` — Serve the private local API without opening TCP
 * `--port <PORT>` — Port to listen on. Falls back to the `AOE_SERVE_PORT` environment variable, then `[serve] port` in config.toml, then 8080 (debug builds default to 8081 so a `cargo run` instance does not collide with an installed release `aoe`)
 * `--host <HOST>` — Host/IP to bind to (use 0.0.0.0 for LAN/VPN access)
 
@@ -1971,7 +1971,7 @@ Start the aoe daemon: REST/WebSocket API, plus the web dashboard in builds that 
 * `--allowed-host <HOST>` — Extra `Host` header value to accept (repeatable). The DNS-rebinding gate trusts loopback, any routable IP-literal `Host` (LAN/tailnet IPs can't be rebound), and a non-wildcard `--host` by default. A browser `Origin` is accepted without `--allowed-origin` only when it is allowlisted or has the exact same authority as `Host`; add a HOSTNAME or mDNS name here when serving behind a reverse proxy, a custom tunnel, or by name when binding `0.0.0.0` (access by IP needs no flag). Auto-injected tunnel hosts (`--remote`) need no flag
 * `--allowed-origin <ORIGIN>` — Extra browser `Origin` to accept (repeatable, full origin `scheme://host[:port]`, e.g. `https://aoe.example.com:8443`). Needed only for a reverse proxy on a nonstandard port; standard 80/443 origins for `--allowed-host` entries are derived automatically
 * `--read-only` — Read-only mode: view terminals but cannot send keystrokes
-* `--remote` — Expose the daemon over a public HTTPS tunnel. Prefers Tailscale Funnel when `tailscale` is installed and logged in (stable `.ts.net` URL, installable PWAs survive restarts). Falls back to a Cloudflare quick tunnel otherwise (fresh URL on every restart)
+* `--remote` — Expose the daemon over a public HTTPS tunnel. Prefers Tailscale Funnel when `tailscale` is installed and logged in (stable `.ts.net` URL that survives restarts). Falls back to a Cloudflare quick tunnel otherwise (fresh URL on every restart)
 * `--tunnel-name <TUNNEL_NAME>` — Use a named Cloudflare Tunnel (requires prior `cloudflared tunnel create`). Takes precedence over Tailscale auto-detection
 * `--no-tailscale` — Skip Tailscale Funnel auto-detection and go straight to Cloudflare. Useful if you have Tailscale installed for unrelated reasons
 * `--tunnel-url <TUNNEL_URL>` — Hostname for a named tunnel (e.g., aoe.example.com)
@@ -1990,7 +1990,7 @@ Start the aoe daemon: REST/WebSocket API, plus the web dashboard in builds that 
 * `--passphrase-stdin` — Read the passphrase from one line of piped stdin; a terminal is refused. Recommended over --passphrase, which is visible in shell history and process listings
 * `--no-open` — Accepted for compatibility; `aoe serve` never opens a browser
 * `--restart` — Restart the running managed daemon with its recorded policy. Missing credentials are rejected before stopping it
-* `--rollback` — Restore the retained managed launch, including a core replaced by the dashboard
+* `--rollback` — Restore the retained managed launch, including a core replaced by a TCP daemon
 
 
 
@@ -2050,7 +2050,7 @@ Print the URL of a running `aoe serve` daemon
 ###### **Options:**
 
 * `--all` — Print every labeled URL (Tailscale / LAN / localhost) on its own line. The primary URL is printed first as `primary\t<url>`; alternates use `<label>\t<url>`. The tab-separated format makes the output easy to parse from shell scripts
-* `--token-only` — Print only the auth token from the primary URL's `?token=` query parameter. Useful for scripted login flows or pasting into the PWA. Exits non-zero when the URL has no token (e.g. `--no-auth` server)
+* `--token-only` — Print only the auth token from the primary URL's `?token=` query parameter. Useful for scripted login flows. Exits non-zero when the URL has no token (e.g. `--no-auth` server)
 
 
 

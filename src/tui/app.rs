@@ -495,7 +495,7 @@ impl App {
             }
         };
         let version = env!("CARGO_PKG_VERSION");
-        // Finishing or deferring first run on the dashboard ends the welcome too.
+        // Finishing or deferring first run from another client ends the welcome too.
         let first_run =
             !app_state.has_seen_welcome && !app_state.setup_finished && !app_state.setup_deferred;
         if first_run {
@@ -1899,7 +1899,7 @@ impl App {
         }
     }
 
-    /// Whether the sandbox image matters here: the dashboard's banner shows only then too.
+    /// Whether the sandbox image matters here.
     fn sandbox_in_use(&self) -> bool {
         self.home.sandbox_by_default || self.home.instances().any(|i| i.is_sandboxed())
     }
@@ -3154,7 +3154,7 @@ impl App {
             Ok(result) => result,
             Err(tokio::sync::oneshot::error::TryRecvError::Empty) => return false,
             Err(tokio::sync::oneshot::error::TryRecvError::Closed) => Err(crate::tui::dialogs::ServeLaunchFailure {
-                message: "Dashboard startup was interrupted; no reconnect or mutation was replayed. Use aoe serve --status, then reconnect explicitly.".to_owned(),
+                message: "API server startup was interrupted; no reconnect or mutation was replayed. Use aoe serve --status, then reconnect explicitly.".to_owned(),
                 log_tail: Default::default(),
                 target: None,
             }),
@@ -3211,7 +3211,7 @@ impl App {
         true
     }
 
-    /// Keys while the runtime isn't the Daemon and no Web dashboard view is open: the offline
+    /// Keys while the runtime isn't the Daemon and no API server view is open: the offline
     /// takeover or the "Connecting" screen. Returns true to quit.
     fn handle_runtime_gate_key(&mut self, key: KeyEvent) -> bool {
         use crate::tui::dialogs::DaemonAttention;
@@ -3363,7 +3363,7 @@ impl App {
         let stop = request.run(&mut self.home.serve_jobs);
         tokio::spawn(async move {
             let stopped = stop.await.map_err(|error| {
-                tracing::warn!(target: "tui.home", %error, "dashboard stop failed");
+                tracing::warn!(target: "tui.home", %error, "API server stop failed");
                 "Stop did not complete. Inspect `aoe serve --status` before reconnecting or retrying.".to_owned()
             });
             let _ = result.send(stopped);
@@ -3389,7 +3389,7 @@ impl App {
                 Some(DashboardStopRequest::Operation(launch.stop_request(target)));
         } else {
             self.finish_dashboard_stop(Err(
-                "The owned dashboard launch settled without a verified stop context; Stop was not performed. Inspect `aoe serve --status` before retrying.".to_owned(),
+                "The owned API server launch settled without a verified stop context; Stop was not performed. Inspect `aoe serve --status` before retrying.".to_owned(),
             ));
         }
     }
@@ -6544,7 +6544,7 @@ mod tests {
         assert!(enter.is_none());
     }
 
-    /// #5766: the Serve key that opened Connections opens the Web dashboard from any row, in
+    /// #5766: the Serve key that opened Connections opens the API server from any row, in
     /// either mode, but a held key stays in Connections. On the offline and outdated takeovers,
     /// where only r and q act, it does nothing. Hold timing is `ConnectionsView`'s own test;
     /// this one checks the hub is opened at the opening press's time.
@@ -6605,7 +6605,7 @@ mod tests {
             assert!(app.home.connections_view.is_none(), "strict={strict}");
             assert!(
                 app.home.serve_view.is_some(),
-                "strict={strict}: opens the Web dashboard"
+                "strict={strict}: opens the API server"
             );
 
             for attention in [
@@ -6857,7 +6857,7 @@ mod tests {
             app.dashboard_launch = Some(launch);
             // As start_dashboard_launch leaves it: off the Daemon, behind the runtime gate.
             app.home.set_sidebar_source(SidebarSource::Connecting, None);
-            assert!(home(&mut app).contains("Enter: back to the Web dashboard start"));
+            assert!(home(&mut app).contains("Enter: back to the API server start"));
 
             // Reopened mid-launch through the gate, it counts from the launch and leaves the bound
             // to the App.
@@ -6876,7 +6876,7 @@ mod tests {
             let log = crate::cli::serve::stdio_redirect_path().unwrap();
             std::fs::create_dir_all(log.parent().unwrap()).unwrap();
             std::fs::write(&log, "[AOE_START_MARKER]\nbind failed on port 8081\n").unwrap();
-            let reason = "Dashboard start failed. Check `aoe logs`.";
+            let reason = "API server start failed. Check `aoe logs`.";
             assert!(settle
                 .send(Err(crate::tui::dialogs::ServeLaunchFailure::capture(
                     reason.into()
@@ -6886,7 +6886,7 @@ mod tests {
             if !view_open {
                 // Later Daemon activity mustn't stand in for this failure's log lines.
                 std::fs::write(&log, "[AOE_START_MARKER]\nlater daemon activity\n").unwrap();
-                // A dashboard that came up some other way outranks the stored failure.
+                // An API server that came up some other way outranks the stored failure.
                 use crate::tui::dialogs::WebState;
                 assert_eq!(app.home.connections_web_state(None), WebState::Failed);
                 app.home.serve_running = true;
@@ -6903,7 +6903,7 @@ mod tests {
             }
             let shown = screen(&app);
             assert!(
-                shown.contains("Dashboard start failed."),
+                shown.contains("API server start failed."),
                 "{view_open}: {shown}"
             );
             assert!(

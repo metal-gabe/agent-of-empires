@@ -170,7 +170,7 @@ pub(super) fn seed_pending_tool_targets(
 }
 
 /// Extra paired terminals (`_t<N>`) live for `id`, so a Daemon restart still
-/// lists the shells a dashboard opened earlier. [`observe_auxiliary`] then
+/// lists the shells a client opened earlier. [`observe_auxiliary`] then
 /// resolves each by its full name shape.
 fn live_extra_terminals(
     id: &str,
@@ -687,8 +687,8 @@ pub(super) async fn stop_native_auxiliary(
     Ok(snapshot.value.cursor.clone())
 }
 
-/// Upper bound on the paired-terminal index a client may request. The web
-/// dashboard owns the live set of terminal tabs, so a stray or hostile request
+/// Upper bound on the paired-terminal index a client may request. A client
+/// owns the live set of terminal tabs, so a stray or hostile request
 /// could otherwise spawn unbounded tmux sessions; this caps the blast radius.
 /// 31 is far above any plausible tab count. See #2437.
 pub(crate) const MAX_TERMINAL_INDEX: u32 = 31;

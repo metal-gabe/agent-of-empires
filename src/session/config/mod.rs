@@ -447,7 +447,7 @@ fn default_show_spans() -> bool {
 /// state). Defaults match the documented v4 design and v005 migration.
 ///
 /// `#[derive(SettingsSection)]` makes every `#[setting]`-annotated field the
-/// single source of truth for the TUI, web dashboard, server policy, and
+/// single source of truth for the TUI, the Daemon's API, server policy, and
 /// validation (#1692). Adding a field here, with its `#[setting]` attributes,
 /// is the only edit needed for it to appear and round-trip everywhere.
 #[derive(Debug, Clone, Serialize, Deserialize, SettingsSection)]
@@ -466,7 +466,7 @@ pub struct AcpConfig {
         label = "New Sessions open in",
         widget = "select",
         options = "auto:Auto,off:Off,terminal:Terminal view,structured:Structured view",
-        summary = "Auto preselects Structured view for new Sessions in the Web dashboard and Terminal view in the terminal app. Off removes Structured view from the new Session dialog and the view switch; you can still switch a Structured view Session to Terminal view."
+        summary = "Auto preselects Structured view for new Sessions in a browser client and Terminal view in the terminal app. Off removes Structured view from the new Session dialog and the view switch; you can still switch a Structured view Session to Terminal view."
     )]
     pub structured_view: StructuredView,
     /// Agent names that open a new Session in Structured view whatever
@@ -574,13 +574,13 @@ pub struct AcpConfig {
     )]
     pub wrap_tool_output: bool,
     /// Show a timestamp above each prompt and agent turn: the local time, with
-    /// the date when it isn't today. The dashboard shows the full date and time
-    /// on hover. Imported history shows none, since only its load time is known.
+    /// the date when it isn't today. Imported history shows none, since only its
+    /// load time is known.
     #[serde(default)]
     #[setting(
         label = "Show message times",
         widget = "toggle",
-        summary = "Timestamps on each message. Hover one in the dashboard for the full date and time."
+        summary = "Timestamps on each message."
     )]
     pub show_message_times: bool,
     /// Show a dismissable reminder in the structured view once the agent's
@@ -622,9 +622,8 @@ pub struct AcpConfig {
     )]
     pub notice_display: NoticeDisplay,
     /// Seconds before an info or warning notice auto-dismisses when agent
-    /// notices are set to auto-dismiss. Capped at 2147483 so the web
-    /// dashboard's `setTimeout` delay (a signed 32-bit millisecond count)
-    /// cannot overflow and fire immediately.
+    /// notices are set to auto-dismiss. Capped at 2147483 so a browser
+    /// client's `setTimeout` delay (signed 32-bit milliseconds) cannot overflow.
     #[serde(default = "default_notice_timeout_secs")]
     #[setting(
         label = "Hide banners after",
@@ -740,17 +739,17 @@ pub struct AcpConfig {
         web = "local_only:moves sessions between configured accounts"
     )]
     pub rate_limit_prefer_first_account: bool,
-    /// Allow the web dashboard's "Update & restart" control to run the
-    /// agent's `npm install -g <pkg>` on the host and respawn the worker.
+    /// Allow the Daemon's agent install endpoint to run the agent's
+    /// `npm install -g <pkg>` on the host and respawn the worker.
     /// Off by default: the daemon executing a global package install is a
     /// host-level capability (it runs arbitrary npm lifecycle scripts as the
     /// daemon user), so it stays opt-in, is always blocked in read-only mode,
-    /// and is `local_only` so a remote dashboard client cannot flip it on.
+    /// and is `local_only` so a remote client cannot flip it on.
     /// Only npm-installable agents are eligible; others keep the manual
     /// install hint. See #2109.
     #[serde(default)]
     #[setting(
-        label = "Let the Web dashboard install Agents",
+        label = "Let clients install Agents",
         widget = "toggle",
         web = "local_only:runs npm install on the host as the daemon user",
         global_only,
@@ -1058,8 +1057,8 @@ pub struct AppStateConfig {
     #[serde(default)]
     pub used_system_health: bool,
 
-    /// First run is over: the dashboard opened its New Session form, or the TUI welcome
-    /// started a session. See `GET /api/setup`.
+    /// First run is over: a client finished setup, or the TUI welcome started a
+    /// session. See `GET /api/setup`.
     #[serde(default)]
     pub setup_finished: bool,
     /// First run was skipped from the TUI welcome.
@@ -1631,8 +1630,7 @@ pub struct SessionConfig {
 
     /// Default snooze for `aoe session snooze` (1-43200 min, picker overrides).
     /// The TUI keeps a snoozed row in place, dimmed with a `z ` prefix and its
-    /// remaining time; the web dashboard sinks it. Either way it returns to
-    /// normal when the timer expires.
+    /// remaining time. It returns to normal when the timer expires.
     #[serde(default = "default_snooze_duration_minutes")]
     #[setting(
         label = "Snooze for",
@@ -1684,14 +1682,13 @@ pub struct SessionConfig {
     /// session is selected can no longer trash it outright. Turn it off (here
     /// or with the dialog's "don't warn me again" checkbox) to get the
     /// historical one-keystroke trash back. Only affects the TUI
-    /// trash path; the web delete dialog already confirms, and the
-    /// permanent-delete/force-remove paths are gated by their own dialogs
+    /// trash path; the permanent-delete/force-remove paths are gated by their own dialogs
     /// regardless. See #2583, #3364.
     #[serde(default = "default_true")]
     #[setting(
         label = "Confirm before moving to Trash",
         widget = "toggle",
-        summary = "Ask before d moves a Session to Trash. In the Web dashboard the Session menu asks, but the command palette doesn't."
+        summary = "Ask before d moves a Session to Trash."
     )]
     pub confirm_delete: bool,
 
@@ -2034,7 +2031,7 @@ impl AcpAgentDefaults {
     }
 }
 
-/// How a surface reads `structured_view = auto`: the web dashboard preselects
+/// How a surface reads `structured_view = auto`: a browser client preselects
 /// Structured view, the terminal app and the command line preselect Terminal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AutoView {
@@ -2575,12 +2572,7 @@ pub struct DiffConfig {
 
     /// Number of context lines to show around changes
     #[serde(default = "default_context_lines")]
-    #[setting(
-        label = "Lines around each change",
-        widget = "number",
-        min = 0,
-        summary = "The Web dashboard always shows 3."
-    )]
+    #[setting(label = "Lines around each change", widget = "number", min = 0)]
     pub context_lines: usize,
 
     /// Render diffs side-by-side (split) instead of unified.
@@ -2607,11 +2599,11 @@ fn default_context_lines() -> usize {
     3
 }
 
-/// Web dashboard runtime configuration.
+/// Web Push configuration.
 #[derive(Debug, Clone, Serialize, Deserialize, SettingsSection)]
 #[setting_section(name = "web", category = "Web")]
 pub struct WebConfig {
-    /// Allow the web dashboard to deliver browser push notifications
+    /// Allow the Daemon to deliver browser push notifications
     /// (server-wide kill switch). When false, `/api/push/*` returns 404 and
     /// the status-change consumer drops events without sending. Existing
     /// subscriptions persist across flips, so toggling back to true resumes
@@ -2622,7 +2614,7 @@ pub struct WebConfig {
         widget = "toggle",
         restart,
         global_only,
-        summary = "Off stops notifications in every browser and hides the Turn on button. Applies to every Profile."
+        summary = "Off stops notifications in every browser. Applies to every Profile."
     )]
     pub notifications_enabled: bool,
 
@@ -2662,8 +2654,8 @@ pub struct WebConfig {
     pub notify_on_error: bool,
 
     /// Default: send a push when an acp session's ScheduleWakeup timer
-    /// fires (the next /loop turn starts). Suppressed if the TUI or web
-    /// dashboard has been active in the last 30s. See #1091.
+    /// fires (the next /loop turn starts). Suppressed if a client has been
+    /// active in the last 30s. See #1091.
     #[serde(default = "default_true")]
     #[setting(
         label = "A scheduled wake-up fires",
@@ -2697,7 +2689,7 @@ pub struct WebConfig {
         widget = "custom:plugin-notifications",
         validate = "string_set",
         global_only,
-        summary = "Turn a plugin off to silence it on your devices. Its messages in the dashboard still show."
+        summary = "Turn a plugin off to silence it on your devices."
     )]
     pub notify_muted_plugins: Vec<String>,
 }
@@ -2758,7 +2750,7 @@ pub struct McpConfig {
 #[derive(Debug, Clone, Serialize, Deserialize, SettingsSection)]
 #[setting_section(name = "auth", category = "Web")]
 pub struct AuthConfig {
-    /// Keep dashboard login sessions across `aoe serve` restarts. When on,
+    /// Keep browser login sessions across `aoe serve` restarts. When on,
     /// signed-in devices stay signed in after a daemon restart instead of
     /// being re-prompted for the passphrase; sessions are stored owner-only
     /// (0600) under the app dir and dropped if the passphrase changes. Turn
@@ -3109,7 +3101,7 @@ pub struct UpdatesConfig {
         label = "When a new version is out",
         widget = "select",
         options = "auto:auto,notify:notify,off:off",
-        summary = "Tell me shows a banner in the Web dashboard and the terminal app. Install in the background works only in the terminal app, for a binary from the install script. Don't check turns checks off."
+        summary = "Tell me shows a banner in the terminal app. Install in the background works only in the terminal app, for a binary from the install script. Don't check turns checks off."
     )]
     pub update_check_mode: UpdateCheckMode,
 
@@ -3393,17 +3385,17 @@ pub struct SandboxConfig {
     )]
     pub auto_cleanup: bool,
 
-    /// Let the web dashboard and the TUI pull a newer sandbox image through the Daemon. Off, they
+    /// Let clients pull a newer sandbox image through the Daemon. Off, they
     /// show the Container runtime's pull command to run instead. Read globally by the Daemon, so
     /// it can't be set per profile.
     #[serde(default = "default_true")]
     #[setting(
-        label = "Allow image pull from the dashboard and TUI",
+        label = "Allow image pull through the Daemon",
         widget = "toggle",
         web = "local_only:pulls images on the host as the daemon user",
         global_only,
         advanced,
-        summary = "Lets the Web dashboard and the TUI download a newer image through the Daemon. Applies to every Profile. Off shows the command to run instead."
+        summary = "Lets the TUI and other clients download a newer image through the Daemon. Applies to every Profile. Off shows the command to run instead."
     )]
     pub allow_image_pull: bool,
 
@@ -3819,7 +3811,7 @@ pub struct TmuxConfig {
         label = "Let Agents copy to your clipboard",
         widget = "select",
         options = "auto:Auto,enabled:Enabled,disabled:Disabled",
-        summary = "What an Agent copies reaches your clipboard, even over SSH. Auto turns it on unless your tmux config handles copying. Off also stops copying from the Web dashboard's terminal."
+        summary = "What an Agent copies reaches your clipboard, even over SSH. Auto turns it on unless your tmux config handles copying."
     )]
     pub clipboard: TmuxSettingMode,
 
@@ -3838,7 +3830,7 @@ pub struct TmuxConfig {
     )]
     pub socket_name: Option<String>,
 
-    /// Render agent previews and the web dashboard's agent terminal from a
+    /// Render agent previews and API terminal streams from a
     /// persistent VT channel instead of polling `capture-pane`.
     #[serde(default = "default_true")]
     #[setting(
@@ -4241,7 +4233,7 @@ fn tmux_logical_lines(contents: &str) -> Vec<std::borrow::Cow<'_, str>> {
 /// line that never sets `mouse` reads as "the user set `mouse`" and
 /// [`resolve_tmux_setting`] then steps aside and unsets the option. That
 /// direction of error is the one worth engineering against, because it silently
-/// removes the web dashboard's scrollback.
+/// removes mouse scrollback.
 fn tmux_line_commands(line: &str) -> Vec<&str> {
     let mut commands = Vec::new();
     let bytes = line.as_bytes();
@@ -4727,7 +4719,7 @@ pub fn update_app_state<R>(f: impl FnOnce(&mut AppStateConfig) -> R) -> Result<R
 /// the global theme on others let a per-profile override (which the web theme
 /// picker used to write) shadow the global pick on every Settings open/close,
 /// flipping the theme until the next restart. An empty name maps to the
-/// `zinc` builtin, matching the web dashboard's empty-name fallback.
+/// `zinc` builtin.
 pub fn resolve_theme_name() -> String {
     Config::load_or_warn().effective_theme_name()
 }
@@ -5027,8 +5019,7 @@ mod tests {
 
     /// Drives the `auto` branch of [`resolve_tmux_setting`]: a config that does
     /// not set the option must read as "silent" so aoe still applies its own
-    /// value, which for `mouse` is what keeps the dashboard's touch scroll
-    /// working (#3207). The false rows are where a sloppy match would misfire,
+    /// value, which for `mouse` keeps scrolling working (#3207). The false rows are where a sloppy match would misfire,
     /// especially tmux's separate `mouse-*` options and a commented-out line.
     ///
     /// Rows are `mouse` unless noted; the recognizer is generic over the option
@@ -5548,7 +5539,7 @@ mod tests {
         );
         assert!(
             config.starts_structured_for("omp", AutoView::Structured),
-            "auto is structured in the web dashboard"
+            "auto is structured in a browser client"
         );
         config.structured_view_agents = vec![" omp ".to_string()];
         assert!(

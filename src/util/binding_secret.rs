@@ -1,4 +1,4 @@
-//! The secret that binds a dashboard login to a device.
+//! The secret that binds a browser login to a device.
 
 /// Length in raw bytes of the client-generated device binding secret.
 pub const BINDING_SECRET_BYTES: usize = 32;

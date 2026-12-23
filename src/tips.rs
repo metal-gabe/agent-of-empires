@@ -144,26 +144,15 @@ static CATALOG: &[Tip] = &[
         trigger: TipTrigger::Earned(earned_system_health),
         surfaces: &[TipSurface::Tui],
     },
-    // First of the web tips, so the dashboard's auto-pop opens it before the rotation.
+    // First Web-surface tip, so it pops before the rotation.
     Tip {
         id: SUGGESTED_SESSIONS_TIP_ID,
         title: "New: suggested sessions",
         body: "Plugins can propose sessions worth starting, like pull requests waiting for \
                your review. Nothing runs until you press Start.\n\n\
-               To set them up, use Set up suggestions on the dashboard's homepage. To turn on \
-               a source you already installed, open Settings › Suggestions in the dashboard. \
                In the TUI, press S to open the list, and h there to show its row on Home.",
         trigger: TipTrigger::Earned(earned_suggested_sessions),
         surfaces: &[TipSurface::Tui, TipSurface::Web],
-    },
-    Tip {
-        id: "install-dashboard-pwa",
-        title: "Install the dashboard as an app",
-        body: "You can install the dashboard as an app for quick access. In your browser, \
-               use the install option (Install Agent of Empires in Chrome, or Add to Home \
-               Screen on iOS) to keep it one tap away and keep notifications working.",
-        trigger: TipTrigger::Rotation,
-        surfaces: &[TipSurface::Web],
     },
     Tip {
         id: "pin-sessions",
@@ -246,7 +235,7 @@ static CATALOG: &[Tip] = &[
     Tip {
         id: "tui-power",
         title: "Power moves",
-        body: "Ctrl+K opens the command palette, {serve} exposes the dashboard for remote \
+        body: "Ctrl+K opens the command palette, {serve} exposes the Daemon for remote \
                access, and {tool_session} opens a tool session like lazygit or yazi.",
         trigger: TipTrigger::Rotation,
         surfaces: &[TipSurface::Tui],

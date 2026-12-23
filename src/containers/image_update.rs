@@ -24,7 +24,7 @@ pub enum LocalDigest {
     Unavailable,
 }
 
-/// Why a newer image can't be detected. Never "current": the dashboard must not say an
+/// Why a newer image can't be detected. Never "current": a client must not say an
 /// image is up to date when it can't know.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnknownReason {

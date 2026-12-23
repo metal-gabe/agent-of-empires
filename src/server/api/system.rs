@@ -25,7 +25,7 @@ use crate::session::config::settings_schema::{
     validate_patch_with, PatchRejection, Scope,
 };
 
-/// Foreground state reported by one browser dashboard. This is intentionally
+/// Foreground state reported by one browser client. This is intentionally
 /// separate from normal API traffic: background polling must not suppress a
 /// phone's push notification.
 #[derive(Deserialize)]
@@ -39,7 +39,7 @@ pub struct DashboardPresenceBody {
     pub focus_session: Option<String>,
 }
 
-/// `POST /api/presence`. Record or clear one dashboard window's foreground
+/// `POST /api/presence`. Record or clear one browser window's foreground
 /// presence. Device identity comes from the validated device-binding header.
 /// Older clients without that header fall back to their authenticated token owner.
 pub async fn post_dashboard_presence(
@@ -750,8 +750,8 @@ fn first_leaf(patch: &serde_json::Value) -> Option<String> {
     }
 }
 
-/// Map a schema [`PatchRejection`] to the HTTP response shape the dashboard
-/// expects. `elevation_required` mirrors the path-shape gate's 403, header
+/// Map a schema [`PatchRejection`] to the HTTP response shape clients
+/// expect. `elevation_required` mirrors the path-shape gate's 403, header
 /// included, so the web client's interceptor fires the passphrase prompt unchanged.
 fn reject_response(rej: PatchRejection) -> axum::response::Response {
     if matches!(rej, PatchRejection::NeedsElevation { .. }) {
@@ -1286,9 +1286,8 @@ fn internal_error() -> axum::response::Response {
 }
 
 /// `GET /api/settings/schema` returns the flat list of settings field
-/// descriptors (the single source of truth, see #1692). The web dashboard
-/// renders a generic field component from this list instead of hand-written
-/// per-field JSX, so a new config field appears on the web automatically. No
+/// descriptors (the single source of truth, see #1692), so a client can
+/// render a new config field without per-field code. No
 /// secrets: descriptors are pure metadata (labels, widgets, validation, write
 /// policy), so this needs no elevation, only normal authentication.
 pub async fn get_settings_schema(
@@ -1298,8 +1297,8 @@ pub async fn get_settings_schema(
 
 /// `GET /api/settings/resolved` returns every setting's effective value plus
 /// its provenance chain (user value > highest-priority plugin default > schema
-/// default for core; stored value > manifest default for plugin settings). The
-/// dashboard uses it to show where a value comes from. Pure metadata derived
+/// default for core; stored value > manifest default for plugin settings). A
+/// client uses it to show where a value comes from. Pure metadata derived
 /// from the same schema the surfaces render, so only normal authentication.
 pub async fn get_settings_resolved(
 ) -> Json<Vec<crate::session::config::settings_schema::ResolvedSetting>> {
@@ -1443,7 +1442,7 @@ pub struct TipDto {
 
 #[derive(Serialize)]
 pub struct TipsResponse {
-    /// Mirror of `session.show_tips`. The dashboard hides the badge and panel
+    /// Mirror of `session.show_tips`. A client hides the badge and panel
     /// when this is false. This payload is a read projection; the toggle is
     /// written through the dedicated `POST /api/tips/show` ([`set_show_tips`]),
     /// and the same preference is also editable from the settings schema.
@@ -1452,7 +1451,7 @@ pub struct TipsResponse {
     /// seen. The frontend derives the badge count from the unseen ones and can
     /// still show seen tips in a collapsed section.
     pub tips: Vec<TipDto>,
-    /// `app_state.sessions_created`, so the dashboard holds the auto-pop until the user has settled in.
+    /// `app_state.sessions_created`, so a client holds the auto-pop until the user has settled in.
     pub sessions_created: u64,
 }
 
@@ -1505,7 +1504,7 @@ pub async fn get_tips(State(state): State<Arc<AppState>>) -> impl IntoResponse {
     match result {
         Ok(Ok(resp)) => (StatusCode::OK, Json(resp)).into_response(),
         // Best-effort: an unreadable config yields an empty, disabled payload
-        // so the dashboard shows no badge rather than erroring.
+        // so a client shows no badge rather than erroring.
         _ => (
             StatusCode::OK,
             Json(TipsResponse {
@@ -1524,7 +1523,7 @@ pub struct MarkTipSeenBody {
 }
 
 /// Marks one tip seen by appending its id to the shared `app_state.tips_seen`
-/// in `state.toml`, so the dashboard's mark-seen-on-view sticks across devices
+/// in `state.toml`, so mark-seen-on-view sticks across devices
 /// and matches the TUI. Single-purpose write mirroring
 /// [`mark_volume_ignores_globs_acknowledged`]: exempt from the elevation wall,
 /// still blocked by `read_only`. Rejects an id that is not in the catalog so
@@ -2053,8 +2052,8 @@ pub struct SystemHealthAgent {
 }
 
 /// Host headroom plus per-agent usage, as the system-health strip reads it.
-/// `status` is the server's own worst-of classification, so both dashboards
-/// band a reading identically rather than each re-deriving the thresholds.
+/// `status` is the server's own worst-of classification, so every client
+/// bands a reading identically rather than each re-deriving the thresholds.
 #[derive(Serialize)]
 pub struct SystemHealth {
     pub status: &'static str,
@@ -2232,9 +2231,8 @@ pub struct ServerAbout {
     pub acp_notice_display: crate::session::config::NoticeDisplay,
     /// Resolved `acp.notice_timeout_secs`, used when `acp_notice_display` is `timeout`.
     pub acp_notice_timeout_secs: u32,
-    /// `"debug"` when built with `debug_assertions`, else `"release"`. The web
-    /// UI renders a DEV badge from it so concurrent debug (8081) and release
-    /// (8080) instances are distinguishable, PWA installs included.
+    /// `"debug"` when built with `debug_assertions`, else `"release"`, so a
+    /// client can tell debug (8081) and release (8080) instances apart.
     pub build_flavor: &'static str,
     /// Read-only runtime state of the daemon's sleep-inhibit reconciler.
     pub sleep_inhibit: SleepInhibitStatus,
@@ -2800,7 +2798,7 @@ pub async fn get_profile_settings(
                 serde_json::to_value(&global.logging)?,
             );
             // Plugin settings are global-only at Tier 0, so splice them in or
-            // the dashboard reverts to manifest defaults on every profile-view
+            // a client reverts to manifest defaults on every profile-view
             // load (#2094).
             obj.insert(
                 "plugins".to_string(),

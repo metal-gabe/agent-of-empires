@@ -208,7 +208,7 @@ fn shared_log_context_never_grants_funnel_reset() {
             let mut view = ServeView::for_test(ServeViewState::start_failed_with(
                 ServeMode::Tunnel,
                 transport,
-                "Dashboard start failed.",
+                "API server start failed.",
                 LogContext {
                     lines: vec![context.to_owned()],
                     has_process_marker,
@@ -1294,7 +1294,7 @@ async fn launch_control_preserves_observed_absence_after_fresh_start_refusal() {
             .map(|name| (name, std::fs::read(app.join(name)).unwrap()));
         let failure = match request.run("default".to_owned(), None).await {
             Err(failure) => failure,
-            Ok(_) => panic!("fresh start unexpectedly replaced the external dashboard"),
+            Ok(_) => panic!("fresh start unexpectedly replaced the external API server"),
         };
         if recovery == 'R' {
             drop(view);

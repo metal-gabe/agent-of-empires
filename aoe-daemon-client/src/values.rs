@@ -505,7 +505,7 @@ impl Group {
     }
 }
 
-/// Per-session smart-rename state surfaced to the dashboard so the sidebar can show that a session
+/// Per-session smart-rename state surfaced to clients so a sidebar can show that a session
 /// will be (or is being) auto-named.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, schemars::JsonSchema,
@@ -675,7 +675,7 @@ pub struct SidebarView {
     /// The kind of Client that last changed the grouping or the sort.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub changed_by: Option<ClientKind>,
-    /// Label of the plugin sort a web dashboard applies in place of `sort`, which only
+    /// Label of the plugin sort a browser client applies in place of `sort`, which only
     /// browsers can run; other Clients keep `sort`. Held in Daemon memory only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub web_plugin_sort: Option<String>,

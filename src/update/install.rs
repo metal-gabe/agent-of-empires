@@ -470,7 +470,7 @@ fn supports_target(method: &InstallMethod, brew_version: Option<&str>, target: &
     }
 }
 
-/// `false` only while the Homebrew formula lags the release, so the TUI and the Web dashboard
+/// `false` only while the Homebrew formula lags the release, so clients
 /// do not offer an update `aoe update` would refuse. Blocking; call from `spawn_blocking` on
 /// tokio, or use [`update_actionable`].
 pub fn install_method_supports_target(target_version: &str) -> bool {
@@ -505,8 +505,8 @@ struct Actionable {
 
 static ACTIONABLE: tokio::sync::Mutex<Option<Actionable>> = tokio::sync::Mutex::const_new(None);
 
-/// [`install_method_supports_target`], cached per target for an hour. The Web dashboard asks on
-/// every poll and tab switch from every Device, and each probe shells out to `brew` twice.
+/// [`install_method_supports_target`], cached per target for an hour. Clients may ask on
+/// every poll from every Device, and each probe shells out to `brew` twice.
 pub async fn update_actionable(target_version: &str) -> bool {
     actionable_detached(
         &ACTIONABLE,

@@ -267,8 +267,8 @@ impl Instance {
     }
 
     /// Paired host terminal at `index`. Index 0 is the historical single
-    /// terminal (the only one the TUI uses); index >= 1 are the additional
-    /// web dashboard terminal tabs (#2437).
+    /// terminal (the only one the TUI uses); index >= 1 are additional
+    /// client terminal tabs (#2437).
     pub fn terminal_tmux_session_indexed(&self, index: u32) -> Result<tmux::TerminalSession> {
         tmux::TerminalSession::new_indexed(&self.id, &self.title, index)
     }

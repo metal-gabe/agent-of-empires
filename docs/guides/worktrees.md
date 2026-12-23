@@ -16,7 +16,7 @@ aoe remove <session> [--delete-worktree]
 
 `-b` is what switches between creating a branch and attaching to an existing one. `--base-branch` only matters with `-b`, and is resolved against the remotes first, then a local branch, so a teammate's not-yet-fetched branch works without a manual `git fetch`. Remote selection scores every configured remote, not just `origin`: in a fork plus `upstream` layout where `upstream/main` is ahead, aoe fetches and branches from there even when you typed `main`. Ties break toward `origin`. Without `--base-branch`, the branch starts from the repo's default.
 
-In the TUI, enable the Worktree checkbox under **More options** in the new-session dialog (`n`); the directory is derived from the session title. `Ctrl+P` on the Worktree field sets an explicit name, attaches to an existing branch, picks a base branch, or configures extra repos, and `Ctrl+P` on the Base field opens a branch picker over local and remote-tracking branches. The web wizard's **Worktree** switch, under **More options**, enables its row of controls, including branch and directory name, a base-branch typeahead, and **Attach to existing branch**. Attaching reuses an existing worktree for that branch, or checks it out into a new worktree.
+In the TUI, enable the Worktree checkbox under **More options** in the new-session dialog (`n`); the directory is derived from the session title. `Ctrl+P` on the Worktree field sets an explicit name, attaches to an existing branch, picks a base branch, or configures extra repos, and `Ctrl+P` on the Base field opens a branch picker over local and remote-tracking branches. Attaching to an existing branch reuses an existing worktree for that branch, or checks it out into a new worktree.
 
 ## Naming
 
@@ -29,7 +29,7 @@ By default, a managed worktree session's title and directory stay tied (`session
 
 The CLI sends `session rename` to the Daemon. It uses the Daemon's default Profile unless you specify `--profile`. You can omit `<session>` only from a local AoE agent pane. If the command reports an unconfirmed outcome, inspect the Session and worktree before retrying.
 
-`aoe add -w <branch>` names the session and directory after the branch. Pass `--generated-name` to get a generated name instead (as the TUI and web do without a branch, except that a Structured session created with a first message takes its title and worktree name from that message): the title is a civilization name unused by any session, and it fills `{branch}` in the worktree path template, choosing a name whose resulting path is free. The git branch stays exactly as given. A template without `{branch}`, such as `../wt/{session-id}`, never contains the name.
+`aoe add -w <branch>` names the session and directory after the branch. Pass `--generated-name` to get a generated name instead (as the TUI does without a branch, except that a Structured session created with a first message takes its title and worktree name from that message): the title is a civilization name unused by any session, and it fills `{branch}` in the worktree path template, choosing a name whose resulting path is free. The git branch stays exactly as given. A template without `{branch}`, such as `../wt/{session-id}`, never contains the name.
 
 ```bash
 aoe add . -w feat/my-feature -b --generated-name
@@ -47,7 +47,6 @@ With `session.tie_workdir_to_name` off, `git worktree move` changes only the fin
 |---------|-----|
 | CLI | `aoe session set-worktree-name <session> --name <new-name> [--rename-branch]` |
 | TUI | Select the session and press `W`, or use **Edit worktree workdir name** in the command palette |
-| Web | Right-click the row and choose **More > Rename workdir** |
 | REST | `PATCH /api/sessions/{id}/worktree-name` with `{ "name": "<new-name>", "rename_branch": false }` |
 
 Use `--profile` to select the session's profile. If omitted, the CLI uses the Daemon's default profile. You can omit `<session>` only from a local AoE agent pane; remote Daemons require a session ID or title.
@@ -63,8 +62,6 @@ Reconciliation is point-in-time, not a filesystem watcher. A directory moved aft
 
 ## Configuration
 
-In the web dashboard these settings are under **Settings › New Sessions › Worktrees**, with `session.tie_workdir_to_name` and `session.pre_trust_agent_folders`; the bare-repo, workspace and submodule options sit under its Advanced fold. Under the path template a preview shows where a worktree would land for a sample repository and branch as you type. It fills in the template variables only, not `~` or `$VAR`.
-
 ```toml
 [worktree]
 enabled = false
@@ -79,7 +76,7 @@ Template variables are `{repo-name}` (repository folder name), `{branch}` (slash
 
 `path_template`, `bare_repo_path_template` and `workspace_path_template` also expand a leading `~` and `$VAR` / `${VAR}` before anything else, so `$XDG_CACHE_HOME/aoe-worktrees/{repo-name}/{branch}` is an absolute path. An unset or empty variable fails session creation with an error naming it, except `$XDG_CACHE_HOME`, `$XDG_CONFIG_HOME`, `$XDG_DATA_HOME` and `$XDG_STATE_HOME`, which fall back to their XDG defaults under your home directory when unset, empty or relative. Write `$$` for a literal `$`. Only these three settings expand variables, and repo-level config cannot set them.
 
-Variables are read from the process that creates the worktree. For sessions created in the web dashboard that is the `aoe serve` daemon, whose environment under systemd or launchd often differs from your shell, so a template can work from the TUI and fail on the web.
+Variables are read from the process that creates the worktree. For sessions created through the Daemon's API that is the `aoe serve` daemon, whose environment under systemd or launchd often differs from your shell, so a template can work from your shell and fail through the Daemon.
 
 ### Bare repos
 
@@ -106,7 +103,7 @@ Without Force, purge preserves a dirty worktree and retains its session for retr
 
 Native daemon clients can abandon a stuck purge using its current reservation generation. Abandon removes the session record and schedules runtime cleanup; it does not cancel a hook or cleanup already underway, and does not start another worktree or branch removal.
 
-**Purging first moves the worktree** to a sibling `.aoe-purge-<session-id>`, marked by an `aoe-purge` file in its git admin directory, which `git worktree list` still shows but aoe hides from sessions, then removes it. A failed removal moves it back. A purge interrupted by a crash is finished on the next purge attempt while its session still exists; otherwise (web deletes remove the session first) `aoe worktree cleanup` lists the `.aoe-purge-<session-id>` checkout as orphaned once no process is still purging it, and can remove it.
+**Purging first moves the worktree** to a sibling `.aoe-purge-<session-id>`, marked by an `aoe-purge` file in its git admin directory, which `git worktree list` still shows but aoe hides from sessions, then removes it. A failed removal moves it back. A purge interrupted by a crash is finished on the next purge attempt while its session still exists; otherwise (a delete through the API removes the session first) `aoe worktree cleanup` lists the `.aoe-purge-<session-id>` checkout as orphaned once no process is still purging it, and can remove it.
 
 **The default branch's checkout is never removed.** A bare-repo layout keeps
 that checkout available to other tooling. AoE refuses to remove it or delete
@@ -120,7 +117,7 @@ An external `git worktree lock` is not a deletion guard: AoE unlocks worktrees b
 
 ## Warnings during create
 
-Non-fatal failures surface through one channel instead of aborting the session: a `⚠` line on stderr for `aoe add`, a **Worktree warnings** dialog in the TUI, and a toast plus `warnings: string[]` on the `POST /api/sessions` response for the web.
+Non-fatal failures surface through one channel instead of aborting the session: a `⚠` line on stderr for `aoe add`, a **Worktree warnings** dialog in the TUI, and `warnings: string[]` on the `POST /api/sessions` response for API clients.
 
 ### Repo hooks do not run
 

@@ -164,8 +164,7 @@ impl HomeView {
     ///
     /// Add new dialogs here only when their content is meant to be copied,
     /// not for every modal: capture toggling has a small but visible cost
-    /// (the wheel-scroll on the dashboard preview won't work while it's
-    /// off).
+    /// (the wheel-scroll on the preview won't work while it's off).
     pub fn wants_text_selection(&self) -> bool {
         let serve_open = self.serve_view.is_some();
 

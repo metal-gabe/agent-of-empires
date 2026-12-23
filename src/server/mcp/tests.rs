@@ -832,7 +832,7 @@ async fn mcp_send_and_read_leave_an_ignored_managed_session_alone() {
 }
 
 /// A terminal send re-reads the canonical row under the instance lock: an ignore committed
-/// after the dashboard snapshot refuses before any keys are typed.
+/// after the client's snapshot refuses before any keys are typed.
 #[tokio::test]
 #[serial_test::serial]
 async fn mcp_terminal_send_refuses_an_ignore_committed_after_the_snapshot() {

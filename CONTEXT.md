@@ -1,6 +1,6 @@
 # Agent of Empires
 
-A session manager for AI coding agents. It runs many agents in parallel, each in its own persistent Session, optionally on its own branch or inside a sandbox, and lets the user watch and steer them from the TUI, the web dashboard, or the CLI.
+A session manager for AI coding agents. It runs many agents in parallel, each in its own persistent Session, optionally on its own branch or inside a sandbox, and lets the user watch and steer them from the TUI or the CLI, or through the Daemon's API.
 
 ## Language
 
@@ -155,7 +155,7 @@ An Agent not built in, defined only through settings. Detect-as maps it onto a b
 Agent Client Protocol. The JSON-RPC protocol AoE speaks to an Agent in Structured view. AoE is the client, the ACP adapter is the server.
 
 **ACP adapter**:
-The ACP-speaking program for an Agent: native, a bundled shim, or one a plugin supplies through its `acp` declaration. The Web dashboard and the messages it shows call it the **connector**; commands, flags and settings keep `adapter`.
+The ACP-speaking program for an Agent: native, a bundled shim, or one a plugin supplies through its `acp` declaration. Commands, flags and settings call it `adapter`.
 _Avoid_: ACP server, agent (for the adapter process)
 
 **Proxy**:
@@ -200,7 +200,7 @@ _Avoid_: Client (that is the program), frontend
 
 **Structured view**:
 A Session rendered from cards rather than terminal output: plan, tool-call cards, diffs, approvals. A Worker runtime serves one from its own ACP log; a pane runtime serves one where its agent integration feeds the transcript (ADR 0009). A Session does not need a Worker to be drawn this way.
-_Avoid_: web dashboard (that is a Client), ACP-native, structured session
+_Avoid_: ACP-native, structured session
 
 **Terminal view**:
 A Session rendered as its raw tmux pane. Today it exists only over a pane runtime.
@@ -250,11 +250,11 @@ An attach mode that keeps the TUI on the home view and forwards keystrokes to wh
 ### Processes
 
 **Daemon**:
-The `aoe serve` process. Hosts the API, optional Web serving, the Supervisor, the Reconciler, Plugin workers and push notifications. Target (#2734): always-on, required, owns all Session runtime state. Today the local TUI gets canonical Session runtime rows from the Daemon; the CLI still has direct Session-store and tmux operations.
+The `aoe serve` process. Hosts the API, an optional TCP listener, the Supervisor, the Reconciler, Plugin workers and push notifications. Target (#2734): always-on, required, owns all Session runtime state. Today the local TUI gets canonical Session runtime rows from the Daemon; the CLI still has direct Session-store and tmux operations.
 _Avoid_: server, agent daemon
 
 **Client**:
-A program that pilots a Daemon: the TUI, the CLI or the Web dashboard. Target (#2734): reaches the Daemon only through its API, holding no Session runtime state. Today the Web dashboard and both local and remote TUI use the Daemon for canonical Session state; the CLI cutover is incomplete.
+A program that pilots a Daemon: the TUI, the CLI, or a browser client built on the API. Target (#2734): reaches the Daemon only through its API, holding no Session runtime state. Today both local and remote TUI use the Daemon for canonical Session state; the CLI cutover is incomplete.
 _Avoid_: surface (that is what a Client draws), frontend
 
 **Client-only build**:
@@ -265,14 +265,14 @@ Creating, respawning and killing the tmux sessions that host a Session's panes, 
 _Avoid_: tmux ownership
 
 **Pane I/O**:
-Reading and writing an existing pane without changing its lifecycle: Attach, Live-send, capture and the live preview stream. The TUI does it locally; the Daemon does it for the Web dashboard terminal.
+Reading and writing an existing pane without changing its lifecycle: Attach, Live-send, capture and the live preview stream. The TUI does it locally; the Daemon does it for API clients over its terminal WebSocket.
 
 **Remote Daemon**:
 A Daemon on another machine that a Client reaches over the network. Plain Daemon means the one on the user's own machine.
 _Avoid_: remote server, host
 
 **Web serving**:
-Target (#2734): a Daemon toggle for hosting the Web dashboard, not a separate process. Today the Daemon can run without Web serving; an explicit `aoe serve` request enables it.
+The Daemon's TCP listener for its HTTP API, a toggle rather than a separate process. A core-only Daemon serves only the private Unix socket; an explicit `aoe serve` request enables the listener.
 _Avoid_: web server
 
 **Supervisor**:
@@ -289,15 +289,11 @@ The Daemon loop that brings saved Session state and the Supervisor's Worker pool
 Stopping a Terminal view Session that has sat Idle past a threshold. Distinct from the Reconciler's idle stop for Workers.
 _Avoid_: dormant
 
-**Web dashboard**:
-The browser Client the Daemon serves, protected by a rotating access token and an optional passphrase.
-_Avoid_: PWA, web UI, structured view (that is a view, not a Client)
-
 **Tunnel**:
-A remote path to the Web dashboard through Cloudflare or Tailscale.
+A remote path to the Daemon's API through Cloudflare or Tailscale.
 
 **Device**:
-A signed-in browser login to the Web dashboard, listed in Connected Devices and revocable there.
+A signed-in passphrase or passkey login to the Daemon, listed by `GET /api/devices` and revocable through the API.
 _Avoid_: login session, subscription
 
 **Principal**:
@@ -339,7 +335,7 @@ _Avoid_: agent capability (different concept), permission
 How a Plugin was admitted: builtin or community.
 
 **Validation**:
-Where a Plugin came from: builtin, featured, community or local. Labelled "validation" in the CLI, TUI and web.
+Where a Plugin came from: builtin, featured, community or local. Labelled "validation" in the CLI and TUI.
 _Avoid_: trust level (different concept)
 
 **Plugin worker**:
@@ -382,7 +378,7 @@ _Avoid_: repo override, project config
 ### Board
 
 **Board**:
-The Web dashboard view that lays Sessions out in Columns. One Board spans every Project; Dismissed Sessions are not on it.
+A view that lays Sessions out in Columns, provided by a Plugin page. One Board spans every Project; Dismissed Sessions are not on it.
 _Avoid_: kanban, lanes view
 
 **Column**:

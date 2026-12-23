@@ -75,7 +75,7 @@ pub(crate) struct Refusal {
 pub(crate) fn refusal_for(code: Option<ApiErrorCode>) -> Refusal {
     let (message, ends_attempt) = match code {
         Some(ApiErrorCode::ElevationRequired) => (
-            "The daemon wants the passphrase confirmed first; confirm it in the dashboard, then try again.",
+            "The daemon wants the passphrase confirmed first; confirm it with POST /api/login/elevate, then try again.",
             false,
         ),
         Some(ApiErrorCode::ReadOnly) => ("The daemon is read-only, so it cannot log in.", true),

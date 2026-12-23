@@ -167,7 +167,7 @@ pub struct AgentInstallInfo {
     /// The in-container install for a sandboxed session's npm adapter.
     pub container_install_command: Option<String>,
     /// How aoe supplies this Session's pinned adapter (`managed`, `auto_install_off` or
-    /// `prebuilt`), whatever this dashboard may do; `None` for any other adapter.
+    /// `prebuilt`), whatever this client may do; `None` for any other adapter.
     pub managed_by: Option<InstallBlock>,
     /// How to install aoe's copy of a pinned adapter while automatic installs are off.
     pub doctor_command: Option<String>,
@@ -195,7 +195,7 @@ pub async fn agent_install_info(
         .as_deref()
         .and_then(crate::acp::install_hints::npm_package_for);
     // A stopped container outranks the install setting: the screen offers to
-    // start it even when installs are off. Only dashboards that can't respawn come first.
+    // start it even when installs are off. Only clients that can't respawn come first.
     let install_blocked = match install_block(&state) {
         block @ Some(InstallBlock::ReadOnly) => block,
         _ if managed => managed_by,
@@ -591,7 +591,7 @@ mod tests {
             }
         }
 
-        // An observer dashboard still learns that aoe owns a pinned adapter (installs are
+        // An observer client still learns that aoe owns a pinned adapter (installs are
         // still off from above).
         let observer = crate::server::test_support::build_test_app_state_configured(
             vec![session("claude", "claude", None, false)],

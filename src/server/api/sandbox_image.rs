@@ -1,4 +1,4 @@
-//! Sandbox image update status, pulls, and dismissal for the Web dashboard. Status is cached
+//! Sandbox image update status, pulls, and dismissal for clients. Status is cached
 //! per image so the banner and the wizard share one registry request; a pull runs detached, so
 //! it keeps going when the page that started it closes.
 
@@ -105,7 +105,7 @@ impl StatusCache {
 }
 
 static STATUS: LazyLock<Mutex<StatusCache>> = LazyLock::new(Mutex::default);
-/// The flight each key's dashboard waiter waits on. One per running pull, so repeated POSTs
+/// The flight each key's API waiter waits on. One per running pull, so repeated POSTs
 /// don't each hold a blocking thread for the whole pull.
 static DASHBOARD_WAITERS: LazyLock<Mutex<HashMap<ImageKey, u64>>> = LazyLock::new(Mutex::default);
 /// One registry check per image and runtime at a time, so callers arriving together share it.
@@ -258,7 +258,7 @@ fn resolve_image(
     }
 }
 
-/// Why the dashboard can't pull, or None when it can.
+/// Why a client can't pull, or None when it can.
 fn pull_blocked(state: &AppState, configured: &Configured) -> Option<&'static str> {
     if state.read_only {
         Some("read_only")
@@ -303,7 +303,7 @@ fn runtime_key(runtime: &ContainerRuntime, image: &str) -> ImageKey {
     }
 }
 
-/// Drops `image`'s cached status after a pull the dashboard's job didn't run.
+/// Drops `image`'s cached status after a pull the API's job didn't run.
 pub(crate) fn invalidate_status(runtime: &ContainerRuntime, image: &str) {
     STATUS
         .lock()
@@ -347,7 +347,7 @@ pub struct ImageStatusResponse {
     /// The id of the pull an outcome in `pull` is of, so a client can tell it from another's.
     #[serde(skip_serializing_if = "Option::is_none")]
     outcome_flight: Option<u64>,
-    /// `read_only` or `disabled` when the dashboard can't pull; `pull_command` is
+    /// `read_only` or `disabled` when a client can't pull; `pull_command` is
     /// then what to run instead.
     pull_blocked: Option<&'static str>,
     pull_command: String,
@@ -451,7 +451,7 @@ fn requested_image(
     }
 }
 
-/// The image a pull or cancel request names, and a cancel's flight, once the dashboard may pull.
+/// The image a pull or cancel request names, and a cancel's flight, once a client may pull.
 async fn pull_request(
     state: &AppState,
     headers: &axum::http::HeaderMap,
@@ -495,7 +495,7 @@ pub async fn sandbox_image_pull(
         flight = Some(id);
         waiters.insert(key.clone(), id);
         tokio::task::spawn_blocking(move || {
-            // A pull the dashboard asked for is never cancelled by a create that joined it.
+            // A pull a client asked for is never cancelled by a create that joined it.
             let _ = waiter.wait(&tokio_util::sync::CancellationToken::new());
             STATUS
                 .lock()
@@ -586,8 +586,8 @@ fn is_sha256_digest(digest: &str) -> bool {
     })
 }
 
-/// `POST /api/sandbox/image-dismiss`: snoozes the update for this remote digest, for the
-/// dashboard and the TUI alike.
+/// `POST /api/sandbox/image-dismiss`: snoozes the update for this remote digest, for
+/// every client.
 pub async fn sandbox_image_dismiss(
     State(state): State<Arc<AppState>>,
     body: Result<Json<ImageDismissBody>, JsonRejection>,

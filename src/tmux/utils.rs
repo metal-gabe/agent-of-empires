@@ -137,7 +137,7 @@ pub fn append_default_shell_args(args: &mut Vec<String>, target: &str, shell: &s
 /// paths) and discards the result; that is the cost of iterating the table
 /// uniformly.
 ///
-/// `mouse on` is what the web dashboard's two-finger scroll on mobile needs
+/// `mouse on` is what a browser client's two-finger scroll on mobile needs
 /// when the underlying agent uses tmux copy-mode for scrollback (the default
 /// renderer for Claude Code, and all other agents). Claude Code's fullscreen
 /// renderer (`/tui fullscreen`) bypasses tmux copy-mode: it runs on the

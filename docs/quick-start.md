@@ -1,6 +1,6 @@
 # Quick Start
 
-Assemble the [building blocks](index.md#the-building-blocks) one at a time: a session, then a worktree, a sandbox, suggestions and the dashboard. Each step works without the next.
+Assemble the [building blocks](index.md#the-building-blocks) one at a time: a session, then a worktree, a sandbox, suggestions and the Daemon's API. Each step works without the next.
 
 ## Launch the TUI
 
@@ -8,7 +8,7 @@ Assemble the [building blocks](index.md#the-building-blocks) one at a time: a se
 aoe
 ```
 
-`aoe` starts or reuses the local Daemon, which keeps running when you quit; `aoe serve --stop` stops it. If no Daemon can be reached or started, `aoe` exits with the error. If the connection drops later, or a Daemon left over from an upgrade shows as **Outdated**, the TUI says why and `r` retries.
+`aoe` starts or reuses the local Daemon, which keeps running when you quit; `aoe serve --stop` stops it. If no Daemon can be reached or started, `aoe` exits with the error. If the connection drops later, or a Daemon left over from an upgrade shows as **Outdated**, the TUI says why and `r` retries. Startup and recovery are covered in [Daemon and remote access](guides/daemon.md#starting-and-stopping).
 
 The first `aoe` opens a welcome screen. Start opens the new-session form; Skip closes it. Either answer ends first run.
 
@@ -59,6 +59,10 @@ See the [container sandbox guide](guides/sandbox.md), the [structured view](stru
 ## Suggested sessions
 
 Ask any agent to "suggest up to three sessions worth starting next", or install a plugin such as GitHub's, and AoE lists the work it proposes. Start one with a single key, or turn on auto start for a plugin's suggestions. See [Suggested sessions](guides/suggested-sessions.md).
+
+## Remote access
+
+The Daemon that `aoe` starts serves an HTTP API on `127.0.0.1`. `aoe serve --remote` publishes it over an HTTPS tunnel, and `aoe serve --tailnet` inside your tailnet only, so the CLI, plugins and your own scripts can reach it from elsewhere. See [Daemon and remote access](guides/daemon.md).
 
 ## Next steps
 

@@ -1234,7 +1234,7 @@ fn push_tag(push: Option<&Value>) -> Result<Option<&str>, DispatchError> {
     Ok(Some(tag))
 }
 
-/// The dashboard path for a notification `link` `{ page, value }`: an opted-in page of the plugin.
+/// The client path for a notification `link` `{ page, value }`: an opted-in page of the plugin.
 fn notify_link_path(
     ctx: &PluginRpcContext,
     link: Option<&Value>,

@@ -1,4 +1,4 @@
-//! Classifying and discovering the local addresses the dashboard can be reached on.
+//! Classifying and discovering the local addresses the Daemon can be reached on.
 
 /// Kind tag for a local IPv4 address.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

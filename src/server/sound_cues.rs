@@ -1,4 +1,4 @@
-//! Status sound timing, shared by the dashboard's `sound_due` cues and the
+//! Status sound timing, shared by the `sound_due` cues for clients and the
 //! Daemon's own host playback. Waiting, Idle and Error sound only once they
 //! have held for their dwell, so a flapping Session stays quiet.
 
@@ -152,7 +152,7 @@ fn sound_for(event: NotificationEvent) -> SoundEvent {
     }
 }
 
-/// The dashboard's rule too: a dismissed Session, or one muted for this event's push, stays silent.
+/// The `sound_due` rule too: a dismissed Session, or one muted for this event's push, stays silent.
 fn host_eligible(inst: &Instance, event: SoundEvent) -> bool {
     if inst.is_dismissed() || SoundEvent::for_status(inst.status) != Some(event) {
         return false;

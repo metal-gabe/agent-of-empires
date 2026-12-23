@@ -4603,7 +4603,7 @@ impl HomeView {
         Some(Action::SmartRenameNow(id))
     }
 
-    /// R: the Connections hub. Its Web dashboard row reaches [`Self::open_serve`].
+    /// R: the Connections hub. Its API server row reaches [`Self::open_serve`].
     fn open_connections(&mut self) {
         let web = self.connections_web_state(None);
         self.connections_view = Some(
@@ -4612,7 +4612,7 @@ impl HomeView {
         );
     }
 
-    /// The hub's Web dashboard row. `known` keeps a transport already read, so a refresh
+    /// The hub's API server row. `known` keeps a transport already read, so a refresh
     /// reads `serve.mode` only until it names one.
     pub(crate) fn connections_web_state(
         &self,
@@ -4620,7 +4620,7 @@ impl HomeView {
     ) -> crate::tui::dialogs::WebState {
         use crate::tui::dialogs::{served_via, WebState};
         if !self.serve_running {
-            // A dashboard that came up another way since outranks a stored failure.
+            // An API server that came up another way since outranks a stored failure.
             if matches!(self.dashboard_launch, Some(DashboardLaunch::Failed { .. })) {
                 WebState::Failed
             } else {
@@ -5249,7 +5249,7 @@ impl HomeView {
         let shown = (self.group_by, self.sort_order);
         self.show_sidebar_view(view.group_by, view.sort);
         let place = match view.changed_by {
-            Some(ClientKind::Web) => "on the web",
+            Some(ClientKind::Web) => "in a browser client",
             Some(ClientKind::Tui) | None => return true,
         };
         let Some(seen) = seen else {

@@ -21,7 +21,7 @@ use crate::server::AppState;
 use crate::session::anchored_fs::{FileExchange, FileExchangeResult, FileExchangeUncertain};
 use crate::session::{AnchoredDir, Instance};
 
-// Serialize dashboard file writes even when two Sessions share a Working directory.
+// Serialize file writes even when two Sessions share a Working directory.
 pub(super) static SAVES: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
 type FileError = (StatusCode, &'static str);
 const EXCHANGE_UNSUPPORTED: &str = "This filesystem does not support atomic file replacement";
@@ -311,7 +311,7 @@ fn edit_disabled(
     sandbox: impl FnOnce() -> Option<&'static str>,
 ) -> Option<&'static str> {
     if read_only {
-        Some("The dashboard is read-only")
+        Some("The Daemon is read-only")
     } else if kind.truncated {
         Some("File exceeds the 5 MB editing limit")
     } else if kind.is_binary {

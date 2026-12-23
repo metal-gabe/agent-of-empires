@@ -1,4 +1,4 @@
-//! Live terminal view for the web dashboard.
+//! Live terminal view for browser clients.
 //!
 //! The agent surface renders from the shared VT channel (`crate::tmux::vt`)
 //! when one can be armed (`[tmux] vt_live`, tmux >= 3.4, unix): the pane's
@@ -45,7 +45,7 @@
 //!     resizes the shared tmux window and may type; a non-owner renders
 //!     best-effort at the owner's grid until it sends `claim`.
 //!     `owner` names the holder for a non-owner when its lock id says what
-//!     it is (`live-*` is a Web dashboard view, `tui-*` a TUI in live mode),
+//!     it is (`live-*` is a browser view, `tui-*` a TUI in live mode),
 //!     and is absent otherwise. A visible
 //!     non-owner at fast cadence auto-reclaims the lock (claim, never
 //!     steal) once the holder releases it, so ownership returns without
@@ -868,8 +868,8 @@ pub async fn live_terminal_ws(
 }
 
 /// Index of the paired terminal a `live-ws` / ensure request targets.
-/// Defaults to 0 (the historical single terminal); index >= 1 are the
-/// additional web dashboard terminal tabs. See #2437.
+/// Defaults to 0 (the historical single terminal); index >= 1 are
+/// additional client terminal tabs. See #2437.
 #[derive(Deserialize, Default)]
 pub struct TerminalIndexQuery {
     #[serde(default)]

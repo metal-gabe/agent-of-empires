@@ -1250,7 +1250,7 @@ pub(super) fn session_id_from_headers(headers: &axum::http::HeaderMap) -> Option
     None
 }
 
-/// Fire a fire-and-forget web push to every existing subscriber that a new dashboard login
+/// Fire a fire-and-forget web push to every existing subscriber that a new browser login
 /// just succeeded.
 async fn trigger_new_login_push(state: &AppState, user_agent: &str) {
     let Some(push) = state.push.as_ref() else {
@@ -1264,7 +1264,7 @@ async fn trigger_new_login_push(state: &AppState, user_agent: &str) {
         return;
     }
     let truncated_ua = user_agent.chars().take(80).collect::<String>();
-    let title = "New aoe dashboard login".to_string();
+    let title = "New aoe login".to_string();
     let body = format!("New device signed in. UA: {truncated_ua}");
     let client = match super::push_send::build_client() {
         Ok(c) => c,

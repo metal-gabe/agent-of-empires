@@ -1,5 +1,5 @@
 //! Moving rows by hand. A row moves within its header by rewriting the shared Custom
-//! order (`PUT /api/workspace-ordering`), the order the web dashboard's drag writes too.
+//! order (`PUT /api/workspace-ordering`), shared with every client.
 //! Under Groups a row at the edge of its group crosses into the next one. A move under
 //! any sort but Custom switches to Custom, which can be undone once from the command
 //! palette.

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 #[serde(deny_unknown_fields)]
 pub struct AgentIntegrationContribution {
     pub tool: String,
-    /// Requires API 33: how the TUI tool cycler, push titles, the dashboard's
+    /// Requires API 33: how the TUI tool cycler, push titles, a browser client's
     /// agent names and `/api/agents` name the agent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub display_name: Option<String>,

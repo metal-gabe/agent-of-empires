@@ -45,7 +45,7 @@ pub async fn serve_plugin_page_file(
             .get(name)
             .is_none_or(|value| allowed.iter().any(|a| value.as_bytes() == a.as_bytes()))
     };
-    // The dashboard's policy trusts its own address, so a plugin's file must never run there. Browsers leave these
+    // The Daemon's own policy trusts its address, so a plugin's file must never run there. Browsers leave these
     // headers out over plain HTTP.
     if uri.query().is_some()
         || !sent("sec-fetch-site", &["cross-site"])

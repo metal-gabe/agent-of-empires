@@ -1,4 +1,4 @@
-//! The dashboard access token.
+//! The Daemon access token.
 
 use std::sync::Arc;
 use std::time::Duration;

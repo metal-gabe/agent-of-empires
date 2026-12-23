@@ -37,7 +37,7 @@ use super::token::{
 use crate::server::{api, callback, login, plugin_status, push, session_service, tunnel};
 
 /// Build the owner-only `serve.url` contents for a remotely exposed daemon.
-/// The public tunnel stays first for backwards-compatible display/QR consumers,
+/// The public tunnel stays first for backwards-compatible display consumers,
 /// while the loopback alternate lets same-host clients (notably the TUI) use the
 /// auth middleware's filesystem-trusted loopback bypass instead of round-tripping
 /// through the tunnel and getting challenged for a browser passphrase session.
@@ -915,7 +915,7 @@ pub(crate) async fn start_server(
                             "Tailscale Funnel setup failed: {e}\n\n\
                              aoe detected a logged-in Tailscale on this host and did not \
                              fall back to Cloudflare, because doing so silently would \
-                             give you a rotating URL that breaks installed PWAs (the \
+                             give you a URL that rotates on every restart (the \
                              reason Tailscale is the preferred transport).\n\n\
                              Ways to move forward:\n  \
                              - Fix the Tailscale issue above and re-run `aoe serve --remote`.\n  \
@@ -937,7 +937,7 @@ pub(crate) async fn start_server(
             handle.url.clone()
         };
 
-        // Print QR code unless running as daemon
+        // Print the URL unless running as daemon
         if !is_daemon {
             eprintln!(
                 "Remote access via {} (URL is {}).",
@@ -957,8 +957,7 @@ pub(crate) async fn start_server(
             if !handle.is_stable_origin() {
                 eprintln!(
                     "\nNote: this Cloudflare quick tunnel URL changes on every restart.\n\
-                 Installed PWAs (home-screen apps) break when the URL changes.\n\
-                 For a stable installable dashboard, install Tailscale and run\n\
+                 For a stable URL, install Tailscale and run\n\
                  `tailscale up` on this host before `aoe serve --remote`, or use\n\
                  a named Cloudflare tunnel via --tunnel-name/--tunnel-url.\n"
                 );
@@ -1703,7 +1702,7 @@ fn serve_plugin_socket(
     None
 }
 
-/// A dashboard URL on the bound port, bracketing an IPv6 literal host.
+/// An HTTP URL on the bound port, bracketing an IPv6 literal host.
 fn dashboard_url(host: &str, port: u16, token: Option<&str>) -> String {
     let host = if host.contains(':') {
         format!("[{host}]")

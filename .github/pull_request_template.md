@@ -23,11 +23,6 @@ Not every change needs a test. AGENTS.md, "When a test is worth having", says
 which do. Pick one option per surface.
 -->
 
-**Web dashboard / structured view**
-- [ ] N/A: this PR doesn't change a user-facing dashboard flow
-- [ ] Added, changed or removed a test
-- [ ] No test needed, because: <!-- one sentence -->
-
 **TUI / CLI**
 - [ ] N/A: this PR doesn't change TUI rendering, a CLI subcommand, or session lifecycle
 - [ ] Added, changed or removed a test

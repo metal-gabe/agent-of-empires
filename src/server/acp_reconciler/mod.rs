@@ -88,7 +88,7 @@ fn forget_session_budget(
 }
 
 /// Banner for a parked session. A missing project path embeds the
-/// `ProjectPathMissing` Display text so the web routes to the moved-cwd remediation (#2260).
+/// `ProjectPathMissing` Display text so a client can route to the moved-cwd remediation (#2260).
 fn park_message(project_path: &str) -> String {
     let base = format!(
         "Structured view worker failed to stay up after {} restart attempts in {}s; auto-respawn paused.",
@@ -98,7 +98,7 @@ fn park_message(project_path: &str) -> String {
     if !std::path::Path::new(project_path).exists() {
         format!("{base} project path no longer exists: {project_path}")
     } else {
-        format!("{base} Retry from the dashboard once the underlying issue is fixed.")
+        format!("{base} Retry once the underlying issue is fixed.")
     }
 }
 

@@ -198,7 +198,7 @@ impl ContainerRuntime {
         }
     }
 
-    /// The command [`Self::pull_image`] runs, for a user to copy when the dashboard can't pull.
+    /// The command [`Self::pull_image`] runs, for a user to copy when the Daemon can't pull.
     /// The image comes from config, so anything outside an image reference's characters is
     /// quoted rather than pasted into a shell as is.
     pub fn pull_command(&self, image: &str) -> String {

@@ -80,10 +80,9 @@ pub enum SessionCommands {
     /// Wake a snoozed session immediately
     Unsnooze(SessionIdArgs),
 
-    /// Pin a session to the top of its header in the session list and the web
-    /// dashboard, under every sort, with the sessions sharing its worktree. Pinning
-    /// cancels archive, ignore and snooze; archiving, ignoring or snoozing it clears
-    /// the pin.
+    /// Pin a session to the top of its header in the session list, under every
+    /// sort, with the sessions sharing its worktree. Pinning cancels archive,
+    /// ignore and snooze; archiving, ignoring or snoozing it clears the pin.
     Pin(SessionIdArgs),
 
     /// Unpin a session
@@ -135,9 +134,9 @@ pub struct ImportArgs {
     #[arg(long, conflicts_with = "paths")]
     pub all: bool,
 
-    /// Import as structured-view sessions (rendered in the web dashboard and
-    /// the structured TUI view) instead of terminal/tmux sessions. Structured
-    /// sessions replay their transcript under `aoe serve`.
+    /// Import as structured-view sessions (rendered in the structured TUI view)
+    /// instead of terminal/tmux sessions. Structured sessions replay their
+    /// transcript under `aoe serve`.
     #[arg(long)]
     pub structured: bool,
 
@@ -846,7 +845,7 @@ fn bail_if_structured(structured: bool, verb: &str) -> Result<()> {
              cannot `aoe session {verb}` from the CLI.\n\
              The ACP worker is auto-spawned within ~2s of an structured-view session \
              while serve is running, or on next `aoe serve` startup.\n\
-             To control an structured-view session, use the web dashboard or the REST API."
+             To control an structured-view session, use the TUI or the REST API."
         );
     }
     Ok(())

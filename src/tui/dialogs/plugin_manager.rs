@@ -174,8 +174,8 @@ async fn observe_update(
 }
 
 pub struct PluginManagerDialog {
-    /// The shared view-model the web dashboard also renders from, built off
-    /// the registry so the TUI re-derives no plugin fields.
+    /// The shared view-model, built off the registry so the TUI re-derives no
+    /// plugin fields.
     rows: Vec<crate::plugin::PluginView>,
     load_errors: Vec<String>,
     selected: usize,
@@ -303,7 +303,7 @@ fn push_changelog_lines(lines: &mut Vec<Line>, changelog: &UpdateChangelog, them
 }
 
 /// Where a TUI-run lifecycle operation writes build output, beside the
-/// dashboard's job logs.
+/// Daemon's job logs.
 fn tui_job_log(op: &str, id: &str) -> anyhow::Result<PathBuf> {
     Ok(crate::plugin::plugins_dir()?
         .join("jobs")
@@ -812,7 +812,7 @@ impl PluginManagerDialog {
                 }
                 Ok(LiveToggle::Local) => Ok(format!("{verb} {id}.")),
                 Ok(LiveToggle::LocalDaemonStale { reason }) => Ok(format!(
-                    "{verb} {id}. Daemon not updated ({reason}); restart it or toggle from the dashboard."
+                    "{verb} {id}. Daemon not updated ({reason}); restart it or toggle again."
                 )),
                 Err(e) => Err(format!("{e:#}")),
             };

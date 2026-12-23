@@ -246,7 +246,7 @@ fn render_mode_picker(
     );
 
     let tunnel_status = if tunnel_available {
-        "reachable from your phone"
+        "reachable from anywhere"
     } else {
         "no tunnel tool installed"
     };
@@ -349,11 +349,11 @@ fn render_confirm(
         Line::styled("Two factors required to log in:", heading),
         Line::from(vec![
             Span::styled("  \u{2022} ", bullet),
-            Span::styled("token (in the URL / QR code)", text),
+            Span::styled("token (in the URL)", text),
         ]),
         Line::from(vec![
             Span::styled("  \u{2022} ", bullet),
-            Span::styled("passphrase (typed on the login page)", text),
+            Span::styled("passphrase (asked at login)", text),
         ]),
         Line::styled(
             "Don't share screenshots with BOTH. Stop with [S] when done.",
@@ -374,7 +374,7 @@ fn render_confirm(
             tailscale,
             [
                 "Stable URL across restarts",
-                "PWA-friendly on phones",
+                "Stable origin for passkeys",
                 "https://<host>.<tailnet>.ts.net",
             ],
             "Not installed (tailscale up)",
@@ -387,7 +387,7 @@ fn render_confirm(
             [
                 "Works anywhere",
                 "URL rotates each restart",
-                "Not PWA-friendly",
+                "Passkeys need re-enrolling",
             ],
             "Not installed (needs cloudflared)",
         ),

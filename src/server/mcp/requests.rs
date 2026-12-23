@@ -1,6 +1,6 @@
 //! `request_access`, `request_link`, `request_adopt` and `find_session`: a session asks its user
 //! for a wider `mcp.access` level, to be linked to or to adopt a session outside its reach, or
-//! to search session titles. The call waits for the user's answer in the dashboard, and nothing
+//! to search session titles. The call waits for the user's answer in AoE, and nothing
 //! changes until they accept.
 
 use std::sync::Arc;
@@ -428,8 +428,8 @@ pub(super) fn check_link(
 impl McpServer {
     #[rmcp::tool(
         description = "Ask the user to widen this session's own `mcp.access` level (`tree`, \
-            `profile` or `full`), with a reason. Waits for the user, who answers in the \
-            dashboard and may grant a lower level than asked or refuse: returns `accepted` with \
+            `profile` or `full`), with a reason. Waits for the user, who answers in \
+            AoE and may grant a lower level than asked or refuse: returns `accepted` with \
             the granted `mcp_access`, `denied`, `cancelled` or `timed_out`. A new request replaces the session's earlier one. Refused \
             with `already_covered` when the level already reaches that far."
     )]
@@ -497,7 +497,7 @@ impl McpServer {
     #[rmcp::tool(
         description = "Ask the user to link this session to another session of its profile, so \
             each reaches the other at `tree` level without a shared parent. Waits for the \
-            user, who answers in the dashboard: returns `accepted` (then `send`, `read_output` \
+            user, who answers in AoE: returns `accepted` (then `send`, `read_output` \
             and `wait_for` reach the peer), `denied`, `cancelled` or `timed_out`. The user can \
             end the link later. A new request replaces the session's earlier one; sandboxed sessions are never linked."
     )]
@@ -545,7 +545,7 @@ impl McpServer {
         description = "Ask the user to let this session search for another session of its \
             profile by title, for one outside its reach. `keywords` lists up to eight words: a \
             session matches when its title holds any of them, in any case, and the best \
-            matches come first, so give every spelling you can think of in one call. Waits for the user, who answers in the dashboard: \
+            matches come first, so give every spelling you can think of in one call. Waits for the user, who answers in AoE: \
             returns `accepted` with `sessions` (up to ten, each `{id, title}`, possibly none), \
             `denied`, `cancelled` or `timed_out`. It reveals ids and titles only; to reach a \
             session, follow with `request_link` or `request_adopt`. Sandboxed sessions are \
@@ -609,7 +609,7 @@ impl McpServer {
     #[rmcp::tool(
         description = "Ask the user to let this session adopt another session of its profile as \
             a child, so it manages that session and hears from it through `send_to_parent`. Waits for \
-            the user, who answers in the dashboard: returns `accepted` (the session is now a \
+            the user, who answers in AoE: returns `accepted` (the session is now a \
             child), `denied`, `unavailable` (it can no longer be adopted), `cancelled` or \
             `timed_out`. A new request replaces the session's earlier one. Refused \
             when another session manages it (`already_managed`) or it is an ancestor of the \

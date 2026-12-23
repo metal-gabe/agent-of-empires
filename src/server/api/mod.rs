@@ -1,4 +1,4 @@
-//! REST handlers and shared validation for daemon and dashboard clients.
+//! REST handlers and shared validation for Daemon clients.
 
 pub(super) use super::AppState;
 
@@ -267,7 +267,7 @@ pub(crate) fn before_start_hook_failed_response(
     )
 }
 
-/// The origin a client claims with the prompt-origin header. Only the dashboard, TUI and
+/// The origin a client claims with the prompt-origin header. Only the browser, TUI and
 /// CLI values are accepted; anything else, and any body field, is `Unknown`.
 pub(crate) fn prompt_origin(headers: &axum::http::HeaderMap) -> crate::daemon::PromptOrigin {
     crate::daemon::PromptOrigin::from_header_value(
@@ -340,7 +340,7 @@ pub(crate) async fn read_only_gate(
 
 /// Canonical 404 for a session id that does not resolve to a live instance.
 /// Body shape (`error` discriminator + human `message`) matches the rest of
-/// the JSON error surface so the dashboard's generic `.message` handling and
+/// the JSON error surface so a client's generic `.message` handling and
 /// `.error` discrimination both keep working.
 pub(super) fn session_not_found() -> axum::response::Response {
     api_error(

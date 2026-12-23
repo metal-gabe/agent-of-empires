@@ -1,4 +1,4 @@
-//! Passkey (WebAuthn) sign-in for the web dashboard, alongside the passphrase.
+//! Passkey (WebAuthn) sign-in for browser clients, alongside the passphrase.
 //!
 //! The relying party is derived per request from a strictly validated `Origin`, so a
 //! passkey is enrolled and used per origin. Only public keys and counters are stored.
@@ -156,7 +156,7 @@ impl PersistedStore {
     }
 }
 
-/// Metadata the dashboard shows; never includes key material.
+/// Metadata clients show; never includes key material.
 #[derive(Serialize)]
 pub struct PasskeyInfo {
     credential_id: String,
@@ -435,7 +435,7 @@ impl PasskeyManager {
             .webauthn()
             .map_err(|e| PasskeyError::Verification(e.to_string()))?;
         let (challenge, state) = webauthn
-            .start_passkey_registration(store.user_id(), "aoe", "aoe dashboard", Some(exclude))
+            .start_passkey_registration(store.user_id(), "aoe", "aoe", Some(exclude))
             .map_err(|e| PasskeyError::Verification(e.to_string()))?;
         drop(store);
         let tx = super::generate_token();
@@ -587,7 +587,7 @@ fn origin_rejected() -> Response {
     json_error(
         StatusCode::FORBIDDEN,
         "origin_not_allowed",
-        "Passkeys need an https origin (or localhost) this dashboard is served on",
+        "Passkeys need an https origin (or localhost) this Daemon is served on",
     )
 }
 

@@ -49,7 +49,7 @@ const IGNORED_PROMPT: &str =
      ownership back, then send the prompt.";
 
 /// The create fields a model may set. Hook trust, callbacks, command and environment
-/// overrides, fork and import sources and UI-only fields stay with the dashboard and CLI.
+/// overrides, fork and import sources and UI-only fields stay with the TUI, CLI and API.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(super) struct CreateSessionParams {
     /// Project directory the session works in.
@@ -249,7 +249,7 @@ impl McpServer {
             stores the prompt and delivers it once its worker runs; a terminal session types it \
             once its agent is at its input prompt, and never into a dialog (`blocked_waiting`: \
             a person answers the dialog, then send the prompt). Repository hooks that need trust are refused with \
-            `hooks_need_trust`: a human must approve them in the AoE dashboard."
+            `hooks_need_trust`: a human must approve them in AoE."
     )]
     async fn create_session(
         &self,
@@ -453,7 +453,7 @@ impl McpServer {
 
     #[rmcp::tool(
         description = "Suggest a session for the user to start: it appears under Suggested \
-            sessions in the dashboard and the TUI until they start or dismiss it. Give a \
+            sessions in AoE until they start or dismiss it. Give a \
             title, the prompt the session starts with, and why. Suggesting the same `id` again \
             replaces it."
     )]
@@ -722,7 +722,7 @@ impl McpServer {
         }
         // Keys sent into a dialog answer it, so MCP refuses a pane whose status rules detect one;
         // an agent without status rules gets no check. HTTP `POST /send` refuses only Claude's
-        // first-run questions and declared dialogs: a person at the dashboard sees the pane.
+        // first-run questions and declared dialogs: a person at the client sees the pane.
         let checked_pane = self.terminal_pane_refusal(&id).await?;
         // No revival: a restarted agent can open on a dialog the check above never saw.
         if let Err(e) = send_terminal_message(
@@ -1004,7 +1004,7 @@ impl McpServer {
         }
     }
 
-    /// Mutations reach the dashboard through a published snapshot, as the HTTP routes do.
+    /// Mutations reach clients through a published snapshot, as the HTTP routes do.
     async fn publish(&self) {
         if let Err(error) = self.state.runtime.publish(&self.state).await {
             tracing::debug!(target: "server.runtime", %error, "runtime publish after MCP mutation failed");
@@ -1277,7 +1277,7 @@ fn refusal(status: StatusCode, body: &[u8]) -> CallToolResult {
             CallToolResult::structured_error(json!({
                 "code": "hooks_need_trust",
                 "message": "This repository's hooks need a human to review and trust them in \
-                    the AoE dashboard before a session can be created here.",
+                    AoE before a session can be created here.",
                 "on_create": v["on_create"],
                 "on_launch": v["on_launch"],
                 "on_destroy": v["on_destroy"],
@@ -1939,7 +1939,7 @@ blocked_markers = ["reached the concurrent session limit"]
                 StatusCode::FORBIDDEN,
                 hooks.to_string(),
                 "hooks_need_trust",
-                "AoE dashboard",
+                "AoE before",
             ),
             (
                 StatusCode::BAD_REQUEST,

@@ -1,4 +1,4 @@
-//! `GET /api/sessions/status/ws`: streams live status moves to the dashboard, plus a `sound_due`
+//! `GET /api/sessions/status/ws`: streams live status moves to clients, plus a `sound_due`
 //! cue once a Waiting, Idle or Error status has held for its dwell. The server times the dwell
 //! because a hidden tab's timers are throttled but its WebSocket messages are not.
 //!

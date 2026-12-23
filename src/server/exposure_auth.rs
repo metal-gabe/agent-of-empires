@@ -49,7 +49,7 @@ pub(crate) fn validate_auth_combination(
     if matches!(auth_mode, AuthMode::None | AuthMode::Passphrase) && remote {
         bail!(
             "Refusing to start with --auth={} in remote mode.\n\
-             --remote exposes the dashboard to the public internet and requires\n\
+             --remote exposes the Daemon to the public internet and requires\n\
              both token auth and a passphrase. If you have an external reverse\n\
              proxy, use --behind-proxy instead of --remote.",
             auth_mode.as_str()

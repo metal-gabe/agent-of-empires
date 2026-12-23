@@ -9,7 +9,7 @@ pub use playback::{play, play_blocking};
 use crate::session::Status;
 
 /// One built-in sound. The Daemon plays the status ones on its host and serves
-/// every one to the Web dashboard.
+/// every one to browser clients.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, clap::ValueEnum)]
 pub enum SoundEvent {
     Start,

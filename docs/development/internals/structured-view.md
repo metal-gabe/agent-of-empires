@@ -2,7 +2,7 @@
 
 Contributor reference for the structured view (ACP) subsystem. Users want the [Structured View overview](../../structured-view.md) instead.
 
-aoe is the ACP *client*; each agent (Claude Code, Gemini, Pi, ...) is the *server*. The daemon (`aoe serve`) supervises one detached worker per session and brokers the protocol between that worker and the web and TUI clients.
+aoe is the ACP *client*; each agent (Claude Code, Gemini, Pi, ...) is the *server*. The daemon (`aoe serve`) supervises one detached worker per session and brokers the protocol between that worker and its clients: the TUI, the CLI, plugins, MCP and any other API client.
 
 ## Data flow
 
@@ -12,7 +12,7 @@ One Session has one runtime, and the runtime decides who owns the agent process.
 Client surfaces                  Daemon (aoe serve)                  Runtime
 
   TUI  ──┐                    ┌──────────────────────┐
-  Web  ──┼── HTTP + WS ──────►│ supervisor            │
+  API  ──┼── HTTP + WS ──────►│ supervisor            │
   CLI  ──┘   (REST writes,    │ acp_event_store       │      ┌──────────────────┐
              WS reads)        │ acp_events_tx         │─────►│ aoe __acp-runner │
                              │ acp_ws fold per conn  │ ctl  │  (detached,      │
@@ -27,7 +27,7 @@ Client surfaces                  Daemon (aoe serve)                  Runtime
                                         │                    └──────────────────┘
                                         │
   TUI  ── attach/capture ──────────────►│ tmux session <id> ── pane ── agent TUI
-  Web  ── terminal WS ─────────────────►│ (pipe-pane for status, send-keys to write)
+  API  ── terminal WS ─────────────────►│ (pipe-pane for status, send-keys to write)
                                         │
                                         │◄── integration-<plugin>.json ── plugin worker
                                         │    (status; prompt by the TUI) (agent extension
@@ -117,10 +117,10 @@ today
         │                              integration-<plugin>.reply.json
         └──── reply_keys sent into the pane ◄─────────┘
 
-  web dashboard: no path to either file
+  other Clients: no path to either file
 ```
 
-That is a Client owning a Session state change on a prompt the daemon never reads, so the Web dashboard can neither read a pane Session's prompt nor answer it. The target moves the write into the daemon and leaves the plugin as the transport:
+That is a Client owning a Session state change on a prompt the daemon never reads, so no other Client can read a pane Session's prompt or answer it. The target moves the write into the daemon and leaves the plugin as the transport:
 
 ```
 target
@@ -247,20 +247,8 @@ origin, liveness or retry authority. Remaining causes stay in private tracing.
 Instance `last_error` and its typed metadata are runtime-only (`serde(skip)`), not
 a durable audit trail. No registry migration is required.
 Terminal evidence also travels through the existing session projection and
-runtime/HTTP response to TUI and web clients. Those optional response fields do
+runtime/HTTP response to clients. Those optional response fields do
 not turn runtime observations into stored registry data or retry authority.
-Web request failures use a separate transient interaction error, with an optional
-card kind and nonce. That error temporarily takes banner precedence without
-overwriting the canonical operation diagnostic. A matching successful resolution
-or dismissal clears the transient error and reveals the retained diagnostic,
-including legacy errors without metadata. Reattach and optimistic submission do
-not retire the diagnostic; an accepted next prompt, explicit dismissal, or
-successful intentional clear/switch does. Transient request errors are not
-persisted in the browser cache.
-Approval and elicitation resolution hooks reject failed HTTP and network
-submissions so their cards restore controls for retry of the same nonce.
-HTTP failures retain HTTP diagnostics, not a network-error label. Retrying a
-destructive approval still requires a fresh complete hold.
 
 
 ## Terminal handoff
@@ -335,7 +323,7 @@ Record-only removal is outside this change's scope.
 
 TUI confirmation and palette requests retain original targets and runtime epochs.
 Tests dequeue the actual captured command before dispatching it through the real
-router; expected fixtures are assertions, never substitute operations. Web Restore
+router; expected fixtures are assertions, never substitute operations. Restore
 receipts use per-row revisions so an older Retry cannot overwrite restored state.
 
 ## Who owns the state
@@ -374,17 +362,14 @@ When a replay ends incomplete, the frame has `lowest_seq: null` and
 `highest_seq` is the last forwarded seq, which can be below the session
 head. Clients treat both shapes the same: reset and resync.
 The native client resets its cursor and transcript, then applies the rebuilt
-snapshot. The web client ignores `highest_seq`: it drops its cursor, reloads
-the tail once over HTTP and resumes from the head that reload returns. It holds
-the rebuilt snapshot as a fallback used only if the tail reload fails, and
-queues live updates until the tail commits.
+snapshot.
 
 Trash inspection orders unfinished snapshots by their first content event rather
 than tool start order. Replacement snapshots keep that order. Turn endings move
 orphan snapshots into read-only history without inventing stopped rows or feeding
 that output into subsequent tool invocations.
 
-Raw event frames still stream for what the daemon does not model (worker lifecycle latches, monitor and wakeup badges, the usage cost baseline, rejected prompts). A client reading only the projections passes `?frames=0`, as the native view does. A `notice` row carries a failed startup, a dead turn, a refused mode switch, or an auto-resume; the native view renders it inline while the web shows the same information as a dismissible banner.
+Raw event frames still stream for what the daemon does not model (worker lifecycle latches, monitor and wakeup badges, the usage cost baseline, rejected prompts). A client reading only the projections passes `?frames=0`, as the native view does. A `notice` row carries a failed startup, a dead turn, a refused mode switch, or an auto-resume; the native view renders it inline.
 
 The daemon also owns prompt dispatch: `POST /acp/prompt` runs `acp::dispatch::decide` and returns `sent`, `steered`, or `queued`, and the server-owned queue persists follow-ups until its turn-end drain. Cancelling and compacting turns always queue; a dormant worker is sent the prompt so the request wakes it.
 
@@ -394,7 +379,7 @@ The Daemon rejects the entire request with `422` if the list contains
 an empty ID or more than 200 entries, counting duplicates. An empty list
 is a no-op. Missing or malformed scopes return a client error.
 A `204` confirms that the Daemon removed matching rows and saved cancellation
-receipts for selected IDs, including those still in transit from another tab.
+receipts for selected IDs, including those still in transit from another client.
 Duplicate IDs have no additional effect. Attachment cleanup is best-effort.
 
 A late enqueue cannot restore a cancelled ID even after a restart.
@@ -437,9 +422,7 @@ cursor includes the maximum stored signed sequence rather than dropping it.
 
 ## Persistence and the context primer
 
-Transcripts persist in a SQLite event log. The web client mirrors each session's reduced state into `localStorage` (`aoe:acp-state:v1:<sessionId>`, 7-day expiry, full replay past the origin quota) so a reload hydrates instantly and fetches only the seq delta.
-
-Unconfirmed queued prompts without attachments are persisted separately per row under `aoe:acp-pending:v1:<sessionId>:<rowId>` (7-day expiry; attachment rows are excluded to protect origin quota), while confirmed or removed rows write a terminal tombstone under `aoe:acp-pending-done:v1:<sessionId>:<rowId>` before deleting the pending entry. When a tab reloads or opens a session, `withStoredPendingRows` and `adoptPendingRows` merge active pending entries from other tabs and drop any legacy transcript copy that another tab already marked done, so edits never resurrect a confirmed or cancelled prompt. A pending Clear stores its selected draft IDs separately under `aoe:acp-queue-clear:v1:<sessionId>:<attemptId>` to prevent replay across reloads. A refusal releases that attempt. Other open tabs retry messages they skipped once no pause or terminal mark blocks them. `clearAcpCache` removes these key families, the Not sent and Not confirmed rows under `aoe:acp-unsent:v1:<sessionId>:<rowId>`, and the scroll position under `aoe:acp-scroll:v1:<sessionId>`: per session on session delete, globally on logout, and on dashboard load for each Session the orphan sweep finds gone from the session list (`sweepOrphanAcpState`). The sweep only considers Sessions this browser held state for before the first session list was requested (`recordStoredSessions`, called before the dashboard renders), since another tab may have created one after the list was read, and it leaves a Session this page holds in memory.
+Transcripts persist in a SQLite event log.
 
 Native ACP HTTP history decodes each existing JSON replay page incrementally, with a fixed-size read buffer and no copy of the entire encoded body. Replay pages and individual events or rows may exceed 16 MiB; the generic daemon response decoder remains size-bounded. The native history decoder retains the 15-second body-read deadline, requires a complete valid document through EOF, and cancels a pending body read if its caller is dropped. Count-based paging and raw/rows cursor metadata are unchanged. This does not change the pre-existing WebSocket message limits.
 
@@ -497,7 +480,7 @@ With `[acp] rate_limit_auto_resume`, the reconciler resumes the same worker once
 
 ## Crash-loop park
 
-A worker that exits within ~10s (broken command, missing adapter, failed handshake) logs a `warn` on the `acp.runner` target and counts against a respawn budget: more than 3 spawns in a rolling 60s parks the session, publishes one `AgentStartupError`, and stops auto-respawning. Recovery is a dashboard retry, `aoe acp restart <session>`, or an `aoe serve` restart.
+A worker that exits within ~10s (broken command, missing adapter, failed handshake) logs a `warn` on the `acp.runner` target and counts against a respawn budget: more than 3 spawns in a rolling 60s parks the session, publishes one `AgentStartupError`, and stops auto-respawning. Recovery is `aoe acp restart <session>` or an `aoe serve` restart.
 
 A respawn reuses the stored launch, which can't rebuild a sandbox container. When a sandboxed worker's stream closes, the drain asks the runtime whether the container exists, and the reaper asks too for a worker whose record is gone. `docker rm -f` ends the agent before the container disappears, so both keep asking for up to 500ms, wait up to 3s in all for an answer Docker is holding, and count a container being removed as gone, whether or not the record still exists. A stop or restart asked for skips the question, or voids the answer when it lands during the wait. When the container is gone, the Daemon publishes `AgentStartupError` whose `cause` is `{"kind": "container_missing"}`. In the drain, a container that still exists, a runtime error or no answer leaves the ordinary respawn rules in effect, so a worker whose record is gone still counts as stopped; the reaper tears the worker down either way.
 
@@ -522,11 +505,11 @@ so disconnecting the HTTP client does not leave the session half-restarted.
 
 `POST /api/sessions/{id}/acp/switch-agent` stops the current worker, spawns the target, persists `agent_name`, clears `acp_session_id` (the old id belongs to a different vendor), resolves the model from the request alone so the old backend's pick does not follow the session across vendors (as `Instance::swap_tool` does), and emits `AgentSwitched { from, to, reason }` so reducers drop backend-specific transient state and the transcript shows a divider. The composer is pre-filled with a context-primer recap, never auto-sent. CLI: `aoe acp switch-agent <session> <target> [--model <name>]`. `reason` is `manual` or `rate_limited`. Completion commits through the scoped native store under canonical exclusion. An automatic respawn retains the originating launch intent; an independent launch supersedes it and refuses the old completion.
 
-Claude-family provider changes restart the worker, preserve conversation and reasoning effort, and reset the model to the target provider default. Active turns and background work refuse the change. The web client keeps one pending request per session across route remounts; an observed canonical provider change invalidates a late response echo, including an away-and-back transition.
+Claude-family provider changes restart the worker, preserve conversation and reasoning effort, and reset the model to the target provider default. Active turns and background work refuse the change.
 
 ## Agent profiles
 
-A profile holds capability gates, the card-classifier alias map, MCP prefixes and title separator, special-title patterns, the memory path regex and the free-text options (`free_text_options`). `resolve_for` in `src/acp/agent_profiles.rs` takes it from the `[agent_integrations.profile]` declaration of the plugin that wins the tool (see Agent profile in `docs/plugin-api.md`; only a reserved-namespace plugin such as `aoe.claude` can supply the profile of a replaceable bundled fallback key (`claude`, `omp`), and no plugin can for other built-in keys; a user custom agent with the same name shadows the plugin tool and its profile), else from the core table in that file. Each session row sends it to clients as the versioned `agent_profile` object (`AgentProfileWire`, `v`); the web client reads it from the row and keeps no per-agent table. A plugin profile sets the presentation fields; one it omits takes a neutral default, not the core entry's value. The one-shot banner patterns, `native_config_agent`, `expands_mcp_env_refs`, `ignores_mcp_servers` and the fullscreen probe stay daemon-only and come only from the core table. Prompt execution (reset and compact aliases, driven reset, queue batching, the YOLO mode at spawn and reset) and approval-mode classification (`classify_mode`) resolve the picked ACP agent through `resolve_session`, which returns the core profile for that agent id under the session's configured reset alias, the provenance of the registry row that launches it, and the `Execution` prompts run with: core's, with the execution fields of the launching row's own plugin profile applied only when that row is Builtin or Featured. A worker pins its `Execution` at spawn (`WorkerHandle::pinned`, also passed to the runner as `--execution`, which writes it into its first record before the adapter starts), and a reattach restores it from the record, falling back to core's under the session config for a record without one. A live runner not reattached yet is classified from its record the same way. A neutral-boot launch or respawn pins core's execution, since the adapter then runs without the plugin's proxy. Its prompts and its row's client profile read that pin, except that a worker launched through a custom agent's own `agent_acp_cmd` (recorded as `Execution::own_command`) takes the `agent_clear_alias` configured now (`live_execution`), since the daemon drives that reset itself, so a plugin change reaches it only on restart; a session with no worker resolves live. `client_profile` puts the same `Execution` on the client profile, so the payload shows what runs. Classification floors both core's YOLO mode id and the executed one as unattended, so a plugin can add a floor but never lift core's. An agent is reviewed only when its core entry carries the reviewed flag and core or a featured plugin runs it: a non-featured plugin takeover (a dev plugin in `aoe.*` included), the user's `agent_acp_cmd`, a custom tool that inherits an agent through `agent_detect_as` and a request key no row serves stay unreviewed. Changing its shape needs a `WIRE_VERSION` bump. An added field doesn't, since the wire reads a missing field as its default.
+A profile holds capability gates, the card-classifier alias map, MCP prefixes and title separator, special-title patterns, the memory path regex and the free-text options (`free_text_options`). `resolve_for` in `src/acp/agent_profiles.rs` takes it from the `[agent_integrations.profile]` declaration of the plugin that wins the tool (see Agent profile in `docs/plugin-api.md`; only a reserved-namespace plugin such as `aoe.claude` can supply the profile of a replaceable bundled fallback key (`claude`, `omp`), and no plugin can for other built-in keys; a user custom agent with the same name shadows the plugin tool and its profile), else from the core table in that file. Each session row sends it to clients as the versioned `agent_profile` object (`AgentProfileWire`, `v`); clients read it from the row and keep no per-agent table. A plugin profile sets the presentation fields; one it omits takes a neutral default, not the core entry's value. The one-shot banner patterns, `native_config_agent`, `expands_mcp_env_refs`, `ignores_mcp_servers` and the fullscreen probe stay daemon-only and come only from the core table. Prompt execution (reset and compact aliases, driven reset, queue batching, the YOLO mode at spawn and reset) and approval-mode classification (`classify_mode`) resolve the picked ACP agent through `resolve_session`, which returns the core profile for that agent id under the session's configured reset alias, the provenance of the registry row that launches it, and the `Execution` prompts run with: core's, with the execution fields of the launching row's own plugin profile applied only when that row is Builtin or Featured. A worker pins its `Execution` at spawn (`WorkerHandle::pinned`, also passed to the runner as `--execution`, which writes it into its first record before the adapter starts), and a reattach restores it from the record, falling back to core's under the session config for a record without one. A live runner not reattached yet is classified from its record the same way. A neutral-boot launch or respawn pins core's execution, since the adapter then runs without the plugin's proxy. Its prompts and its row's client profile read that pin, except that a worker launched through a custom agent's own `agent_acp_cmd` (recorded as `Execution::own_command`) takes the `agent_clear_alias` configured now (`live_execution`), since the daemon drives that reset itself, so a plugin change reaches it only on restart; a session with no worker resolves live. `client_profile` puts the same `Execution` on the client profile, so the payload shows what runs. Classification floors both core's YOLO mode id and the executed one as unattended, so a plugin can add a floor but never lift core's. An agent is reviewed only when its core entry carries the reviewed flag and core or a featured plugin runs it: a non-featured plugin takeover (a dev plugin in `aoe.*` included), the user's `agent_acp_cmd`, a custom tool that inherits an agent through `agent_detect_as` and a request key no row serves stay unreviewed. Changing its shape needs a `WIRE_VERSION` bump. An added field doesn't, since the wire reads a missing field as its default.
 
 Profiles are conservative: an unverified tool surface is omitted rather than guessed, so the generic tool card is the fallback. Mode-picker sources resolve in order: a `category:"mode"` config option, then the ACP `SessionModeState` channel, then, for claude-family agents only, the built-in taxonomy. Subagent indentation needs the adapter to emit `_meta.<namespace>.parentToolUseId` on child tool calls; for a profile that supports subagents the link comes from the delegation `session_message` instead (see Subagent sessions). An off-protocol subagent that streams no children (opencode's `task`) is classified by `ToolCall.raw_name` through the profile's `subagent_tool_names`, not by the mutable title an update overwrites. To diagnose a tool rendering as a generic card, compare the tool-start frame's `tool.kind` / `tool.name` against the profile; the alias map only fires when `kind` is `"other"`.
 
@@ -553,7 +536,7 @@ replay_events = 0                 # 0 = unlimited; caps per-session rows (rows o
 node_path = ""
 show_tool_durations = true
 wrap_tool_output = false          # initial line wrap of tool code and raw blocks, each can toggle; tables and markdown always wrap
-show_message_times = false        # local send time above each prompt and agent turn; full date on hover in the dashboard
+show_message_times = false        # local send time above each prompt and agent turn; full date where the client can show it
 compaction_reminder = false       # opt-in /compact nudge past the threshold
 compaction_reminder_percent = 75  # 1..99
 notice_display = "persistent"     # persistent | timeout | hidden; errors always persist

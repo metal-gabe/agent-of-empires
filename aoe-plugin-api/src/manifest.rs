@@ -595,9 +595,9 @@ pub fn lucide_icon_name_ok(name: &str) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum UiSlot {
-    /// A segment in the dashboard status/top bar (global).
+    /// A segment in a browser client's status/top bar (global).
     StatusBar,
-    /// A chip beside the logo in the dashboard top bar (global, API v17).
+    /// A chip beside the logo in a browser client's top bar (global, API v17).
     HeaderStart,
     /// A badge on a session row (per session).
     RowBadge,
@@ -606,7 +606,7 @@ pub enum UiSlot {
     SortKey,
     /// A named filter over a `RowColumn`'s scalar value (global).
     FilterFacet,
-    /// A card on the dashboard overview (global).
+    /// A card on a browser client's overview (global).
     Card,
     Pane,
     /// An action button next to a session's ACP composer controls (per session).
@@ -617,7 +617,7 @@ pub enum UiSlot {
     ComposerStatus,
     HomePane,
     Notification,
-    /// A full dashboard view rendered from a plugin HTML bundle (global, API v16).
+    /// A full page rendered from a plugin HTML bundle (global, API v16).
     Page,
 }
 
@@ -670,16 +670,16 @@ pub struct UiContribution {
     /// `page` only: the plugin-relative folder whose scripts, styles, images and fonts the page may load.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub files: Option<String>,
-    /// `page` only: the dashboard hands the page the `?link=` value of its URL.
+    /// `page` only: the client hands the page the `?link=` value of its URL.
     #[serde(default, skip_serializing_if = "is_false")]
     pub deep_link: bool,
-    /// `page` only: where the dashboard lists the page, and how the open page is framed.
+    /// `page` only: where a client lists the page, and how the open page is framed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placement: Option<PagePlacement>,
     /// `page` only: the page can show the session it opens in a split pane.
     #[serde(default, skip_serializing_if = "is_false")]
     pub split_view: bool,
-    /// `page` only: the plugin's own `bool` setting that, while off, keeps the page out of the dashboard's lists.
+    /// `page` only: the plugin's own `bool` setting that, while off, keeps the page out of a client's lists.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visible_when: Option<String>,
     /// `page` only: the program, relative to the plugin, and arguments of the page's terminal view. Always runs on the host.
@@ -690,7 +690,7 @@ pub struct UiContribution {
     pub lazy: bool,
 }
 
-/// Where the dashboard lists a page, and how the open page is framed. A phone lists every page in its drawer.
+/// Where a client lists a page, and how the open page is framed. A phone lists every page in its drawer.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PagePlacement {

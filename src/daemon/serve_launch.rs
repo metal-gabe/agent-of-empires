@@ -2,7 +2,7 @@
 
 use anyhow::{Context, Result};
 
-/// The gates requested for dashboard HTTP and WebSocket traffic.
+/// The gates requested for HTTP and WebSocket traffic.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AuthMode {

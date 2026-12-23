@@ -1,5 +1,5 @@
 //! The settings schema: field descriptors emitted by `#[derive(SettingsSection)]`
-//! that drive the TUI, web dashboard, server validation, and override merging.
+//! that drive the TUI, the Daemon's API, server validation, and override merging.
 //! See docs/development/adding-settings.md.
 
 use serde::{Deserialize, Serialize};
@@ -273,10 +273,10 @@ pub struct FieldDescriptor {
     /// `false` for global-only fields.
     pub profile_overridable: bool,
     pub validation: ValidationKind,
-    /// Shown under an "Advanced" fold on both surfaces.
+    /// Shown under an "Advanced" fold.
     #[serde(default)]
     pub advanced: bool,
-    /// Read only by the TUI; the web folds it apart from dashboard settings.
+    /// Read only by the TUI.
     #[serde(default)]
     pub tui_only: bool,
     /// Read once when an AoE process starts, so a change applies after AoE

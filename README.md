@@ -7,7 +7,6 @@
   <p align="center">
     <a href="https://github.com/agent-of-empires/agent-of-empires/actions/workflows/ci.yml"><img src="https://github.com/agent-of-empires/agent-of-empires/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <a href="https://runs-on.com"><img src="https://img.shields.io/badge/CI%20runners-RunsOn-2ea44f" alt="CI runners: RunsOn"></a>
-    <a href="https://formulae.brew.sh/formula/aoe"><img src="https://img.shields.io/homebrew/v/aoe" alt="Homebrew"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
     <a href="https://clawhub.ai/njbrake/aoe"><img src="https://img.shields.io/badge/ClawHub-aoe-blue" alt="ClawHub"></a>
     <br>
@@ -20,7 +19,7 @@
 **An AI coding agent orchestrator with the building blocks for your own
 software factory.** aoe runs and coordinates agents on your machine, each in a
 persistent session, optionally on its own branch and in a container. Assemble the
-pieces once, steer from the terminal or a browser, and the agents keep building
+pieces once, steer from the terminal, and the agents keep building
 while you are away.
 
 The factory is yours. It runs locally, drives the agent CLIs you already use,
@@ -36,15 +35,14 @@ Requires [tmux](https://github.com/tmux/tmux/wiki) on Linux or macOS.
 curl -fsSL https://raw.githubusercontent.com/metal-gabe/agent-of-empires/vanilla/scripts/install.sh | bash
 ```
 
-Or with Homebrew:
+Or build from source:
 
 ```bash
-brew install aoe
+git clone --branch vanilla https://github.com/metal-gabe/agent-of-empires
+cd agent-of-empires && cargo build --release
 ```
 
-Then run `aoe` for the terminal UI. Nix, source
-builds and the nightly channel are covered in
-[Installation](docs/installation.md).
+Then run `aoe` for the terminal UI. Cargo, Nix and the channels that are not available yet are covered in [Installation](docs/installation.md).
 
 <p align="center">
   <img src="docs/assets/demo.gif" alt="Agent of Empires Demo" width="800">
@@ -56,6 +54,7 @@ builds and the nightly channel are covered in
 
 - [Quick start](docs/quick-start.md) and
   [guides](docs/guides/)
+- [Daemon and remote access](docs/guides/daemon.md)
 - [CLI](docs/cli/reference.md) and
   [HTTP API](docs/api.md) references
 - [Roadmap](https://github.com/orgs/agent-of-empires/projects/1)
@@ -73,13 +72,13 @@ installed on your machine.
 process handling.
 
 **Is it just tmux?** Terminal sessions are plain tmux sessions you can
-`tmux attach` to. AoE adds status detection, worktrees, sandboxes, the
-dashboard and diff review around them.
+`tmux attach` to. AoE adds status detection, worktrees, sandboxes, a Daemon
+with an HTTP API, and diff review around them.
 
 ## Contributing
 
-Start with [CONTRIBUTING.md](CONTRIBUTING.md). Area owners and merge rules are
-in [MAINTAINERS.md](MAINTAINERS.md); local builds are in
+Start with [CONTRIBUTING.md](CONTRIBUTING.md). Merge rules are in
+[MAINTAINERS.md](MAINTAINERS.md); local builds are in
 [docs/development.md](docs/development.md). AoE is inspired by
 [agent-deck](https://github.com/asheshgoplani/agent-deck). Office hours run
 Tuesdays at 9:00am ET on Discord:

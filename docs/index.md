@@ -2,7 +2,7 @@
 
 [![YouTube](https://img.shields.io/badge/YouTube-channel-red?logo=youtube)](https://www.youtube.com/@agent-of-empires)
 
-An AI coding agent orchestrator with the building blocks for your own software factory. AoE runs and coordinates agents on your machine, each in a persistent session, optionally on its own branch and in a container. Assemble the pieces once, steer from the terminal or a browser, and the agents keep building while you are away.
+An AI coding agent orchestrator with the building blocks for your own software factory. AoE runs and coordinates agents on your machine, each in a persistent session, optionally on its own branch and in a container. Assemble the pieces once, steer from the terminal, and the agents keep building while you are away.
 
 The factory is yours. It runs locally on Linux or macOS, drives the agent CLIs you already use, and needs no account or hosted service, so no platform can reprice it or lock you in. Sessions run in tmux or under persistent workers, and their state is files in your own app directory.
 
@@ -24,10 +24,11 @@ The factory is yours. It runs locally on Linux or macOS, drives the agent CLIs y
 | [Structured view](structured-view.md) | Turns, approvals, background tasks and workflows as an interface instead of a terminal. |
 | [Suggested sessions](guides/suggested-sessions.md) | Plugins and agents propose the next work; start it with one click, or let it start itself. |
 | [Plugins](plugins.md) | New suggestion sources, panes and integrations. |
+| [Daemon](guides/daemon.md) | One background process that owns your sessions and serves an HTTP API, locally or over a tunnel or tailnet. |
 
 ## Who it is for
 
-- **Solo builders.** One daemon on a laptop or a machine you own, reachable from any browser with `aoe serve --remote`.
+- **Solo builders.** One daemon on a laptop or a machine you own, reachable remotely with `aoe serve --remote` (see [Daemon and remote access](guides/daemon.md)).
 
 AoE works with Claude Code, OpenCode, Mistral Vibe, Codex CLI, Gemini CLI, Antigravity CLI, Cursor CLI, Copilot CLI, Pi, Oh My Pi (OMP), Factory Droid, Hermes, Kiro CLI, Qwen Code, Kimi Code, and Prime Agent. `aoe agents` shows which are installed.
 

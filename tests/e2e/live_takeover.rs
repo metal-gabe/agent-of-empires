@@ -1,5 +1,5 @@
 //! E2E for the live-send takeover exit: when another surface steals the
-//! size-owner lock (what the web dashboard's "take over" does), the TUI
+//! size-owner lock (what a browser client's "take over" does), the TUI
 //! must exit live mode on its own, without a keystroke, and explain who
 //! took over. Guards against the old silent tug-of-war where the TUI
 //! re-stole the lock on the next input batch and reverted the web's grid.
@@ -244,5 +244,5 @@ fn test_web_claim_moves_the_socket_onto_the_tuis_released_pipe() {
         );
         let _ = ws.close(None).await;
     });
-    h.assert_screen_contains("Web dashboard took control");
+    h.assert_screen_contains("A browser client took control");
 }

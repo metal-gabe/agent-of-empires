@@ -268,7 +268,7 @@ struct EntryKey {
 pub enum NotifyTarget {
     /// A URL a worker asked the surface to open (`ui.open_url`); the TUI opens it at once.
     Href(String),
-    /// A dashboard path to a plugin page item (`ui.notify` `link`); shown, never auto-opened.
+    /// A client path to a plugin page item (`ui.notify` `link`); shown, never auto-opened.
     Link(String),
 }
 
@@ -284,7 +284,7 @@ pub struct Notification {
     pub session_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub href: Option<String>,
-    /// A dashboard path to a plugin page item; shown as a clickable toast, never auto-opened.
+    /// A client path to a plugin page item; shown as a clickable toast, never auto-opened.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub link: Option<String>,
 }

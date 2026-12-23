@@ -1,5 +1,5 @@
 //! Sessions held until the sandbox login they need exists, the one push per episode and the
-//! login helper the dashboard runs.
+//! login helper a client runs.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};

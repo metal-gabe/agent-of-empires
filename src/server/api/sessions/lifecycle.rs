@@ -236,7 +236,7 @@ pub async fn update_session_ignored(
             };
             if ignored {
                 // Archive and trash outrank ignore; ignoring a sunk row would persist a
-                // state the rest of the dashboard reads as archived or trashed.
+                // state clients read as archived or trashed.
                 if instance.is_trashed() {
                     return Err(ignore_blocked_response(
                         crate::session::StartBlocked::Trashed,

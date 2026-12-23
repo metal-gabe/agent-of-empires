@@ -661,8 +661,8 @@ async fn doctor(json: bool, fix: bool, adapter: Vec<String>, all_adapters: bool)
     println!("ACP doctor");
     println!("======================");
     println!();
-    println!("The structured view is the ACP-based structured rendering. It is the default");
-    println!("in the web dashboard; `aoe add` and the TUI default to the terminal view.");
+    println!("The structured view is the ACP-based structured rendering. `aoe add` and the");
+    println!("TUI default to the terminal view.");
     println!("Pass --structured-view or --agent to opt a CLI session in (or flip a session");
     println!("from the session view).");
     println!();

@@ -1,4 +1,4 @@
-//! First-run state, shared by the dashboard and the TUI welcome. `state.toml` records the
+//! First-run state, shared by clients and the TUI welcome. `state.toml` records the
 //! first session's folder and whether first run was finished or deferred; finishing or
 //! deferring on either surface ends first run on both.
 
@@ -65,12 +65,11 @@ pub struct SetupPatch {
     deferred: Option<bool>,
     /// An empty string clears it.
     project_path: Option<String>,
-    /// The TUI welcome was answered without finishing first run, as when it hands off to
-    /// the dashboard.
+    /// The TUI welcome was answered without finishing first run.
     welcome_seen: Option<bool>,
 }
 
-/// The dashboard's `aoe hooks approve`. It lets aoe write into agents' own
+/// The API's `aoe hooks approve`. It lets aoe write into agents' own
 /// settings files, so the route asks for an elevated session.
 pub async fn approve_agent_hooks(State(state): State<Arc<AppState>>) -> impl IntoResponse {
     if state.read_only {

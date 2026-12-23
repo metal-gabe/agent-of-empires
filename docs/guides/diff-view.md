@@ -26,19 +26,9 @@ The diff refreshes automatically after you save and exit the editor.
 
 Base changes save through the Daemon for the original session and profile. The TUI shows pending or rejected saves instead of writing local session storage. A stale selection, unavailable runtime, or read-only policy refuses the save. Reconnect and select the base again to retry; changes are not replayed automatically.
 
-## In the web dashboard
+## Raw file routes
 
-The changed-files list has two layouts, toggled in its header: **flat** lists every path, **tree** nests them under collapsible directories with per-directory file counts and `+`/`-` stats. Arrow keys move the selection, left and right expand or collapse a directory, and Enter or Space opens a file. Per-repo collapse state persists to your web settings. Right-click a file or folder for **Copy relative path**. On a file, **Open file** opens its current working-tree copy in a new browser tab. It is disabled for deleted files.
-
-The **Files** pane (in the menu beside the review panel button) browses the session's whole working directory, not just its git changes, so it lists files even in a non-git scratch session. Right-click a file there for the same **Open file** and **Copy relative path** actions. Markdown renders as HTML with a **Rendered** / **Raw** toggle, in this pane and from the diff list. Files an agent cites that live outside the session's repo open only when that agent actually read or wrote them during this session: the dashboard cannot open an arbitrary host path.
-
-### "Open file" and the raw route
-
-**Open file** does not navigate the tab to the file. It fetches the raw bytes
-through the authenticated client and hands them to the new tab as a blob URL,
-because a bare navigation carries no auth token. The diff list reads
-`GET /api/sessions/<id>/diff/file/raw?path=<repo-relative-path>`; the **Files**
-pane reads `GET /api/sessions/<id>/file/raw`. Both responses:
+The Daemon serves a changed file's raw bytes at `GET /api/sessions/<id>/diff/file/raw?path=<repo-relative-path>`, and any file in the session's working directory at `GET /api/sessions/<id>/file/raw`. Files an agent cites outside the session's repo open only when that agent read or wrote them during this session. Both responses:
 
 - are capped at **50 MiB**; a larger file is answered `413 Payload Too Large`
   rather than being read into memory. The cap is enforced on the read itself,
@@ -46,18 +36,16 @@ pane reads `GET /api/sessions/<id>/file/raw`. Both responses:
 - are confined, but not identically. The diff route is confined to the
   selected repo's worktree with no provenance fallback: an absolute path or a
   `..` segment is a `400`, and a file deleted from the worktree is a `404`. The
-  **Files** pane is confined like the file viewer, so the session root, any
+  `file/raw` route is confined like the file viewer, so the session root, any
   workspace member and any file the agent read or wrote during this session
   open, and a path outside them is a `403`; an absolute path or a touched path
-  outside the repo opens from the pane while the diff route refuses it;
+  outside the repo opens there while the diff route refuses it;
 - always carry `X-Content-Type-Options: nosniff`;
 - are sent as `Content-Disposition: attachment` for every type a browser would
   not render in a tab, and additionally for every *scriptable* type (HTML, SVG,
   XML, and the JavaScript/ECMAScript family), which is also re-typed as
-  `application/octet-stream`. Blob URLs drop `Content-Disposition`, so the
-  dashboard saves the attachment itself under the file's own name. A scriptable
-  artifact can therefore never become a document the dashboard's own origin
-  renders.
+  `application/octet-stream`, so a scriptable artifact never renders as a
+  document on the Daemon's origin.
 
 Session artifacts written by an agent into the session's artifact directory
 (`GET /api/sessions/<id>/artifacts/<path>`) are served under the same rules:
@@ -66,25 +54,15 @@ confinement to that session's artifact directory.
 
 ### Split view
 
-Split layout shows old on the left and new on the right, with an aligned placeholder opposite a pure addition or deletion. The TUI stores the choice in `[diff].split_view`; the web dashboard stores it per browser (**Settings > Layout**). Both fall back to unified on a narrow pane.
-
-### Diff comments (web)
-
-The dashboard can annotate diff lines and send the comments to the agent as one prompt:
-
-1. Click the `+` in a line's gutter to start a comment, and `+` on another line in the **same hunk** to extend the range. Clicking across a different hunk or the other side of the diff restarts the selection.
-2. Write the comment (markdown supported); `Cmd/Ctrl+Enter` saves, `Esc` cancels. Saved comments render inline as editable cards.
-3. A banner above the file list appears once you have one: **Send** (`Cmd/Ctrl+Shift+S`) opens a dialog with an editable intro, a preview of each comment with its captured snippet, and an outro. Comments clear on success unless you uncheck "Clear comments after sending".
-
-Comments live in `localStorage` per session. If the agent edits a file so a range no longer matches, the comment moves to a stale-comments block with a `[stale]` chip; its captured snippet still goes to the agent. Both structured and terminal sessions can annotate. Structured sends use a typed ACP prompt and wake a dormant worker; terminal sends submit assembled markdown to the agent pane. Terminal input strips ESC characters before pasting, so source text cannot embed a bracketed-paste terminator. Send is disabled for archived or trashed sessions, and terminal sends are disabled in read-only mode. A failed send keeps comments and the dialog open for retry.
+Split layout shows old on the left and new on the right, with an aligned placeholder opposite a pure addition or deletion. The TUI stores the choice in `[diff].split_view` and falls back to unified on a narrow pane.
 
 ## Base override
 
 Override the branch a repo diffs against when the eventual PR target differs from the project default (stacked PRs, a hotfix off `release/*`, a renamed branch). The override is sticky across restarts and changes only the comparison, never the worktree.
 
-- **Web**: click the `vs <ref>` chip in the diff header and pick a branch, or reset to clear it. A [multi-repo workspace](multi-repo-workspaces.md) has one chip per repo group, listing that repo's branches.
 - **TUI**: press `b` in the diff view.
 - **CLI**: `aoe session set-base <session> <branch>`, or `--clear` to drop it. In a multi-repo workspace pass `--repo <name>`; without it the command lists the repos and exits.
+- **API**: `PATCH /api/sessions/{id}/diff-base`; see the [API reference](../api.md#patch-apisessionsiddiff-base).
 
 ## Configuration
 

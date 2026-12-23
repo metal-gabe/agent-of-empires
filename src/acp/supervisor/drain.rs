@@ -1025,7 +1025,7 @@ impl<S: BroadcastSink> Drain<S> {
                 );
                 let mut error = Event::startup_error(format!(
                     "ACP agent crashed more than {} times in {}s; \
-                         not respawning. Use the web dashboard to retry.",
+                         not respawning. Retry from a client.",
                     MAX_RESPAWNS_IN_WINDOW,
                     RESTART_WINDOW.as_secs()
                 ));

@@ -183,14 +183,14 @@ pub async fn serve_plugin_icon(Path(id): Path<String>) -> Response {
 }
 
 /// Page policy from ADR 0005: only the bundle's own inline script and style run,
-/// and only the dashboard may frame it. `sandbox` gives the document an opaque
-/// origin even on a direct visit, not only inside the dashboard's iframe.
+/// and only a same-origin client may frame it. `sandbox` gives the document an
+/// opaque origin even on a direct visit.
 const PLUGIN_PAGE_CSP: &str = "sandbox allow-scripts allow-downloads; default-src 'none'; \
     script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; \
     media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; \
     frame-ancestors 'self'";
 
-/// Lets a link the user clicks open a normal tab. The dashboard gives its iframe the same tokens.
+/// Lets a link the user clicks open a normal tab. A client gives its iframe the same tokens.
 const PLUGIN_PAGE_LINK_TOKENS: &str = "allow-popups allow-popups-to-escape-sandbox";
 
 fn plugin_page_csp(opens_links: bool, files: Option<&str>) -> Cow<'static, str> {
@@ -272,10 +272,9 @@ fn revalidated_page_response(
 }
 
 /// The 401 of a page frame. Unlike the JSON one it may be framed, so the viewer sees more than
-/// a blank frame, and it tells the dashboard.
+/// a blank frame, and it tells the client.
 pub(crate) fn page_sign_in_failed() -> Response {
-    let html =
-        "<!doctype html><p>This page could not sign in. Open it again from the dashboard.</p>\
+    let html = "<!doctype html><p>This page could not sign in. Open it again from its client.</p>\
         <script>parent.postMessage({aoeBridge:1,id:0,method:'signInFailed'},'*')</script>";
     let mut response = plugin_page_response_with(html.into(), PLUGIN_PAGE_CSP);
     *response.status_mut() = StatusCode::UNAUTHORIZED;
@@ -298,7 +297,7 @@ pub async fn serve_plugin_page(
         return api_error(
             StatusCode::FORBIDDEN,
             "frame_only",
-            "Plugin pages load only inside the dashboard frame",
+            "Plugin pages load only inside a client frame",
         );
     }
     // Page script can read its own URL, so a `?token=` must never reach it. A page ticket may:
@@ -361,7 +360,7 @@ pub async fn serve_plugin_page(
     }
 }
 
-/// `POST /api/plugins/{id}/pages/{page_id}/ticket`: before framing a page, the dashboard
+/// `POST /api/plugins/{id}/pages/{page_id}/ticket`: before framing a page, a client
 /// lets a device-bound session hand that frame load a short-lived, page-scoped cookie, since
 /// a frame navigation cannot carry the binding header. A token holder gets a one-time ticket
 /// for the frame's address instead, since the frame's cookie may be missing.
@@ -409,7 +408,7 @@ pub async fn mint_plugin_page_ticket(
     response
 }
 
-/// One active plugin command, normalized for the dashboard command palette and
+/// One active plugin command, normalized for a client command palette and
 /// keymap: the namespaced `fqid`, its declared keybind chords, and its optional
 /// client-executed `action`. The web binds and renders these without parsing
 /// raw manifests.
@@ -476,7 +475,7 @@ pub async fn plugin_ui_state(
         .active()
         .flat_map(|p| p.pages(&config, &registry))
         .collect();
-    // Only the terminal app lists these. A dashboard must not wait for tmux, and its plugin pages
+    // Only the terminal app lists these. A browser client must not wait for tmux, and its plugin pages
     // must not learn about each other's.
     let mut terminal_pages = Vec::new();
     if authorize(principal.as_deref(), Capability::NativeInteraction) {
@@ -552,7 +551,7 @@ async fn with_stopped_pages(
     .unwrap_or(unmarked)
 }
 
-/// Tells the dashboard which pane entries are stubs whose content it fetches on open.
+/// Tells clients which pane entries are stubs whose content it fetches on open.
 fn mark_lazy_panes(body: &mut serde_json::Value) {
     let Some(entries) = body["entries"].as_array_mut() else {
         return;
@@ -594,8 +593,7 @@ fn annotate_entry_plugin_names(body: &mut serde_json::Value) {
 }
 
 /// `GET /api/plugins/updates`: which installed external plugins have an update
-/// available. An explicit, on-demand network check (the dashboard "Check for
-/// updates" button), kept off the always-on `GET /api/plugins` list path so a
+/// available. An explicit, on-demand network check, kept off the always-on `GET /api/plugins` list path so a
 /// settings render never blocks on git/network. Allowed in read-only mode: it
 /// reads remote state and mutates nothing.
 pub async fn plugin_updates() -> Response {
@@ -608,8 +606,8 @@ pub struct DiscoverQuery {
     pub q: Option<String>,
 }
 
-/// `GET /api/plugins/discover?q=`: search the `aoe-plugin` GitHub topic. The
-/// dashboard "Search GitHub" button. Browse-only: the dashboard has no install
+/// `GET /api/plugins/discover?q=`: search the `aoe-plugin` GitHub topic.
+/// Browse-only: the API has no install
 /// path (capability approval needs a terminal), so each result carries an
 /// `install_command` the user copies. On a GitHub failure (notably the
 /// unauthenticated search rate limit) the message is returned for the UI to
@@ -627,8 +625,8 @@ pub struct DetailsQuery {
 }
 
 /// `GET /api/plugins/details?source=gh:owner/repo`: the on-demand detail for one
-/// plugin source (manifest fields + release tags) backing the dashboard detail
-/// modal. Allowed in read-only mode; reads remote state and mutates nothing.
+/// plugin source (manifest fields + release tags) backing a client detail
+/// view. Allowed in read-only mode; reads remote state and mutates nothing.
 pub async fn plugin_details(Query(query): Query<DetailsQuery>) -> Response {
     match plugin::discover::details(&query.source).await {
         Ok(detail) => Json(detail).into_response(),
@@ -765,14 +763,14 @@ pub struct PluginActionBody {
     #[serde(default)]
     pub params: serde_json::Value,
     /// The session whose UI fired the action, if any. The host reads the
-    /// baseline revision for this `(plugin, session)` scope so the dashboard
+    /// baseline revision for this `(plugin, session)` scope so a client
     /// waits only for that scope's re-pushed state. It is merged into
     /// `params.session_id` before forwarding to the worker.
     #[serde(default)]
     pub session_id: Option<String>,
 }
 
-/// `POST /api/plugins/{id}/action`: forward a dashboard UI action to the
+/// `POST /api/plugins/{id}/action`: forward a client UI action to the
 /// plugin's worker as a fire-and-forget JSON-RPC notification.
 /// The worker is the trust boundary: it acts only on methods it implements and
 /// ignores the rest, so this never waits for or returns a worker result.
@@ -803,7 +801,7 @@ pub async fn invoke_plugin_action(
             "Plugin host is not running",
         );
     };
-    // Read the UI revision now rather than the value the dashboard last polled:
+    // Read the UI revision now rather than the value a client last polled:
     // that one is stale, so an unrelated push since would already exceed it and
     // clear the spinner early. Scoped to the firing session so another session's
     // activity cannot move it.
@@ -1011,8 +1009,8 @@ fn strip_composer_snapshot_without_capability(plugin_id: &str, params: &mut serd
 
 /// `GET /api/plugins/{id}/update/preview`: classify the available update for one
 /// installed external plugin (no_update / safe_update / consent_required) and,
-/// when consent is required, return the structured disclosure the dashboard and
-/// TUI render. Gated on read-write mode only, NOT elevation: it mutates no host
+/// when consent is required, return the structured disclosure clients
+/// render. Gated on read-write mode only, NOT elevation: it mutates no host
 /// state and it powers the approval UI, so a non-elevated session must be able
 /// to fetch the capability diff before deciding (elevation is required on the
 /// actual apply). Network failures (no release, dead remote) surface as a 502.
@@ -1039,10 +1037,10 @@ pub async fn plugin_update_preview(
 }
 
 /// `POST /api/plugins/{id}/update/apply`: apply an update the user approved in
-/// the dashboard, granting whatever the fetched manifest declares. A privileged
+/// a client, granting whatever the fetched manifest declares. A privileged
 /// host mutation (it can expand the capability set and run build steps), so it
 /// is gated on read-write mode AND elevation, like enable/disable. Runs as a
-/// host-side job so the build is observable; returns a `job_id` the dashboard
+/// host-side job so the build is observable; returns a `job_id` a client
 /// polls for the live log. A fingerprint mismatch (the remote moved since the
 /// preview) surfaces as a failed job, which the UI recovers from by
 /// re-previewing.
@@ -1249,7 +1247,7 @@ struct TrackedPluginJob {
 }
 
 /// Drop finished jobs and their log files older than this when a new job
-/// starts. A dashboard polls a job for seconds to minutes; an hour is a wide
+/// starts. A client polls a job for seconds to minutes; an hour is a wide
 /// margin that bounds the in-memory map and the on-disk logs over a long-lived
 /// daemon.
 const FINISHED_JOB_TTL_SECS: i64 = 3600;
@@ -1508,7 +1506,7 @@ pub struct JobLogQuery {
 }
 
 /// `GET /api/plugins/jobs/{job_id}`: a lifecycle job's status plus a bounded
-/// tail of its host-side log. Polled by the dashboard progress modal. Reads job
+/// tail of its host-side log. Polled by clients. Reads job
 /// state only, so no elevation; the global auth middleware still applies.
 pub async fn plugin_job_status(
     State(state): State<std::sync::Arc<AppState>>,

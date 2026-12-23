@@ -1,4 +1,4 @@
-//! Who may reach the dashboard: the host and origin allowlist and the
+//! Who may reach the Daemon: the host and origin allowlist and the
 //! security headers every response carries.
 
 use std::sync::Arc;
@@ -51,7 +51,7 @@ pub(crate) fn norm_host(host: &str) -> String {
 /// rebound): the unspecified address (`0.0.0.0` / `::`, also a Linux/macOS
 /// rebinding bypass), multicast, and link-local (v4 `169.254.0.0/16`, which
 /// contains the `169.254.169.254` cloud-metadata address; v6 `fe80::/10`) are
-/// never a legitimate dashboard endpoint. Routable IPs (LAN, tailnet
+/// never a legitimate Daemon endpoint. Routable IPs (LAN, tailnet
 /// `100.64.0.0/10`, ULA, global unicast) are trusted. IPv4-mapped IPv6 forms
 /// (`::ffff:a.b.c.d`) are canonicalized first so those exclusions also cover
 /// e.g. `::ffff:169.254.169.254`.
@@ -314,7 +314,7 @@ fn origin_has_host_authority(origin: &str, host: &str) -> bool {
     }
     // Host has no scheme. An explicit HTTPS non-default port is therefore
     // ambiguous (it cannot be proven to be the Host authority), whereas HTTP
-    // same-port navigation is the normal dashboard path.
+    // same-port navigation is the normal browser path.
     !(scheme == "https" && origin_port.is_some_and(|port| port != 443))
 }
 
@@ -704,7 +704,7 @@ impl<'a> RouteAudit<'a> {
     }
 }
 
-/// Content-Security-Policy for the dashboard.
+/// Content-Security-Policy for Daemon responses.
 ///
 /// - `default-src 'self'`: deny everything we don't explicitly allow.
 /// - `script-src 'self' 'wasm-unsafe-eval'`: scripts are bundled by
@@ -726,7 +726,7 @@ impl<'a> RouteAudit<'a> {
 ///   plugin detail endpoint (#2484).
 /// - `media-src 'self'`: browser sounds play through Web Audio from fetched
 ///   bytes, so no media element loads a blob URL.
-/// - `font-src 'self'`: the dashboard's fonts are bundled under /fonts/.
+/// - `font-src 'self'`: fonts load only from the Daemon's origin.
 /// - `connect-src 'self' ws: wss:`: REST + PTY WebSocket to same origin.
 /// - `frame-ancestors 'none'`: CSP-native equivalent of X-Frame-Options.
 /// - `base-uri 'self'`, `form-action 'self'`, `object-src 'none'`: tighten

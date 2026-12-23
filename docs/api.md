@@ -2,24 +2,24 @@
 
 `aoe serve` exposes a small HTTP API so external orchestrators (other
 agents, MCP tools, CI scripts) can drive sessions without attaching to
-a terminal. This page documents the orchestration endpoints. The web
-dashboard uses the same API surface plus additional internal routes.
+a terminal. This page documents the orchestration endpoints. The TUI and
+CLI use the same API surface plus additional internal routes.
 
 ## Authentication
 
 TCP endpoints require authentication unless the server was started with
-`--no-auth`; see the [`aoe serve` reference](cli/reference.md#aoe-serve) for
-token and passphrase modes. Token authentication accepts three transports:
+`--no-auth`; see [Authentication](guides/daemon.md#authentication) in the
+Daemon guide for token and passphrase modes. Token authentication accepts three transports:
 
 | Transport | Example |
 | --- | --- |
 | Bearer header (recommended for clients) | `Authorization: Bearer <token>` |
 | Query parameter | `?token=<token>` |
-| Cookie | `aoe_token=<token>` (set automatically by the dashboard) |
+| Cookie | `aoe_token=<token>` (set by the Daemon on a successful token login) |
 
 The private local Unix socket verifies its owner instead. A native client using
 that socket does not need the TCP passphrase or a loopback login, including when
-the dashboard runs behind a proxy.
+the Daemon runs behind a proxy.
 
 Local native transport trusts processes running as the same OS user. Kernel peer
 credentials establish UID ownership, not the identity of a particular daemon
@@ -39,7 +39,7 @@ with `403 read_only`. Read endpoints work normally.
 
 Set `[mcp] enabled = true` in global `config.toml`, then restart the
 Daemon to enable Streamable HTTP at `/mcp`. The route is absent by default.
-It shares the existing API router and does not expose TCP or web assets when
+It shares the existing API router and does not expose TCP when
 running core-only. With token authentication, `/mcp` requires a valid token,
 sent as an `Authorization: Bearer` header (the form `aoe mcp config`
 generates), an `aoe_token` cookie, or a `?token=` query parameter, and returns
@@ -61,7 +61,7 @@ without a token. To connect an agent, see
 | `create_session` | `path`, `tool`, and optionally `title`, `view` (`terminal` or `structured`; omitted opens the Agent's configured default view, terminal for an Agent that cannot run structured view), `agent_name`, `agent_model`, `agent_effort`, `group`, `worktree_enabled`, `worktree_branch`, `create_new_branch`, `base_branch`, `sandbox`, `sandbox_image`, `yolo_mode`, `profile`, `prompt`, `parent_session_id`, `mcp_access`, `idempotency_key` | `{session, fresh, prompt_sent, prompt_delivery, prompt_error?, prompt_error_code?}`. `fresh` is false when `idempotency_key` matched an earlier create, whose session it returns. `prompt_delivery` is one of: `none` (no `prompt`); `pending_initial_turn` (a structured session kept it for delivery, stored as the create's first turn or queued for its worker); `sent` (submitted to a structured session, or typed into a terminal session once its agent's status rules show an empty or live input box); `blocked_waiting` (the terminal agent is waiting on a dialog, such as Claude's folder-trust question, so nothing was typed: a person answers it in the terminal, then `send` the prompt); `not_ready` (the terminal agent did not reach its input prompt within 30 s, or its input box held a person's unsent text, so nothing was typed; an agent without a status manifest has no input-prompt rule to read, so it gets `not_ready` at once. `send` can deliver the prompt, but it has no dialog check for such an agent either, so check the pane first (`read_output`)); `ignored` (the session was ignored, because another session manages it, before the prompt could be typed, so nothing was typed: take ownership back, then `send` the prompt); `not_running` (the terminal session did not start); `replayed` (a retry of an earlier create with the same key; the prompt is not delivered again, and the first create's outcome is not reported, so read it with `read_output`); `failed` (submitting or typing it failed). `prompt_error` explains `failed`, `blocked_waiting`, `not_ready` and `ignored`. `prompt_error_code` is `input_line_busy` when the input box held a person's draft, the code `send` returns for one, `agent_blocked` when a plugin agent integration's declared blocked marker matched the screen, or, with `failed`, the code of a Claude Code first-run question that came up after the check (`agent_folder_not_trusted`, `agent_folder_trust_refused` or `agent_bypass_not_accepted`); it is absent otherwise. With `input_line_busy`, nothing was typed, whether `prompt_delivery` is `not_ready` or `failed`: once the draft clears, `send` the prompt to the returned session, since a retried create with the same key is `replayed` and doesn't deliver it. A `prompt` that strips to nothing is refused with `invalid_request`. An omitted `parent_session_id` defaults to the calling session when it is in the profile being created in, otherwise the new session is top-level; `group` defaults to the parent's group. `mcp_access` (`tree`, `profile` or `full`) sets the new session's own level; a session credential cannot exceed its own, and a login session needs a recent passphrase to set one (`elevation_required`). |
 | `send` | `session_id`, `message` | Reaches the Sessions the caller's `mcp.access` level names (see the session credential below); any caller without a session credential reaches any Session. Returns `{disposition, reason?, queued_id?, seq?}`. A structured session reports `sent`, `steered` or `queued` and the prompt's event `seq`; a terminal session reports `sent` with no seq. A message that strips to nothing is refused with `invalid_request` in either view. A terminal session is refused with `waiting`, and nothing is typed, when its agent's status rules detect a dialog or question waiting on a person (such as Claude's folder-trust question), or, for an agent with a status manifest, when its pane can't be captured. It is refused with `input_line_busy`, without waiting, when Claude Code's or Antigravity CLI's input box holds text a person typed and has not sent. A plugin agent integration can also declare blocked markers, plain captions of the dialogs it draws: a match refuses the message with `agent_blocked` and nothing is typed, whether or not the agent has a status manifest. One of Claude Code's first-run questions that no status rule detects is refused with `agent_folder_not_trusted`, `agent_folder_trust_refused` or `agent_bypass_not_accepted`. Beyond those two checks, this one is only as good as the rules: a dialog they don't recognise, or any pane of an agent without a status manifest, is typed into, so `send` is not a way to keep an agent's questions or approvals for a person. HTTP `POST /send` refuses only Claude Code's first-run questions and declared markers. A stopped terminal session is refused with `not_running`; `send` doesn't start it. A structured prompt that was recorded before its agent stopped is refused with `send_failed`; `read_output` shows it, so don't resend it. A structured prompt held for the sandbox login, or because the session's `before_start` hook failed, stays in the queue and is refused with `send_failed` naming its `queued_id`; it goes out after the login, so don't resend it. |
 | `set_mcp_access` | `session_id`, `mcp_access` (`tree`, `profile`, `full` or `inherit`) | `{session_id, mcp_access}`. Sets the session's own `mcp.access` level. Any caller without a scoped session credential may set any value, but a login session on a login-gated server needs a recent passphrase first (`elevation_required`); a scoped session credential may set only a session its own level reaches without counting links, and only to a level its own covers (`inherit` is refused for it, since it could resolve to a wider one). |
-| `request_access` | `mcp_access` (`tree`, `profile` or `full`), `reason` | `{status, mcp_access?}`. Asks the user to widen the calling session's own `mcp.access` level and waits for the answer, which the user gives in the session's transcript, where the call shows as a permission prompt (in the dashboard's structured view; a terminal-view session has no answer control yet, see #6770). `status` is `accepted` (with the granted `mcp_access`, which may be below the one asked), `denied`, `cancelled` (a newer request replaced it) or `timed_out` (no answer in 10 minutes; the request is withdrawn). Nothing changes until the user accepts. One request is pending per session and a new one replaces it. `already_covered` when the level already reaches that far, `out_of_scope` for a sandboxed caller. In memory only: a Daemon restart drops it. |
+| `request_access` | `mcp_access` (`tree`, `profile` or `full`), `reason` | `{status, mcp_access?}`. Asks the user to widen the calling session's own `mcp.access` level and waits for the answer, which the user gives in the session's transcript, where the call shows as a permission prompt (in a structured view; a terminal-view session has no answer control yet, see #6770). `status` is `accepted` (with the granted `mcp_access`, which may be below the one asked), `denied`, `cancelled` (a newer request replaced it) or `timed_out` (no answer in 10 minutes; the request is withdrawn). Nothing changes until the user accepts. One request is pending per session and a new one replaces it. `already_covered` when the level already reaches that far, `out_of_scope` for a sandboxed caller. In memory only: a Daemon restart drops it. |
 | `request_link` | `session_id`, `reason` | `{status}`. Asks the user to link the calling session to another session of its profile, so each reaches the other at `tree` without a shared parent, and waits for the answer (`accepted`, `denied`, `unavailable`, `cancelled` or `timed_out`, as for `request_access`). `not_found` for a session that is missing, trashed, archived or in another profile; `out_of_scope` when the caller is sandboxed, and `not_found` for a sandboxed peer. The link is stored on both sessions (`mcp_links`), does not give approval authority, the right to parent or to set the other's `mcp.access`, and the user can remove it from the reach dialog. |
 | `request_adopt` | `session_id`, `reason` | `{status}`. Asks the user to let the calling session adopt another session of its profile, for one outside its reach, and waits for the answer (`accepted`, `denied`, `unavailable` when it can no longer be adopted, `cancelled` or `timed_out`). Checked when asked (`not_found`, `already_managed`, `invalid_request`, `out_of_scope`) and again when the user accepts (`409 adopt_unavailable`); only an accepted request changes the session's manager. A session the caller already manages is answered `accepted` at once, without a prompt. |
 | `find_session` | `keywords` (an array of 1 to 8 strings, such as `["staging", "restage"]`), `reason` | `{status, sessions?}`. Asks the user to let the calling session search for a session outside its reach by title, and waits for the answer. A session matches when its title holds any keyword (each at most 50 characters; the one to eight count distinct, non-blank keywords after trimming and lowercasing), in any case, and the sessions holding the most come first, so one call can carry every spelling. Accepting returns `sessions`, up to ten live sessions of the caller's profile as `{id, title}`, possibly none (a match already in the caller's reach counts toward the ten); `denied`, `cancelled` and `timed_out` return none. It reveals ids and titles only and grants no reach: `request_link` or `request_adopt` follows. `validation_failed` for no keywords, more than eight or a long one, `out_of_scope` for a sandboxed caller. |
@@ -98,7 +98,7 @@ the tools confine it to what its Session's `mcp.access` level reaches:
 - The level is the first of the Session's own setting, its project's, its profile's and
   the global `[mcp] access` that is not `inherit`, read on every request, so an edit
   applies at once. The global default is `tree`, a sandboxed Session never exceeds
-  `tree`, and a repo's own config cannot set it. Writing it from the dashboard needs a
+  `tree`, and a repo's own config cannot set it. Writing it over TCP needs a
   recent passphrase.
 - It lists `whoami`, `list_sessions`, `create_session`, `send`,
   `set_mcp_access`, `request_access`, `request_link`, `request_adopt`, `find_session`, `send_to_parent`, `read_output`,
@@ -160,7 +160,7 @@ An omitted `sandbox` follows the project's own setting, then
 `sandbox.enabled_by_default`, when a container runtime is available.
 `create_session` takes no hook-trust, callback, command-override, environment or
 fork fields, so repository hooks that need approval are refused with
-`hooks_need_trust` until someone trusts them in the dashboard.
+`hooks_need_trust` until someone trusts them in the TUI or through the API.
 Listing does not persist workspace ordering or rebuild rows from mutable state.
 Read-only mode permits `list_sessions`, `whoami`, `read_output`, `wait_for` and
 `list_approvals`, and refuses `create_session`, `send`, `set_mcp_access`, `request_access`, `request_link`, `request_adopt`, `find_session`, `send_to_parent`, `suggest_session` and `approve`
@@ -201,9 +201,9 @@ carries a token, an authorization code, a PKCE verifier or a client secret.
 | --- | --- |
 | `POST /api/mcp/auth/start` | Body `{"server", "profile"?, "project"?, "agent"?, "provenance"?, "redirect_mode"?}`; `"redirect_mode": "paste"` makes the login a paste login whatever Daemon URL the Daemon knows. Resolves `server` in the effective MCP set of `agent` (a server switched off by a toggle included) (default: the profile's default tool) for `profile` (default: the Daemon's) and the registered `project` path (without it, no project's servers are considered), and starts a login: `{"attempt_id", "authorization_url", "redirect_mode"}`. Open `authorization_url` in a browser. At most 5 starts per minute per Daemon. |
 | `POST /api/mcp/auth/complete` | Body `{"attempt_id", "redirect_url"}`: the address the browser was sent to after the login. Exchanges the code, calls the server once with the new token and stores the login unless the server rejects it: `{"id", "server", "provenance", "verified"}`. `verified` is false when the server could not be reached; the login is stored anyway. The exchange finishes and its outcome is recorded even when the request is dropped. Tokens of a login the server rejects, and those of an earlier login it replaces, are revoked in the background when the server offers revocation. An answer whose `iss` names another authorization server is refused. |
-| `GET /api/mcp/auth/callback?code=&state=` | The browser's landing page in `daemon` mode. Needs no Daemon credentials in any auth mode: the authorization server's redirect carries none, and the single-use `state` of a pending `daemon`-mode attempt is the credential. Completes the login whose `state` matches, then answers `200` with a fixed HTML page that repeats nothing from the request. After a stored login the page is a zero-delay `<meta http-equiv="refresh">` to the dashboard's relative `/settings/mcp` (a page navigation, not an HTTP redirect; the dashboard's `SameSite=Strict` cookies may still be withheld on that hop, so the dashboard signs the tab in itself, and under `--auth=passphrase` the daemon sends such a hard page load through `/login`) plus a link; a failure answers a short plain page with the matching status. All carry `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY` and a Content-Security-Policy that allows no scripts or framing. A request that lacks `state` or `code`, or whose `state` belongs to no attempt of the last 10 minutes, counts as a failed authentication for the client's address and leads to the usual lockout. A valid `state` with `error=` and no `code` (the user refused) ends the attempt and is not counted; a reload after the attempt finished shows its outcome again and is not counted either, and a reload while the code exchange still runs answers `202` with a page that reloads itself every 2 seconds. |
+| `GET /api/mcp/auth/callback?code=&state=` | The browser's landing page in `daemon` mode. Needs no Daemon credentials in any auth mode: the authorization server's redirect carries none, and the single-use `state` of a pending `daemon`-mode attempt is the credential. Completes the login whose `state` matches, then answers `200` with a fixed HTML page that repeats nothing from the request. After a stored login the page is a zero-delay `<meta http-equiv="refresh">` to the relative `/settings/mcp` of a browser client (a page navigation, not an HTTP redirect; the client's `SameSite=Strict` cookies may still be withheld on that hop, so the client signs the tab in itself, and under `--auth=passphrase` the daemon sends such a hard page load through `/login`) plus a link; a failure answers a short plain page with the matching status. All carry `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY` and a Content-Security-Policy that allows no scripts or framing. A request that lacks `state` or `code`, or whose `state` belongs to no attempt of the last 10 minutes, counts as a failed authentication for the client's address and leads to the usual lockout. A valid `state` with `error=` and no `code` (the user refused) ends the attempt and is not counted; a reload after the attempt finished shows its outcome again and is not counted either, and a reload while the code exchange still runs answers `202` with a page that reloads itself every 2 seconds. |
 | `GET /api/mcp/auth/attempts/{attempt_id}` | The state of a login attempt this Client started: `{"status": "pending" \| "logged_in" \| "failed" \| "expired" \| "cancelled", "verified"?, "error"?}`. `verified` comes with `logged_in`; `error` is the `AoE-Error-Code` of a failed or expired attempt. A Client in `daemon` mode polls this until the browser has come back. Unknown or long-finished attempts are `404` `mcp_login_not_found`. |
-| `DELETE /api/mcp/auth/attempts/{attempt_id}` | Withdraws a pending attempt (`204`): a browser that comes back for it later stores nothing. A Client calls it when the user cancels. Unknown or finished attempts are `404` `mcp_login_not_found`. Needs a read-write Daemon and, like start, an elevated session when login is enabled; the dashboard ignores a refusal, so an attempt it could not withdraw expires after 10 minutes. |
+| `DELETE /api/mcp/auth/attempts/{attempt_id}` | Withdraws a pending attempt (`204`): a browser that comes back for it later stores nothing. A Client calls it when the user cancels. Unknown or finished attempts are `404` `mcp_login_not_found`. Needs a read-write Daemon and, like start, an elevated session when login is enabled; a Client that ignores a refusal leaves an attempt it could not withdraw, which expires after 10 minutes. |
 | `GET /api/mcp/auth?project=&profile=` | `{"logins": [{"id", "server", "provenance", "project", "resource_origin", "needs_login", "expires_at"}]}`. `project` is a short hash of the project root for a project's server, else `null`; `resource_origin` is the server's scheme, host and port; `expires_at` is Unix seconds or `null`. With `project` (a registered project path of `profile`, default the Daemon's) only that project's logins are listed, so a Client never computes the hash itself; an unregistered path is `404` `project_not_found`. |
 | `DELETE /api/mcp/auth/{id}` | Logs out: revokes the tokens when the server offers revocation and removes the login. `{"revocation_failed"}`; the login is removed either way. When removing it fails, the call fails and the login stays, marked `needs_login` (in memory if that cannot be stored either), so the proxy no longer uses its tokens. |
 
@@ -431,7 +431,7 @@ Native clients classify errors from the status and one `AoE-Error-Code` response
 
 `GET /api/sessions/status/ws` sends `{"kind":"ready"}`, then a `{"kind":"status", id, status, last_idle_at, epoch, revision}` frame after a status move. The frame carries the row as published in the snapshot its cursor names, `last_idle_at` null when never Idle, so a `GET /api/sessions` after it is never older; moves that land before one publication show only the latest status, and a removed row sends none. It also sends `{"kind":"sound_due", id, event}` once a Waiting, Idle or Error status has held for its dwell, and `{"kind":"resync"}` when moves were dropped. Nothing from before `ready` is replayed: read the list after `ready` and after `resync`.
 
-Opening `/sessions/{id}/acp/ws` requires `protocol=<runtime protocol version>`; a missing or different value gets `426 protocol_mismatch` before the upgrade, including from the web dashboard. The daemon opens every socket with a `{"kind":"protocol","version":N}` frame. The first data frame must be a valid hello with the matching version, otherwise the client closes. Each `transcript_snapshot` carries `base_seq`, the seq its rows start after, and `has_more_history`, true when that is not the requested `since` and older rows exist to page over `GET /api/sessions/{id}/acp/replay?view=rows&before=base_seq+1`. While `acp.replay_events` is 0, a `since` of 0 or one far behind the head starts at a recent `base_seq`, raw frames included; with a retention cap there are no rungs and the cursor is kept; `bounded=0` replays and forwards everything after `since` instead. A mismatched dashboard stays connecting until the update banner offers a reload.
+Opening `/sessions/{id}/acp/ws` requires `protocol=<runtime protocol version>`; a missing or different value gets `426 protocol_mismatch` before the upgrade, including from a browser client. The daemon opens every socket with a `{"kind":"protocol","version":N}` frame. The first data frame must be a valid hello with the matching version, otherwise the client closes. Each `transcript_snapshot` carries `base_seq`, the seq its rows start after, and `has_more_history`, true when that is not the requested `since` and older rows exist to page over `GET /api/sessions/{id}/acp/replay?view=rows&before=base_seq+1`. While `acp.replay_events` is 0, a `since` of 0 or one far behind the head starts at a recent `base_seq`, raw frames included; with a retention cap there are no rungs and the cursor is kept; `bounded=0` replays and forwards everything after `since` instead. A mismatched dashboard stays connecting until the update banner offers a reload.
 
 ## Plugin terminal views
 
@@ -521,7 +521,7 @@ The mutating endpoints need a read-write server and an elevated session when log
 | `422` | `login_failed` | The login client rejected the code or the login failed. The login has ended: start a new one for a new link |
 | `504` | `sandbox_login_timeout` | No link or no answer in time |
 
-After a successful code, the sessions that waited for the login resume within one reconciler tick. The startup error that keeps a session waiting is an `AgentStartupError` event whose `cause` is `{"kind": "sandbox_login_required"}`, which the dashboard keys its Log in button on, with the `profile` and, when the recovery needs it, the `command` of the `409` above inside `cause`. The dashboard shows the message as the server wrote it and starts the login with that `command` and `profile`, so the login lands in the file the session waits on, as the `-p <profile>` in the message says.
+After a successful code, the sessions that waited for the login resume within one reconciler tick. The startup error that keeps a session waiting is an `AgentStartupError` event whose `cause` is `{"kind": "sandbox_login_required"}`, which a client keys its login action on, with the `profile` and, when the recovery needs it, the `command` of the `409` above inside `cause`. A client shows the message as the server wrote it and starts the login with that `command` and `profile`, so the login lands in the file the session waits on, as the `-p <profile>` in the message says.
 
 ## Runtime CLI reads
 
@@ -643,15 +643,15 @@ receives it as `sidebar_view` in the runtime snapshot and shows it. Refused unde
   neither keeps the previous `changed_by`. A Client uses `changed_by` to say why
   its list moved, and stays silent when it names its own kind.
 - `web_plugin_sort` is the label (1 to 64 characters, else 400) of a plugin sort
-  a web dashboard applies in place of `sort`. Plugin sorts run only in browsers,
-  so other Clients keep `sort` and may say a plugin sort is on. `null` clears
+  a browser client applies in place of `sort`. Plugin sorts run only in browser
+  clients, so other Clients keep `sort` and may say a plugin sort is on. `null` clears
   it, and so does a patch with `"client": "web"` that sets `sort` without
   `web_plugin_sort`; an explicit `web_plugin_sort` in the same patch wins. The Daemon
   keeps it in memory only, so a restart clears it; the browser that set it
   clears it when its page unloads, or on its next load if that clear was lost
   and no remembered plugin sort applies.
   With several browsers the marker is the last one set, and any of them can clear it;
-  a dashboard still applying its plugin sort sets it again on the next read that
+  a browser client still applying its plugin sort sets it again on the next read that
   shows none.
 
 The value as published:
@@ -841,7 +841,7 @@ must not select it. A create naming such an agent returns `400` with
 
 ## POST /api/sessions
 
-Create a session. The web dashboard uses this endpoint for the new-session
+Create a session. The TUI uses this endpoint for the new-session
 dialog, and external orchestrators may call it directly.
 
 Successful creation returns `201`; an idempotent replay returns `200`. Both
@@ -854,8 +854,7 @@ An omitted `profile` targets the served profile reported by `GET /api/about`, no
 the machine-default profile. Load project registries and launch defaults for that
 same profile until an explicit profile is selected.
 If `/api/about` is unavailable, keep creation disabled until the served profile
-is resolved rather than guessing a default. The web wizard provides **Retry
-server profile** and preserves choices already edited by the user.
+is resolved rather than guessing a default.
 
 An optional `size` object, such as `{"cols":137,"rows":41}`, sets the initial
 terminal dimensions. Both dimensions must be nonzero. Replaying a creation
@@ -935,16 +934,15 @@ retains its existing readiness checks.
 
 `pull_latest_image: true` force-pulls the session's Sandbox image before its
 container starts and its `on_create` hooks run, so it requires a running engine.
-It applies the dashboard's [pull gate](#sandbox-image), with the same refusals,
+It applies the [pull gate](#sandbox-image), with the same refusals,
 and only a configured image may be pulled; an omitted `sandbox_image` pulls the
-profile's default. The pull is shared with the dashboard's, so
+profile's default. The pull is shared with the one `image-pull` starts, so
 [`image-pull/cancel`](#post-apisandboximage-pullcancel) also fails a create
 waiting on it. An unsandboxed request is refused with `400 validation_failed`.
 These refusals come before anything is provisioned. While the pull runs, the
 create-progress `stage` is `pulling_image`. A failed pull ends the creation with
 `400 sandbox_image_update_failed`, and the session and its resources are rolled
-back. Its message says why the pull failed, as the dashboard's sandbox image
-banner does.
+back. Its message says why the pull failed.
 Only the local owner sees the runtime's output in its message; a replay
 of the cached failure does not include it.
 
@@ -1033,7 +1031,7 @@ output is the documented channel for session environment secrets; a loopback
 bearer client and a remote client receive canonical snapshots alone.
 
 `GET /api/sessions/create-progress/{key}` also exposes bounded hook progress.
-Browser-created progress remains readable under ordinary HTTP authentication.
+Progress created over TCP remains readable under ordinary HTTP authentication.
 Progress created through the owner Unix socket returns `404` to TCP clients,
 including loopback bearer clients; the Unix owner still receives it.
 This visibility follows creation origin, not secrecy of the public correlation key.
@@ -1159,7 +1157,7 @@ When `profile` is omitted, creation uses the server's selected profile or the co
 
 ## Sandbox image
 
-These endpoints back the dashboard's sandbox image banner and the TUI's pull
+These endpoints back the TUI's pull
 line (see [Available images](guides/sandbox.md#available-images)). They act only
 on a configured image: the global or a profile's `sandbox.default_image`. Any
 other image is refused with `400 unknown_image`, and an omitted one means the
@@ -1382,7 +1380,7 @@ GET accepts `?path=<relative-or-absolute-path>` and returns `content`, `is_binar
 
 PUT accepts `{ "path", "version", "content" }` for an existing project UTF-8 text file up to 5 MB. Send the opened GET version. A successful verified atomic exchange returns 204.
 
-- The server rechecks the opened version before exchanging the complete stage with the target, then verifies the displaced file's full version against the original canonical path. Conflicts return 409 and retain the browser draft.
+- The server rechecks the opened version before exchanging the complete stage with the target, then verifies the displaced file's full version against the original canonical path. Conflicts return 409 and the client keeps its draft.
 - If the displaced version changed, the server checks that the target is still its staged inode before undoing the exchange. If another writer intervenes, displaced versions that cannot be safely removed are retained beside the file as `<filename>.aoe-conflict[.N]`, without replacing an existing recovery file. Unverified `.aoe-copy-*` staging entries can also remain; inspect recovery files before deleting them.
 - Filesystems without atomic exchange support are read-only in the editor, with an `edit_disabled_reason`; PUT returns 403. Support is probed with scratch files when opening the editor, never the real target. Successful probes are cached per filesystem for the process lifetime; polls and save checks do not probe. After a successful probe on the same filesystem, a writable file in a read-only directory opens as editable; its save fails with 500 and keeps the draft. There is no optimistic-rename fallback.
 - A writer holding an old open file handle can still write after final verification. Path-level exchange does not cover that case.
@@ -1392,7 +1390,7 @@ Read-only mode returns 403, and archived or trashed sessions return 409 `session
 
 ## /api/sessions/{id}/files
 
-The dashboard's Files tree. Every path is relative to the session's project directory, and none may be absolute or contain `..`. Unlike `/file`, the transcript never widens what these routes reach.
+A session's file tree. Every path is relative to the session's project directory, and none may be absolute or contain `..`. Unlike `/file`, the transcript never widens what these routes reach.
 
 - `GET ?path=<folder>` lists one folder (`""` for the root) as `{ "entries": [{ "name", "kind": "dir" | "file" | "symlink" }], "truncated" }`, folders first and capped at 5,000 entries. Hidden and ignored entries are included; names that are not valid UTF-8 are left out.
 - `POST { "path", "kind": "file" | "dir" }` creates an empty file or folder and returns 201. An existing entry returns 409.
@@ -1828,7 +1826,7 @@ generation, even when `expected_generation` is omitted.
 
 Admitted stop work survives HTTP cancellation; its committed native fence survives daemon reconstruction. Automatic reconciliation does not resume a committed stop. A later explicit spawn, start, restart, backend/provider switch or accepted prompt proves original retirement before consuming only its observed stop generation and token; a newer stop wins. A `no_revive` prompt cannot clear the stop.
 
-A new prompt sent from the dashboard, TUI or CLI to a stopped session (`POST /api/sessions/{id}/acp/prompt` without `no_revive` or a queued prompt id) starts it. If a newer stop wins that start, the answer is `409` with header `aoe-error-code: resume_failed` and a `stop_fenced: ...` body. The prompt is not queued, so do not retry it automatically. Prompts from other origins stay queued behind the stop until an explicit start.
+A new prompt sent from the TUI, the CLI or another client to a stopped session (`POST /api/sessions/{id}/acp/prompt` without `no_revive` or a queued prompt id) starts it. If a newer stop wins that start, the answer is `409` with header `aoe-error-code: resume_failed` and a `stop_fenced: ...` body. The prompt is not queued, so do not retry it automatically. Prompts from other origins stay queued behind the stop until an explicit start.
 
 A prompt whose worker does not come up, or is lost, answers `503` with header `aoe-error-code: worker_not_ready` and a body that starts with `worker_not_ready`. The prompt may already be recorded. A transcript row proves only that, not that the agent received it. A resend counts as a new prompt and can be recorded twice; keep the same `prompt_id` so the transcript shows one row. If the worker limit prevents the start, the body starts with `worker_capacity_full` and the header is missing.
 
@@ -2001,5 +1999,5 @@ session answers `send` with `400 acp_mode_unsupported`; drive it with
 For long-running prompts in a terminal-view session, prefer polling status via
 `GET /api/sessions` over polling `output`, then read `output` once
 when status returns to `Idle`. Status transitions are also broadcast
-to push subscribers if the dashboard's push notifications are
+to push subscribers if [push notifications](push-notifications.md) are
 configured.

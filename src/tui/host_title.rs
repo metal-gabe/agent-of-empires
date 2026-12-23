@@ -1,4 +1,4 @@
-//! Host terminal tab title (OSC 0) for the TUI dashboard (#3444).
+//! Host terminal tab title (OSC 0) for the TUI (#3444).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 

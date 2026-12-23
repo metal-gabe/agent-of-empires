@@ -532,7 +532,7 @@ impl AcpTranscript {
     /// latch: a reset with no prompt after it means the context is gone. A
     /// session that was never prompted has nothing to re-prime, so a pre-prompt
     /// reset (an isolated native history, a refused fork) is a message without
-    /// a badge, which is what the dashboard's own gate does.
+    /// a badge.
     pub fn context_primer_pending(&self) -> bool {
         let prompted = self.server_rows.iter().any(|row| {
             matches!(

@@ -37,13 +37,12 @@ pub struct SoundConfig {
     )]
     pub server_enabled: bool,
 
-    /// Play status sounds in the web dashboard for every session. Needs an
-    /// open dashboard tab.
+    /// Play status sounds in a browser client for every session.
     #[serde(default = "default_true")]
     #[setting(
-        label = "In the Web dashboard",
+        label = "In a browser client",
         widget = "toggle",
-        summary = "Needs a Web dashboard tab open."
+        summary = "Needs a browser client open."
     )]
     pub browser_enabled: bool,
 
@@ -102,23 +101,23 @@ pub struct SoundConfig {
     #[setting(label = "Server: Error", widget = "toggle", advanced)]
     pub server_error_enabled: bool,
 
-    /// Play the approval chime in the web dashboard when a Structured view
+    /// Play the approval chime in a browser client when a Structured view
     /// Session asks for permission or a question.
     #[serde(default = "default_true")]
     #[setting(label = "Browser: Approval", widget = "toggle", advanced)]
     pub browser_approval_enabled: bool,
 
-    /// Play the waiting sound in the web dashboard.
+    /// Play the waiting sound in a browser client.
     #[serde(default = "default_true")]
     #[setting(label = "Browser: Waiting", widget = "toggle", advanced)]
     pub browser_waiting_enabled: bool,
 
-    /// Play the idle sound in the web dashboard.
+    /// Play the idle sound in a browser client.
     #[serde(default = "default_true")]
     #[setting(label = "Browser: Idle", widget = "toggle", advanced)]
     pub browser_idle_enabled: bool,
 
-    /// Play the error sound in the web dashboard.
+    /// Play the error sound in a browser client.
     #[serde(default = "default_true")]
     #[setting(label = "Browser: Error", widget = "toggle", advanced)]
     pub browser_error_enabled: bool,

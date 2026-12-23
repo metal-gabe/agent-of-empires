@@ -394,7 +394,7 @@ impl PluginHost {
 
     /// The UI mutation counter for one `(plugin, session)` scope. The action
     /// endpoint reads this for the clicked pane's session before forwarding, so
-    /// the dashboard can hold that pane's spinner until its re-pushed state
+    /// a client can hold that pane's spinner until its re-pushed state
     /// moves the counter off this baseline.
     pub fn ui_revision(&self, plugin_id: &str, session_id: Option<&str>) -> u64 {
         self.api.ui_revision(plugin_id, session_id)
@@ -413,7 +413,7 @@ impl PluginHost {
     }
 
     /// Push a fire-and-forget JSON-RPC notification (no id, so the worker sends
-    /// no reply) to a running worker's stdin. Used to forward a dashboard UI
+    /// no reply) to a running worker's stdin. Used to forward a client UI
     /// action (e.g. a pane's "Refresh" button) to the worker method the plugin
     /// named for it. Returns `false` if the plugin has no live worker. The
     /// worker is the trust boundary: it acts only on methods it implements and
@@ -1012,7 +1012,7 @@ impl PluginHost {
                     RESPAWN_WINDOW.as_secs()
                 );
                 // Tombstone it so an unrelated reconcile does not revive a
-                // crash-looping plugin, and surface the give-up to the dashboard
+                // crash-looping plugin, and surface the give-up to clients
                 // (the log alone was invisible in #2769). Only if still current.
                 if self
                     .mark_crashed_and_remove_if_current(&plugin_id, supervisor_id)

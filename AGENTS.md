@@ -67,8 +67,8 @@ parallel field registries or override structs.
 ## Daemon and Clients
 
 The Daemon is becoming the single owner of Session runtime state and of the
-config it reads; the TUI, CLI and Web dashboard are Clients that reach it only
-through its API (#2734, terms in `CONTEXT.md`). Build toward that:
+config it reads; the TUI and CLI are Clients that reach it only through its
+API, and a future browser or mobile client would do the same (#2734, terms in `CONTEXT.md`). Build toward that:
 
 - Put a new Session state change or Daemon-read config write behind a Daemon
   endpoint, and have each Client call it.
@@ -129,9 +129,8 @@ and still await completion after advancing it.
 
 When a test flakes, follow [debugging CI flakes](docs/development/debugging-ci-flakes.md).
 
-Choose the cheapest test that can catch the regression. Rust unit tests and
-Vitest are preferred; browser and full-binary tests are for behavior that needs
-those environments. Test code is more than half of the Rust code, and every
+Choose the cheapest test that can catch the regression. Rust unit tests are
+preferred; full-binary tests are for behavior that needs that environment. Test code is more than half of the Rust code, and every
 1,000 lines of it add about 15 MB to what compiling the library tests needs.
 
 ### E2E tests
@@ -156,17 +155,13 @@ template, and [MAINTAINERS.md](MAINTAINERS.md) for review and merge rules.
   `docs/cli/reference.md`. Do not add docs for unchanged behavior; correcting
   documentation that is already wrong is in scope for any PR, docs-only ones
   included.
-- Do not add reviewers; CODEOWNERS routes each PR. When a review asks for
-  changes on a head you have since fixed, dismiss that stale review and
-  re-request the same reviewer, leaving the CODEOWNERS request in place.
-- Keep a PR within one owner area where possible; split changes that cross
-  areas.
+- Do not add reviewers; CODEOWNERS routes each PR to the owner.
 - When reviewing, follow the [rubric](CONTRIBUTING.md#review-rubric), and treat
   documentation a PR leaves materially stale as a finding worth raising.
-- When reviewing a visible dashboard or TUI change, request changes until the PR
+- When reviewing a visible TUI change, request changes until the PR
   description shows it in a screenshot or short video
   ([rule](CONTRIBUTING.md#pull-requests)).
-- When reviewing, check open issues and epics (and ADRs/`CONTEXT.md`) for the
+- When reviewing, check the ADRs and `CONTEXT.md` for the
   architectural or design direction a change touches. Agent support is migrating
   out of core into plugins (#5308, #5289): agent-specific behavior belongs in a
   plugin rather than in core, except the fallbacks the plan keeps there (for
@@ -174,11 +169,8 @@ template, and [MAINTAINERS.md](MAINTAINERS.md) for review and merge rules.
   contradicts an agreed migration plan is a blocking finding even when it is
   locally correct; name the issue or ADR it conflicts with.
 
-Codecov fails a project drop beyond its threshold. Do not add a test only to move coverage;
-say in the PR why the lines need none.
-Codecov reports only after the number of uploads set by `notify.after_n_builds`
-in [codecov.yml](codecov.yml) lands. The change gate decides which jobs upload;
-see [CONTRIBUTING.md](CONTRIBUTING.md#pull-requests). Nothing is carried forward.
+No CI job uploads coverage today ([codecov.yml](codecov.yml)). Do not add a
+test only to move coverage; say in the PR why the lines need none.
 
 Do not change git configuration without explicit approval. Adding a contributor
 fork remote for review is the only exception.
@@ -204,7 +196,7 @@ Read `DESIGN.md` before visual changes.
 
 ### Issue tracker
 
-Issues live in GitHub Issues for `agent-of-empires/agent-of-empires`, via `gh`. See `docs/agents/issue-tracker.md`.
+This fork has GitHub Issues turned off, so issues are not tracked on GitHub. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
