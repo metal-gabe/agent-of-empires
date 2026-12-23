@@ -88,16 +88,6 @@ jobs:
           dnf install -y --setopt=install_weak_deps=False \
             git curl tar gzip xz tmux \
             perl-IPC-Cmd perl-Time-Piece perl-Digest-SHA
-          # Node 22 via NodeSource. Node 22 requires glibc 2.28+, which is
-          # exactly what manylinux_2_28 ships, so this resolves cleanly.
-          curl -fsSL https://rpm.nodesource.com/setup_22.x | bash -
-          dnf install -y nodejs
-
-      - name: Setup Node.js (macOS)
-        if: matrix.container == ''
-        uses: actions/setup-node@v7.1.0
-        with:
-          node-version: '22'
 
       - name: Install tmux (macOS)
         if: matrix.container == ''
@@ -116,13 +106,6 @@ jobs:
         # HTTP User-Agent follows it.
         # Cargo refreshes Cargo.lock on build.
         run: perl -0pi -e 's/^version = "[^"]*"/version = "$ENV{VERSION}"/m' Cargo.toml aoe-core/Cargo.toml aoe-daemon-client/Cargo.toml
-
-      - name: Install web frontend dependencies
-        working-directory: web
-        run: npm ci
-      - name: Build web frontend
-        working-directory: web
-        run: npm run build
 
       - name: Read release toolchain
         id: toolchain
@@ -151,7 +134,7 @@ jobs:
           targets: ${{ matrix.target }}
 
       - name: Build
-        run: cargo build --release --features web --target ${{ matrix.target }}
+        run: cargo build --release --target ${{ matrix.target }}
 
       - name: Verify Linux binary glibc floor
         if: matrix.container != ''

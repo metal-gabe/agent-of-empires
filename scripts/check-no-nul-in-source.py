@@ -41,7 +41,7 @@ TEXT_SUFFIXES = frozenset(
         ".toml",
         ".lock",
         ".nix",
-        # web
+        # JavaScript, data and markup
         ".ts",
         ".tsx",
         ".js",
@@ -107,12 +107,12 @@ def offenders() -> list[tuple[str, int]]:
 
 def self_test() -> None:
     # A source extension with a NUL is an offender; a real binary is not.
-    assert is_text_path("web/src/components/acp/Markdown.tsx")
+    assert is_text_path("acp-worker/test-shim/shim.mjs")
     assert is_text_path("src/main.rs")
     assert is_text_path("Dockerfile")
     assert not is_text_path("assets/logo.png")
     assert not is_text_path("bundled_sounds/coins.wav")
-    assert not is_text_path("web/public/fonts/Geist-Regular.woff2")
+    assert not is_text_path("assets/fonts/Geist-Regular.woff2")
 
     # The escape-sequence form is what the fix looks like: six ASCII bytes, no NUL.
     escaped = "`${a}" + chr(92) + "u0000${b}`"

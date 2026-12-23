@@ -6,7 +6,4 @@ name: "agent-of-empires"
 paths-ignore:
   - tests/**
   - aoe-plugin-api/tests/**
-  - web/tests/**
   - "**/__tests__/**"
-  - "**/*.test.ts"
-  - "**/*.test.tsx"

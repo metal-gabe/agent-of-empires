@@ -23,7 +23,7 @@ Start from the paths, URLs and messages the change handles, and ask who can writ
 Report when something a sandboxed agent or plugin worker controls can make host code read, write, execute or disclose something outside what the user granted that sandbox or worker, or when a host file meant to be owner-only can be created or left readable by other local users.
 
 Do not report:
-- Dashboard and remote-client authorization, read-only mode, injection, and secrets in logs away from the sandbox and worker boundary; `review-security-and-privacy` owns them.
+- Remote-client authorization, read-only mode, injection, and secrets in logs away from the sandbox and worker boundary; `review-security-and-privacy` owns them.
 - Escapes that need the container runtime itself to be compromised.
 - Grants the user explicitly opted into, such as skipping permissions, unless the change makes them the default.
 

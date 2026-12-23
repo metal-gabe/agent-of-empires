@@ -4,7 +4,7 @@ A flaky test leaves only its failing run as evidence, and a plain rerun usually 
 
 ## Rerun with debug logging
 
-In the GitHub Actions run, use **Re-run jobs, Enable debug logging**. The test jobs then set `RUST_BACKTRACE=full`, print each Rust failure immediately, record a Playwright trace for every test with `DEBUG=pw:api` logging, run Vitest with the verbose reporter and console traces, and, in the live Playwright job only, keep the server's output (`.github/actions/debug-rerun`). A normal run records no extra data except a mocked Playwright trace on a retry.
+In the GitHub Actions run, use **Re-run jobs, Enable debug logging**. The test jobs then set `RUST_BACKTRACE=full` and print each Rust failure immediately (`.github/actions/debug-rerun`).
 
 ## A test that hangs
 
@@ -31,10 +31,3 @@ cargo nextest run -E 'test(=path::to::test)' --stress-count 100
 ```
 
 The flakes seen so far fail only on the self-hosted macOS runner, so a passing Linux run does not show a test is fixed.
-
-## Web tests
-
-- A failed Playwright test keeps a screenshot and a trace (mocked: from its retry; live: always) in the uploaded `playwright-report` or `playwright-live-report` artifact. Open the trace with `npx playwright show-trace <trace.zip>`.
-- In a debug rerun, a failed live test also attaches the `aoe serve` output as `serve.log`.
-- Repeat a Playwright test to reproduce a flake: `npx playwright test --repeat-each 50 <file> -g "<title>"`.
-- Repeat a Vitest test with `npx vitest run <file> -t "<title>" --retry 0`, in a loop under load.

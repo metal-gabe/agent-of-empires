@@ -73,7 +73,7 @@ def select(payload, repo, head, base):
 
 
 def self_test():
-    repo, head, base = "agent-of-empires/agent-of-empires", "chore/nix-npm-hash-update", "main"
+    repo, head, base = "agent-of-empires/agent-of-empires", "fix/rust-toolchain-bump", "main"
 
     internal = {
         "number": 100,
@@ -102,7 +102,7 @@ def self_test():
         ([{**fork, "headRepository": {"nameWithOwner": "agent-of-empires/other"}}], None),
         # An internal PR targeting another base branch is not this PR.
         ([{**internal, "baseRefName": "release"}], None),
-        ([{**internal, "headRefName": "chore/nix-npm-hash-update-2"}], None),
+        ([{**internal, "headRefName": "fix/rust-toolchain-bump-2"}], None),
         # A head repository that cannot be read is never assumed internal.
         ([{**internal, "headRepository": None}], None),
         ([{k: v for k, v in internal.items() if k != "headRepository"}], None),

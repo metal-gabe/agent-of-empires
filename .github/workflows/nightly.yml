@@ -1,8 +1,8 @@
 name: Nightly
 
 # Prerelease builds of main for the nightly channel; see docs/development/releases.md.
-# Tags are `nightly-YYYYMMDD`, outside `v*`, so release.yml, docker.yml and release-plz
-# never treat one as a stable release.
+# Tags are `nightly-YYYYMMDD`, outside `v*`, so release.yml never treats one as a
+# stable release.
 
 on:
   schedule:
@@ -23,16 +23,15 @@ env:
 jobs:
   prepare:
     name: Prepare
-    # Every job builds the triggering commit, so binaries and images always match.
+    # Every job builds the triggering commit.
     # Off until NIGHTLY_ENABLED is set; see "Enabling nightlies" in docs/development/releases.md.
     if: >-
-      github.repository == 'agent-of-empires/agent-of-empires' &&
+      github.repository == 'metal-gabe/agent-of-empires' &&
       github.ref == 'refs/heads/main' &&
       vars.NIGHTLY_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      actions: read
     outputs:
       skip: ${{ steps.plan.outputs.skip }}
       version: ${{ steps.plan.outputs.version }}
@@ -78,15 +77,6 @@ jobs:
             echo "stable=$STABLE"
             echo "previous=$PREVIOUS"
           } >> "$GITHUB_OUTPUT"
-
-      # Never ship a commit whose own CI is red or still running.
-      - name: Require green tests and CI
-        if: steps.plan.outputs.skip == 'false'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ steps.plan.outputs.sha }}
-          WAIT_TIMEOUT_SECONDS: 5400
-        run: bash .github/scripts/require-green-workflows.sh "$SHA"
 
   # CI tests debug builds; the shipped binary is a release-profile build, where
   # debug_assertions is off and code under `cfg(debug_assertions)` differs.
@@ -166,7 +156,7 @@ jobs:
             echo
             echo "**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/compare/${BASE_SHA}...${SHA}"
             echo
-            echo "Moving from a nightly back to a stable release may not work until the next stable ships. See https://www.agent-of-empires.com/docs/installation/#nightly-channel"
+            echo "Moving from a nightly back to a stable release may not work until the next stable ships. See https://github.com/${GITHUB_REPOSITORY}/blob/main/docs/installation.md#nightly-channel"
           } > release-notes.md
           cat release-notes.md
 
@@ -194,20 +184,11 @@ jobs:
                 gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
               done
 
-  docker:
-    needs: [prepare, build, release-profile-tests]
-    permissions:
-      contents: read
-      packages: write
-    uses: ./.github/workflows/docker.yml
-    with:
-      tag: nightly
-
   # Test legs for platforms and tmux versions the per-PR suite does not cover.
   # They publish nothing and gate nothing here.
   arm64-tests:
     name: Tests (linux arm64)
-    if: github.repository == 'agent-of-empires/agent-of-empires'
+    if: github.repository == 'metal-gabe/agent-of-empires'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     steps:
@@ -237,7 +218,7 @@ jobs:
 
   tmux-versions:
     name: Tests (tmux ${{ matrix.tmux }})
-    if: github.repository == 'agent-of-empires/agent-of-empires'
+    if: github.repository == 'metal-gabe/agent-of-empires'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     # 3.4 is the supported floor; older tmux is best effort, so 3.3a only reports.

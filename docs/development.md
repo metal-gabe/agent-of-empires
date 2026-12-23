@@ -11,10 +11,10 @@ cargo fmt --all
 cargo clippy --workspace
 ```
 
-Local dashboard end-to-end tests on Linux require `bubblewrap`, `iproute2`, and
+Local end-to-end tests on Linux require `bubblewrap`, `iproute2`, and
 `tmux`. Host security policy must allow `CAP_NET_ADMIN` in bubblewrap's children
 to configure their private network namespace. The
-[web-e2e CI leg](../.github/workflows/tests.yml) requires this coverage with
+[e2e CI leg](../.github/workflows/tests.yml) requires this coverage with
 `AOE_REQUIRE_LOCAL_NETWORK_TESTS=1`; unavailable confinement fails the job.
 
 The core-rest CI leg requires the scoped cancellation case to run with

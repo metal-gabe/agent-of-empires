@@ -1,5 +1,5 @@
-# Release automation; see docs/development/releases.md.
-# The PR title check mirrors the commit_parsers groups below.
+# No workflow runs release-plz. .github/scripts/nightly-notes.py reads the
+# [changelog] section, and the PR title check mirrors its commit_parsers groups.
 
 [workspace]
 # Versions come from `vX.Y.Z` tags; nothing is published to crates.io.
@@ -9,7 +9,6 @@ release = false
 git_tag_name = "v{{ version }}"
 # release.yml creates the GitHub release once the tag builds.
 git_release_enable = false
-# release-plz.yml only runs `release` on a merged release PR.
 release_always = true
 dependencies_update = false
 semver_check = false

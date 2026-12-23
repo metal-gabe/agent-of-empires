@@ -85,7 +85,7 @@ jobs:
         if: steps.eligible.outputs.ok == 'true'
         env:
           # A PAT, not GITHUB_TOKEN: a merge queued with GITHUB_TOKEN lands
-          # without firing the push workflows on main (macOS suite, nix hash).
+          # without firing the push workflows on main (macOS suite).
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           PR_URL: ${{ github.event.pull_request.html_url }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}

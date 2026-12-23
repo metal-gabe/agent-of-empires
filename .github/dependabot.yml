@@ -84,64 +84,6 @@ updates:
         patterns: ["*"]
         update-types: ["minor", "patch"]
 
-  # npm: web
-  - package-ecosystem: "npm"
-    directory: "/web"
-    schedule:
-      interval: "monthly"
-      time: "06:00"
-      timezone: "Etc/UTC"
-    # One slot beyond the three groups for the ungrouped pre-1.0 minors.
-    open-pull-requests-limit: 4
-    labels:
-      - "dependencies"
-      - "javascript"
-      - "area:web"
-    commit-message:
-      prefix: "chore"
-      include: "scope"
-    cooldown:
-      default-days: 7
-      semver-minor-days: 14
-      semver-major-days: 28
-    groups:
-      web-minor-patch:
-        patterns: ["*"]
-        # Pre-1.0 minor updates may break compatibility; project policy
-        # keeps them in separate PRs for review.
-        exclude-patterns:
-          - "@assistant-ui/*"
-          - "eslint-plugin-react-refresh"
-          - "oxfmt"
-        update-types: ["minor", "patch"]
-      # Batch pre-1.0 patches by project choice, not a SemVer compatibility guarantee.
-      web-pre1-patch:
-        patterns:
-          - "@assistant-ui/*"
-          - "eslint-plugin-react-refresh"
-          - "oxfmt"
-        update-types: ["patch"]
-      web-major:
-        patterns: ["*"]
-        update-types: ["major"]
-      web-security:
-        applies-to: security-updates
-        patterns: ["*"]
-        exclude-patterns:
-          - "@assistant-ui/*"
-          - "eslint-plugin-react-refresh"
-          - "oxfmt"
-        update-types: ["minor", "patch"]
-    ignore:
-      - dependency-name: "react"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "react-dom"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "tailwindcss"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@tailwindcss/*"
-        update-types: ["version-update:semver-major"]
-
   # npm: acp-worker/adapters/* (one pinned ACP adapter per directory).
   # These pins are what `aoe acp doctor --fix` installs, so without
   # dependabot the bundled adapter version rots by design (#1017). Kept
@@ -210,41 +152,6 @@ updates:
         applies-to: security-updates
         patterns: ["*"]
         update-types: ["minor", "patch"]
-
-  # npm: website
-  - package-ecosystem: "npm"
-    directory: "/website"
-    schedule:
-      interval: "monthly"
-      time: "06:00"
-      timezone: "Etc/UTC"
-    open-pull-requests-limit: 2
-    labels:
-      - "dependencies"
-      - "javascript"
-    commit-message:
-      prefix: "chore"
-      include: "scope"
-    cooldown:
-      default-days: 7
-      semver-minor-days: 14
-      semver-major-days: 28
-    groups:
-      website-minor-patch:
-        patterns: ["*"]
-        update-types: ["minor", "patch"]
-      website-major:
-        patterns: ["*"]
-        update-types: ["major"]
-      website-security:
-        applies-to: security-updates
-        patterns: ["*"]
-        update-types: ["minor", "patch"]
-    ignore:
-      - dependency-name: "tailwindcss"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@tailwindcss/*"
-        update-types: ["version-update:semver-major"]
 
   # pip: CI toolchain editor
   - package-ecosystem: "pip"

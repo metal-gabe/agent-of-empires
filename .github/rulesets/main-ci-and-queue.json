@@ -24,13 +24,6 @@
         "do_not_enforce_on_create": false,
         "required_status_checks": [
           {
-            "context": "Playwright (live)"
-          },
-          {
-            "context": "Playwright (mocked)",
-            "integration_id": 15368
-          },
-          {
             "context": "Quick checks"
           },
           {
@@ -47,17 +40,10 @@
             "integration_id": 15368
           },
           {
-            "context": "Website Build"
-          },
-          {
-            "context": "Vitest",
-            "integration_id": 15368
-          },
-          {
             "context": "Cargo Test (macos)"
           },
           {
-            "context": "Cargo Test (linux, web-e2e)",
+            "context": "Cargo Test (linux, e2e)",
             "integration_id": 15368
           },
           {

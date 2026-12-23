@@ -3,7 +3,7 @@
 # Usage: scripts/bench-dev-loop.sh [scenario number...] (default: all)
 # Benchmarks a copy of the tree it runs from, with a fresh one-commit git repo
 # and its own debug target dir, both under a mktemp dir removed on exit. Needs
-# node, npm, git and jq; installs hyperfine with cargo if missing. Results stay
+# git and jq; installs hyperfine with cargo if missing. Results stay
 # in $TMPDIR/bench-dev-loop-<timestamp>-*/. Aborts below 10 GiB free disk.
 set -euo pipefail
 [ "${1:-}" = -h ] && { sed -n 3p "$0" | sed 's/^# //' >&2; exit 2; }
@@ -15,7 +15,7 @@ TREE="synced tree"
 OUT=$(mktemp -d "${TMPDIR:-/tmp}/bench-dev-loop-$(date +%Y%m%d-%H%M%S)-XXXX")
 B=$(mktemp -d)
 trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$B"' EXIT
-RUN=" ${*:-1 2 3} "
+RUN=" ${*:-1 2} "
 command -v hyperfine >/dev/null || cargo install hyperfine --locked -q
 command -v jq >/dev/null || { echo "needs jq" >&2; exit 2; }
 
@@ -25,7 +25,6 @@ export PATH RUSTC_WRAPPER='' RUSTDOC=rustdoc HOST_CC=cc HOST_CXX=c++
 export CARGO_TARGET_DIR="$B/target"
 export GIT_AUTHOR_NAME=bench GIT_AUTHOR_EMAIL=bench@localhost \
   GIT_COMMITTER_NAME=bench GIT_COMMITTER_EMAIL=bench@localhost GIT_CONFIG_GLOBAL=/dev/null
-unset AOE_WEB_DIST AOE_SKIP_WEB_BUILD
 
 cat > "$B/disk-ok" <<EOF
 #!/bin/sh
@@ -55,14 +54,13 @@ with_rustc_rss() {
 }
 
 # .git is never copied: in a worktree it points at the real repo, so bench commits would move its branch.
-rsync -a --exclude=/.git --exclude=/target --exclude=/web/node_modules --exclude=/web/dist "$SRC"/ "$B/src"/
+rsync -a --exclude=/.git --exclude=/target "$SRC"/ "$B/src"/
 cd "$B/src"
 git init -q && git add -A && git commit -qm base
 {
   echo "tree=$TREE $(uname -m) nproc=$(nproc 2>/dev/null || sysctl -n hw.ncpu) jobs=${CARGO_BUILD_JOBS:-config}"
   echo "$(rustc -V); $(cargo -V); load:$(uptime | sed 's/.*load average[s]*://')"
 } | tee "$OUT/summary.txt"
-(cd web && npm ci --no-audit --no-fund --silent)
 
 "$DISK"
 cargo build -q
@@ -100,18 +98,6 @@ hyperfine --runs 5 --export-markdown "$OUT/2-commit.md" \
 git commit --allow-empty -qm bench
 echo "agent_of_empires rustc runs in cargo build --tests after a commit: $(cargo build --tests -v 2>&1 | count_lib_rustc)" |
   tee -a "$OUT/summary.txt"
-fi
-
-if [[ $RUN == *" 3 "* ]]; then
-echo "== 3. xtask dev rebuild"
-"$DISK"
-cargo build --features web -q
-# Toggling AOE_SKIP_WEB_BUILD reruns build.rs, so each row gets a warm-up run.
-hyperfine --runs 5 --warmup 1 --export-markdown "$OUT/3-xtask-dev.md" --export-json "$OUT/3-xtask-dev.json" \
-  -n 'web, Rust edit' --prepare "\"$DISK\" && touch src/lib.rs" 'cargo build --features web -q' \
-  -n 'web, Rust edit after a frontend edit' --prepare "\"$DISK\" && touch web/src/main.tsx src/lib.rs" 'cargo build --features web -q' \
-  -n 'web, bundle skipped, Rust edit after a frontend edit' --prepare "\"$DISK\" && touch web/src/main.tsx src/lib.rs" \
-  'env AOE_SKIP_WEB_BUILD=1 cargo build --features web -q'
 fi
 
 for f in "$OUT"/*; do echo "--- $(basename "$f")"; cat "$f"; done

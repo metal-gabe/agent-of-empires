@@ -38,37 +38,10 @@ jobs:
             // submitting", which was removed from the template in
             // #1421 but left in this workflow, so every subsequent PR
             // was flagged.
-            const hasAllTemplateSections =
+            const hasChecklist =
               body.includes('## Checklist') &&
               body.includes('## Test Coverage Analysis') &&
               body.includes('## AI Usage');
-
-            // Escape hatches for trusted internal automation, whose body
-            // is not the contributor template: the nix-npm-hash bot
-            // (`.github/workflows/nix-npm-hash.yml`) and the release PR
-            // (`.github/workflows/release-plz.yml`).
-            //
-            // Both open their PR with `secrets.RELEASE_TOKEN`, so the
-            // author is the token owner, not github-actions[bot]. Key on
-            // the head branch: creating a
-            // branch in the base repo needs push access, so a fork cannot
-            // opt out of enforcement by pasting a marker into its body.
-            const head = context.payload.pull_request.head;
-            const isInternalRepo =
-              head?.repo?.full_name === `${context.repo.owner}/${context.repo.repo}`;
-            const headRef = head?.ref || '';
-
-            const isNixNpmHashBotPr =
-              isInternalRepo &&
-              headRef === 'chore/nix-npm-hash-update' &&
-              body.includes('<!-- nix-npm-hash:') &&
-              body.includes('## Checklist');
-
-            const isReleasePr =
-              isInternalRepo && headRef.startsWith('release-plz-');
-
-            const hasChecklist =
-              hasAllTemplateSections || isNixNpmHashBotPr || isReleasePr;
 
             const prNumber = context.payload.pull_request.number;
             const labelName = 'missing-template';
@@ -182,22 +155,6 @@ jobs:
               // Skip Dependabot PRs
               if (pr.user?.login === 'dependabot[bot]') {
                 console.log(`Skipping Dependabot PR #${pr.number}`);
-                continue;
-              }
-
-              // Skip the automation PRs the check above exempts. This
-              // listing returns issue payloads, which carry no head
-              // branch, so key on the label the opening workflow applies;
-              // only a maintainer can set one.
-              const prBody = pr.body || '';
-              const prLabels = (pr.labels || []).map(l => l.name);
-              if (prLabels.includes('release') && prBody.includes('release-plz')) {
-                console.log(`Skipping release PR #${pr.number}`);
-                continue;
-              }
-              if (prLabels.includes('automated') &&
-                  prBody.includes('<!-- nix-npm-hash:')) {
-                console.log(`Skipping nix-npm-hash PR #${pr.number}`);
                 continue;
               }
 

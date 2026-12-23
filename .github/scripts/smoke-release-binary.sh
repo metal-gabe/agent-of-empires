@@ -91,24 +91,14 @@ until aoe serve --status >/dev/null 2>&1; do
 done
 aoe serve --status | sed "s/token=.*/token=<redacted>/"
 
-# Token auth is the default, so the dashboard needs the daemon's own token.
+# Token auth is the default, so the API needs the daemon's own token.
 TOKEN="$(aoe url --token-only)"
 [ -n "$TOKEN" ] || fail "no auth token from 'aoe url --token-only'"
 BASE="http://127.0.0.1:$PORT"
 
-echo "== GET /"
-curl -fsS --max-time 20 -H "Authorization: Bearer $TOKEN" "$BASE/" -o "$TMP/index.html"
-ASSET="$(python3 -I - "$TMP/index.html" <<'PY'
-import re, sys
-html = open(sys.argv[1], encoding="utf-8").read()
-m = re.search(r'(?:src|href)="(/assets/[^"]+\.(?:js|css))"', html)
-print(m.group(1) if m else "")
-PY
-)"
-[ -n "$ASSET" ] || fail "no /assets/ reference in the served index.html"
-
-echo "== GET $ASSET"
-curl -fsS --max-time 20 -H "Authorization: Bearer $TOKEN" "$BASE$ASSET" -o /dev/null
+echo "== GET /api/sessions"
+curl -fsS --max-time 20 -H "Authorization: Bearer $TOKEN" "$BASE/api/sessions" \
+  | python3 -I -c 'import json, sys; json.load(sys.stdin)' || fail "/api/sessions is not valid JSON"
 
 echo "== list --json"
 aoe list --json | python3 -I -c 'import json, sys; json.load(sys.stdin)' || fail "list --json is not valid JSON"

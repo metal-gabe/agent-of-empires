@@ -74,7 +74,6 @@ times out. If it returns 300 PRs, the list may be cut off; raise `--limit`.
 Skip:
 
 - drafts;
-- release PRs: head branch starts with `release-plz-`, or label `release`;
 - factory PRs: head branch starts with `tessl/`, or label `tessl`. The
   shepherd action owns those.
 
@@ -97,7 +96,7 @@ once with `gh pr view <n> -R $REPO --json mergeable`. If it is still
 
 The report step runs `queue-follow-up.cjs` to reconcile the GitHub snapshot.
 It covers approved PRs, PRs with queue activity and PRs already in the digest,
-including release and factory PRs. The exclusions in step 1 still apply to
+including factory PRs. The exclusions in step 1 still apply to
 nudges, reruns and takeover candidates.
 
 An advisory failure does not block a PR when GitHub confirms every required
@@ -184,20 +183,14 @@ so list any other run that passes item 4 below under Reruns as
    gh run view -R $REPO --job <job> --log-failed > job.log
    grep -E '(FAIL|TIMEOUT) \[' job.log | grep -oE '[A-Za-z0-9_:]+$' | sort -u        # nextest test path
    grep -oE 'test [A-Za-z0-9_:]+ \.\.\. FAILED' job.log | awk '{print $2}' | sort -u   # libtest (cargo test) test path
-   grep -oE 'FAIL  src/[A-Za-z0-9_./-]+\.test\.tsx?' job.log | grep -oE 'src/[A-Za-z0-9_./-]+$' | sort -u   # Vitest file
-   grep -F '[chromium] ' job.log | grep -oE '[A-Za-z0-9_./-]+\.spec\.ts(:[0-9]+)?' | sort -u   # Playwright spec
    grep -cE '(FAIL|TIMEOUT) \[| \.\.\. FAILED' job.log   # Rust failure lines
    ```
 
 2. Keep an id only when it matches its strict pattern, and drop any other:
    - nextest or libtest test path: `^[A-Za-z0-9_:]+$`. Keep the full path.
-   - Vitest file, relative to `web/`: `^src/[A-Za-z0-9_./-]+\.test\.tsx?$`.
-   - Playwright spec, relative to its test directory:
-     `^[A-Za-z0-9_./-]+\.spec\.ts(:[0-9]+)?$`.
    Never quote a fork log anywhere, not even a short excerpt.
 3. A test path matches a known flaky issue only when that issue's title or
-   body names the full path. A Vitest or Playwright id matches when the
-   issue names the same file.
+   body names the full path.
 4. Rerun only when every failed job gave at least one id and every id
    matches a known flaky issue. A failed job with no test id (a build,
    lint or infrastructure failure), any unmatched id, any extracted

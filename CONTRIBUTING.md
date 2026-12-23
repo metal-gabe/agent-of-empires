@@ -68,10 +68,8 @@ Open the PR against `main` and complete the template. Include:
 - how it was tested;
 - related issues.
 
-A change people can see in the dashboard or the TUI needs a screenshot or a short
-video of it in the PR description before it merges. The
-[record-pr-demo skill](.claude/skills/record-pr-demo/SKILL.md) shows how to
-make one for either.
+A change people can see in the TUI needs a screenshot or a short video of it
+in the PR description before it merges.
 
 AI agents propose; humans approve scope and implementation, review changes, and
 decide issue disposition or merge. You remain responsible for AI-assisted work:
@@ -107,18 +105,12 @@ the commits in between show it as skipped
 On pull requests the `Change gate` job in tests.yml skips jobs a change cannot
 affect ([change-gate.cjs](.github/scripts/change-gate.cjs)). A rename counts
 under both its old and new path. Markdown and `docs/`
-files are docs, except Markdown under `.github/`, `web/src/`
-and `web/tests/helpers/`, which counts as code, and under `acp-worker/`, which
-counts as a web change. Docs-only PRs skip
-every web job and Rust test leg. PRs with no change to a non-Markdown file under `web/` and none under
-`acp-worker/` or `.github/` (Markdown included) skip Vitest, Bundle Analysis
-and mocked Playwright.
-PRs that change only `web/` files outside `web/src/` and `web/tests/helpers/`
-skip the core-rest and bare-core legs. These skips need the gate to read the
-full file list: a diff of 300 or more files, or a failed gate, runs every job
-(a same-repository `release-plz-` PR skips them either way). The merge queue runs every job.
+files are docs, except Markdown under `.github/`, which counts as code.
+Docs-only PRs skip Clippy, MSRV and every Rust test leg. These skips need the
+gate to read the full file list: a diff of 300 or more files, or a failed gate,
+runs every job. The merge queue runs every job.
 
-Releases ship from a release-plz PR, with daily nightlies of `main`.
+Releases ship from `v*` tags, with optional daily nightlies of `main`.
 Maintainer instructions live in
 [docs/development/releases.md](docs/development/releases.md).
 

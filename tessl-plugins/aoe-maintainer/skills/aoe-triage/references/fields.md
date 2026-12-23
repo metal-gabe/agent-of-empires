@@ -37,8 +37,6 @@ file paths, error text, commands and screenshots' captions, then confirm with
 | ----- | -------- |
 | `area:cli` | `src/cli/`, `aoe <subcommand>` behavior and output. |
 | `area:tui` | `src/tui/`, the terminal UI. |
-| `area:web` | `web/`, the web dashboard on desktop. |
-| `area:mobile` | The web dashboard on a phone: touch, mobile toolbar, safe-area, mobile drawers. |
 | `area:server` | `src/server/`, the HTTP and WebSocket API behind `aoe serve`: endpoints, auth, profile and settings writes. |
 | `area:agents` | `src/agents.rs`, `src/acp/`, `src/hooks/`, status detection, agent and plugin integrations. |
 | `area:docker` | `src/containers/`, `docker/`, sandboxing and images. |

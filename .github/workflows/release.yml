@@ -30,10 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      actions: read
-    # Required-reviewer gate. Pauses every release (tag push or manual
-    # dispatch) until njbrake approves in the Actions UI. The whole pipeline
-    # waits here, so no build compute or release publish runs without sign-off.
+    # Pauses the release for approval when the `release` environment has required reviewers.
     environment: release
     steps:
       - uses: actions/checkout@v7.0.1
@@ -57,26 +54,10 @@ jobs:
           echo "Cargo.toml version: $CARGO_VERSION"
           if [ "$CARGO_VERSION" != "$TAG_VERSION" ]; then
             echo "::error::Version mismatch! Cargo.toml has $CARGO_VERSION but tag is $TAG"
-            echo "Release tags come from merging the release-plz PR, which bumps Cargo.toml first."
+            echo "Bump Cargo.toml to the tag's version before tagging."
             exit 1
           fi
           echo "✓ Versions match"
-
-      # The gate script comes from the workflow's own commit, so rebuilding a
-      # tag that predates it still works.
-      - uses: actions/checkout@v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          path: .workflow-tools
-          sparse-checkout: .github/scripts
-          persist-credentials: false
-
-      # Binaries are built from this commit, so its own CI must be green.
-      - name: Require green tests and CI on the tagged commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-          WAIT_TIMEOUT_SECONDS: 5400
-        run: bash .workflow-tools/.github/scripts/require-green-workflows.sh "$(git rev-parse "$RELEASE_REF^{commit}")"
 
   deny-advisories:
     name: Deny Advisories
@@ -137,7 +118,6 @@ jobs:
       - name: Extract release notes
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        # release-plz wrote this version's section into CHANGELOG.md in the release PR.
         run: |
           awk -v heading="## [${VERSION#v}]" '
             index($0, "## [") == 1 { if (found) exit; found = index($0, heading) == 1; next }
@@ -252,42 +232,3 @@ jobs:
             fi
           fi
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false -f make_latest="$make_latest"
-
-  publish-clawhub:
-    name: Publish to ClawHub
-    needs: [release, promote]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    env:
-      CLAWHUB_TOKEN: ${{ secrets.CLAWHUB_TOKEN }}
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          ref: ${{ env.RELEASE_REF }}
-          persist-credentials: false
-
-      - uses: oven-sh/setup-bun@v2.2.0
-        if: env.CLAWHUB_TOKEN != ''
-
-      - name: Install clawhub CLI
-        if: env.CLAWHUB_TOKEN != ''
-        run: |
-          bun install -g clawhub
-
-      - name: Publish skill
-        if: env.CLAWHUB_TOKEN != ''
-        env:
-          VERSION: ${{ needs.release.outputs.version }}
-        run: |
-          VERSION_NUM="${VERSION#v}"
-          clawhub login --token "$CLAWHUB_TOKEN" --no-browser
-          clawhub publish contrib/openclaw-skill \
-            --slug aoe \
-            --name "Agent of Empires" \
-            --version "$VERSION_NUM" \
-            --tags latest
-
-      - name: Skip notice
-        if: env.CLAWHUB_TOKEN == ''
-        run: echo "::notice::Skipping ClawHub publish -- CLAWHUB_TOKEN secret not configured"

@@ -6,8 +6,7 @@
 # Fallback for paths no area rule below claims. Keep it first so they win.
 *                                       @agent-of-empires/maintainers
 
-# Web dashboard, plugin pages and the plugin API
-/web/                                  @agent-of-empires/web
+# Plugin pages and the plugin API
 /aoe-plugin-api/                        @agent-of-empires/web
 /plugins/                               @agent-of-empires/web
 /src/plugin/                            @agent-of-empires/web
@@ -31,9 +30,6 @@
 /src/server/api/acp/                    @agent-of-empires/acp
 /src/server/structured_repair.rs        @agent-of-empires/acp
 /src/tui/structured_view/               @agent-of-empires/acp
-/web/src/components/acp/                @agent-of-empires/acp
-/web/src/lib/acp*                       @agent-of-empires/acp
-/web/src/lib/attachmentStore*           @agent-of-empires/acp
 /docs/structured-view.md                @agent-of-empires/acp
 /docs/structured-view/                  @agent-of-empires/acp
 /docs/development/internals/structured-view.md  @agent-of-empires/acp
@@ -99,7 +95,6 @@ Cargo.lock                              @agent-of-empires/protected
 
 # Releases
 /.github/workflows/release.yml          @agent-of-empires/release
-/.github/workflows/release-plz.yml      @agent-of-empires/release
 /.github/workflows/build-binaries.yml   @agent-of-empires/release
 /.github/workflows/nightly.yml          @agent-of-empires/release
 /release-plz.toml                       @agent-of-empires/release
@@ -107,12 +102,8 @@ Cargo.lock                              @agent-of-empires/protected
 
 # Dependency manifests and lockfiles, so maintainers can approve Dependabot
 # bumps. Keep last so they override the area and protected rules above.
-/web/package.json                       @agent-of-empires/maintainers
-/web/package-lock.json                  @agent-of-empires/maintainers
 /acp-worker/**/package.json             @agent-of-empires/maintainers
 /acp-worker/**/package-lock.json        @agent-of-empires/maintainers
-/website/package.json                   @agent-of-empires/maintainers
-/website/package-lock.json              @agent-of-empires/maintainers
 /Cargo.toml                             @agent-of-empires/maintainers
 /aoe-core/Cargo.toml                    @agent-of-empires/maintainers
 /Cargo.lock                             @agent-of-empires/maintainers

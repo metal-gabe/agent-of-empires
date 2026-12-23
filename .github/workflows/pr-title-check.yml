@@ -1,9 +1,8 @@
 name: PR Title Check
 
 # Enforce Conventional Commits on the PR title. AoE squash-merges PRs, so the
-# PR title becomes the commit subject release-plz groups into CHANGELOG.md and
-# the GitHub release body, and the type picks the version bump. Unmatched
-# titles land in release-plz.toml's "Other" catch-all instead of their group.
+# PR title becomes the commit subject nightly-notes.py groups with
+# release-plz.toml's commit_parsers. Unmatched titles land in its "Other" group.
 
 on:
   pull_request_target:

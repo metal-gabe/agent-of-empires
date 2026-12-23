@@ -31,7 +31,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # The root package `.` (Cargo.toml `[workspace] members`) expands to its own
 # compile roots, not the repo root: scanning `.` as REPO_ROOT would rglob into
-# web/, target/, .git/ and the sibling crates, re-adding the deliberately
+# target/, .git/ and the sibling crates, re-adding the deliberately
 # excluded xtask and double-counting the sub-crates.
 ROOT_PACKAGE_ROOTS = ["src", "build.rs", "build_git_watch.rs", "build_linker.rs"]
 

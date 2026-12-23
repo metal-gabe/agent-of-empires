@@ -52,8 +52,6 @@ assertion message, panic location, or error type, with temp paths, ports,
 PIDs, timestamps, and addresses replaced by placeholders.
 
 - nextest: `FAIL [` or `TIMEOUT [` lines, `<binary> <module::path::test>`.
-- Vitest: `FAIL` lines with `<file> > <describe> > <test>`.
-- Playwright: failed `<spec>.spec.ts:<line>` entries.
 
 ## 3. Classify
 
