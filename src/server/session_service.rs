@@ -1749,13 +1749,6 @@ impl SessionService {
                 .await
                 .map_err(|_| SendTurnError::PromptReceipt { published: false })?;
         }
-        // Establish the first-turn delivery identity before the turn can complete.
-        {
-            let mut instances = self.instances.write().await;
-            if let Some(inst) = instances.iter_mut().find(|i| i.id == id) {
-                inst.mark_first_turn_delivered();
-            }
-        }
         // Persist the transcript before forwarding it to the agent.
         let published = self
             .acp_supervisor
@@ -2059,10 +2052,9 @@ impl SessionService {
         let Some(_claim) = self.claim_pending_drain(id) else {
             return false;
         };
-        let Some((instance, turn)) = self.undelivered_terminal_turn(id).await else {
+        let Some((instance, text)) = self.undelivered_terminal_turn(id).await else {
             return false;
         };
-        let text = turn.text.clone();
         let probe = instance.clone();
         let ready =
             tokio::task::spawn_blocking(move || wait_for_terminal_agent(&probe, ready_budget))
@@ -2071,8 +2063,8 @@ impl SessionService {
                 .and_then(|result| result);
         if let Err(error) = ready {
             return match self.undelivered_terminal_turn(id).await {
-                Some((current, current_turn))
-                    if same_terminal_turn(&current, &current_turn.text, &instance, &text) =>
+                Some((current, current_text))
+                    if same_terminal_turn(&current, &current_text, &instance, &text) =>
                 {
                     self.report_undelivered_turn(&instance, &text, &error).await;
                     false
@@ -2096,21 +2088,13 @@ impl SessionService {
         let _guard = lock.lock().await;
         // The wait released every guard; type only into the same turn of the
         // same launch.
-        let Some((current, current_turn)) = self.undelivered_terminal_turn(id).await else {
+        let Some((current, current_text)) = self.undelivered_terminal_turn(id).await else {
             return false;
         };
         if current.lifecycle_reservation.is_some()
-            || !same_terminal_turn(&current, &current_turn.text, &instance, &text)
+            || !same_terminal_turn(&current, &current_text, &instance, &text)
         {
             return false;
-        }
-        let turn_key = current_turn.key();
-        {
-            let mut instances = self.instances.write().await;
-            if let Some(inst) = instances.iter_mut().find(|i| i.id == id) {
-                inst.arm_first_turn_handoff(&turn_key);
-                inst.mark_first_turn_delivered();
-            }
         }
         let typed = text.clone();
         let mut target = current.clone();
@@ -2169,34 +2153,16 @@ impl SessionService {
         .map_err(anyhow::Error::from)
         .and_then(|result| result);
         match delivered {
-            Ok(true) => {
-                self.clear_pending_initial_turn(id).await;
-            }
-            Ok(false) => {
-                let mut instances = self.instances.write().await;
-                if let Some(inst) = instances.iter_mut().find(|i| i.id == id) {
-                    inst.abandon_first_turn_handoff(&turn_key);
-                }
-            }
-            Err(error) => {
-                {
-                    let mut instances = self.instances.write().await;
-                    if let Some(inst) = instances.iter_mut().find(|i| i.id == id) {
-                        inst.abandon_first_turn_handoff(&turn_key);
-                    }
-                }
-                self.report_undelivered_turn(&current, &text, &error).await;
-            }
+            Ok(true) => self.clear_pending_initial_turn(id).await,
+            Ok(false) => {}
+            Err(error) => self.report_undelivered_turn(&current, &text, &error).await,
         }
         false
     }
 
     /// The row and text of a terminal session's pending turn that has not
     /// failed, once its launch is finalized.
-    async fn undelivered_terminal_turn(
-        &self,
-        id: &str,
-    ) -> Option<(Instance, crate::session::PendingInitialTurn)> {
+    async fn undelivered_terminal_turn(&self, id: &str) -> Option<(Instance, String)> {
         let instances = self.instances.read().await;
         instances
             .iter()
@@ -2214,7 +2180,7 @@ impl SessionService {
             .and_then(|i| {
                 let turn = i.pending_initial_turn.as_ref()?;
                 (turn.is_creation_prompt() && self.turn_is_deliverable(id, turn))
-                    .then(|| (i.clone(), turn.clone()))
+                    .then(|| (i.clone(), turn.text.clone()))
             })
     }
 
@@ -2368,12 +2334,6 @@ impl SessionService {
             .await
             .unwrap_or_default()
         };
-        {
-            let mut instances = self.instances.write().await;
-            if let Some(inst) = instances.iter_mut().find(|i| i.id == id) {
-                inst.arm_first_turn_handoff(&turn_key);
-            }
-        }
         if let Err(e) = self
             .send_turn(
                 &caller,
@@ -2392,12 +2352,6 @@ impl SessionService {
             )
             .await
         {
-            {
-                let mut instances = self.instances.write().await;
-                if let Some(inst) = instances.iter_mut().find(|i| i.id == id) {
-                    inst.abandon_first_turn_handoff(&turn_key);
-                }
-            }
             if let Some(reason) = e.mode_refusal() {
                 tracing::warn!(target: "acp.supervisor", session = %id, "pending initial turn refused: {reason}");
                 self.mutate_instance_persisted(id, move |inst| {
@@ -7106,12 +7060,6 @@ mod tests {
         service.clear_pending_initial_turn("sess-clear-fail").await;
         std::fs::set_permissions(&profile_dir, writable).unwrap();
 
-        assert!(
-            service.instances.read().await[0]
-                .first_turn_handoff
-                .is_none(),
-            "cancelling a queued turn must not claim a delivery"
-        );
         assert!(pending_turn(&service, "sess-clear-fail").await.is_none());
         assert!(disk_turn(&inst.source_profile, "sess-clear-fail").is_some());
         // The reload restores the row with its turn from the stale disk copy.

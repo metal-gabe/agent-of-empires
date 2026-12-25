@@ -94,7 +94,6 @@ pub use instance::test_helpers::publish_host_pi_transcript;
 #[cfg(any(test, debug_assertions))]
 pub use instance::ActiveExecution;
 pub use instance::DestinationContainerDeferred;
-pub use instance::FirstTurnHandoff;
 pub use instance::LastError;
 pub use instance::ScheduledPrompt;
 pub use instance::{

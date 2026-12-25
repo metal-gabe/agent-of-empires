@@ -222,8 +222,6 @@ impl Instance {
         });
         self.last_start_time = previous.last_start_time;
         self.plugin_revival_pending = previous.plugin_revival_pending;
-        self.first_turn_handoff = previous.first_turn_handoff.clone();
-        self.first_turn_handoff_baseline = None;
         self.capture_poller.adopt_reload(
             &previous.capture_poller,
             previous.held(),

@@ -56,8 +56,6 @@ impl Instance {
             plugin_create_idempotency: None,
             suggestion: None,
             plugin_revival_pending: false,
-            first_turn_handoff: None,
-            first_turn_handoff_baseline: None,
             pending_initial_turn: None,
             queued_prompts: Vec::new(),
             scheduled_prompts: Vec::new(),

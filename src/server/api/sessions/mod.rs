@@ -90,4 +90,4 @@ pub(super) fn validate_shell_fields(checks: &[(&str, &str)]) -> Result<(), Strin
 }
 
 #[cfg(test)]
-pub(crate) mod tests;
+mod tests;

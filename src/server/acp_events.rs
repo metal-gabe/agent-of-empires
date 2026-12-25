@@ -2087,7 +2087,6 @@ fn commit_status_intent(
     inst.status = target;
     // last_accessed_at is deliberately NOT stamped here (#3465 residual).
     inst.set_idle_entry((target == Status::Idle).then(crate::time::Timestamp::now));
-    inst.note_structured_first_turn_status();
     Some(prev)
 }
 

@@ -88,8 +88,6 @@ mod v073_suggestion_dismissal_trigger;
 mod v074_live_attach_default;
 mod v075_elicitation_mode_tag;
 mod v076_retire_web_tour_seen;
-mod v077_auto_start_in_flight;
-mod v078_auto_start_attribution;
 mod v079_agent_hooks_setting;
 mod v080_projects_more_options;
 mod v081_cursor_agent_command;
@@ -383,12 +381,6 @@ const MIGRATIONS: &[Migration] = &[
     (74, "live_attach_default", v074_live_attach_default::run),
     (75, "elicitation_mode_tag", v075_elicitation_mode_tag::run),
     (76, "retire_web_tour_seen", v076_retire_web_tour_seen::run),
-    (77, "auto_start_in_flight", v077_auto_start_in_flight::run),
-    (
-        78,
-        "auto_start_attribution",
-        v078_auto_start_attribution::run,
-    ),
     (79, "agent_hooks_setting", v079_agent_hooks_setting::run),
     (80, "projects_more_options", v080_projects_more_options::run),
     (81, "cursor_agent_command", v081_cursor_agent_command::run),

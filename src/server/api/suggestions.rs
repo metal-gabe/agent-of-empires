@@ -101,9 +101,6 @@ pub struct AutoStartBody {
     enabled: bool,
     /// Items one refresh may start; the default when omitted.
     cap: Option<u32>,
-    /// Sessions this kind may have running in one Project at once; the default
-    /// when omitted.
-    in_flight: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -553,17 +550,6 @@ pub async fn put_suggestion_auto_start(
             format!("cap must be between 1 and {}", suggestions::MAX_CAP),
         );
     }
-    let in_flight = body.in_flight.unwrap_or(suggestions::DEFAULT_IN_FLIGHT);
-    if !(1..=suggestions::MAX_IN_FLIGHT).contains(&in_flight) {
-        return api_error(
-            StatusCode::BAD_REQUEST,
-            "validation_failed",
-            format!(
-                "in_flight must be between 1 and {}",
-                suggestions::MAX_IN_FLIGHT
-            ),
-        );
-    }
     let stored = {
         let (host, provider_id, criterion) = (
             host.clone(),
@@ -577,8 +563,7 @@ pub async fn put_suggestion_auto_start(
                     profile,
                     &provider_id,
                     &criterion,
-                    body.enabled
-                        .then_some(suggestions::AutoStart { cap, in_flight }),
+                    body.enabled.then_some(cap),
                 )
             })
         })
@@ -595,9 +580,7 @@ pub async fn put_suggestion_auto_start(
             Json(json!({
                 "provider_id": body.provider_id,
                 "criterion": body.criterion,
-                "auto_start": body
-                    .enabled
-                    .then(|| json!({ "cap": cap, "in_flight": in_flight })),
+                "auto_start": body.enabled.then(|| json!({ "cap": cap })),
             }))
             .into_response()
         }
@@ -1002,7 +985,6 @@ pub async fn start_suggestions(
                     approve_hooks: false,
                     review_fingerprint: None,
                 })),
-                None,
                 Some(batch),
             )
             .await;
@@ -1023,17 +1005,13 @@ pub async fn start_suggestion(
     State(state): State<Arc<AppState>>,
     body: Result<Json<StartBody>, axum::extract::rejection::JsonRejection>,
 ) -> axum::response::Response {
-    start_suggestion_with(&state, body, None, None).await
+    start_suggestion_with(&state, body, None).await
 }
 
-/// `POST /api/suggestions/start`. `auto` is set when auto start asked for the
-/// Session, carrying the kind and the Project path the sweep admitted it under,
-/// which is recorded against the Session so the kind's limit keeps counting it.
-/// `batch` is set for an item of a batch start.
+/// `POST /api/suggestions/start`. `batch` is set for an item of a batch start.
 pub(super) async fn start_suggestion_with(
     state: &Arc<AppState>,
     body: Result<Json<StartBody>, axum::extract::rejection::JsonRejection>,
-    auto: Option<crate::plugin::suggestions::AutoOrigin>,
     batch: Option<BatchStart>,
 ) -> axum::response::Response {
     if state.read_only {
@@ -1097,37 +1075,8 @@ pub(super) async fn start_suggestion_with(
             .into_response();
     };
 
-    // The sweep admitted this Session for another Project: one relinked between
-    // the two reads would be charged to a Project it does not run in. Its own
-    // code, not `stale_suggestion`, lets the sweep free the attempt it claimed.
-    if auto.as_ref().is_some_and(|auto| auto.project_path != path) {
-        return api_error(
-            StatusCode::CONFLICT,
-            "project_changed",
-            "The suggestion's Project changed; the next refresh retries it",
-        );
-    }
-
-    // The sweep admitted this Session from an earlier read: an item that now
-    // needs the user (a YOLO preset, another Project linked) must not start
-    // unseen, and the Project alone does not say so.
-    let profile = state.served_profile().to_string();
-    if auto.is_some() {
-        let (profile, prefill) = (profile.clone(), prefill.clone());
-        let verdict = tokio::task::spawn_blocking(move || {
-            auto::eligible(&prefill, &auto::launch_session(&profile, &prefill))
-        })
-        .await;
-        match verdict {
-            Ok(Ok(_)) => {}
-            Ok(Err(reason)) => {
-                return api_error(StatusCode::CONFLICT, "eligibility_changed", reason)
-            }
-            Err(error) => return internal(error),
-        }
-    }
-
     // The create gate still refuses unapproved hooks; this tells the caller what to approve.
+    let profile = state.served_profile().to_string();
     let (review_profile, review_path) = (profile.clone(), path.clone());
     let review = tokio::task::spawn_blocking(move || {
         super::sessions::review_start_trust(&review_profile, std::path::Path::new(&review_path))
@@ -1190,7 +1139,6 @@ pub(super) async fn start_suggestion_with(
             initial_turn: None,
             prompt_origin: crate::daemon::PromptOrigin::Unknown,
             via: crate::plugin::suggestions::StartedVia::Start(sent),
-            auto_start: auto,
             level_elevated: true,
             level_check: None,
             sandbox_omitted: false,

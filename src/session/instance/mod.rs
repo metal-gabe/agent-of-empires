@@ -263,33 +263,6 @@ pub struct DetectionState {
     pub ended: bool,
 }
 
-/// The auto-start slot's claim while a Session's first turn is in delivery or running.
-/// Armed before the turn reaches the agent so a completion event can clear it, and
-/// cleared when delivery fails, the turn completes, the Session is stopped, or a
-/// terminal poll cannot classify the turn within [`FirstTurnHandoff::MAX_AGE`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FirstTurnHandoff {
-    /// Identity of the delivered `PendingInitialTurn`.
-    pub turn_key: String,
-    /// The turn reached the agent's publish/typing point.
-    pub delivered: bool,
-    /// The agent was observed working on the turn (`Running` or `Waiting`).
-    pub started: bool,
-    /// When delivery was recorded, used to bound a terminal turn the status poll
-    /// cannot classify.
-    pub delivered_at: Option<std::time::Instant>,
-}
-
-impl FirstTurnHandoff {
-    /// Bound for a delivered terminal turn whose completion polling cannot see.
-    pub const MAX_AGE: std::time::Duration = std::time::Duration::from_secs(60);
-
-    pub fn expired(&self) -> bool {
-        self.delivered_at
-            .is_some_and(|at| at.elapsed() >= Self::MAX_AGE)
-    }
-}
-
 /// A turn queued for delivery once the (resumed) worker is live. See
 /// `Instance::pending_initial_turn`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -914,14 +887,6 @@ pub struct Instance {
     /// be (`Running`, `Error`, ...); never persisted.
     #[serde(skip)]
     pub plugin_revival_pending: bool,
-
-    /// The first turn delivered to the agent, held until its completion is observed.
-    #[serde(skip)]
-    pub first_turn_handoff: Option<FirstTurnHandoff>,
-    /// Snapshot of `first_turn_handoff` seeded before a poll, so the merge accepts
-    /// poll updates only for the same claim.
-    #[serde(skip)]
-    pub first_turn_handoff_baseline: Option<FirstTurnHandoff>,
 
     /// A turn persisted with the session and not yet delivered to the agent:
     /// either the initial prompt from session create (#2897), or a

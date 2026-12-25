@@ -36,7 +36,7 @@ Up to four items start at once (`POST /api/suggestions/start-batch`, or Space th
 
 ### Auto start
 
-Off by default. Each plugin kind has an auto start switch (`a` in the TUI pane, or `PUT /api/suggestions/auto-start` with `provider_id`, `criterion`, `enabled`, `cap` and `in_flight`). The Agent kind has none: sessions can push more suggestions, so no cap would hold. Auto start launches an agent on text written by others (issue and PR content) with no human check, so the TUI asks first. A kind whose preset has Yolo on is never auto started. The per-refresh cap is 1 to 10 (default 3), and so is how many Sessions auto start may have running at once in any one Project (default 3). Only the Sessions it started count; ones you start by hand never take a slot.
+Off by default. Each plugin kind has an auto start switch (`a` in the TUI pane, or `PUT /api/suggestions/auto-start` with `provider_id`, `criterion`, `enabled` and `cap`). The Agent kind has none: sessions can push more suggestions, so no cap would hold. Auto start launches an agent on text written by others (issue and PR content) with no human check, so the TUI asks first. A kind whose preset has Yolo on is never auto started. The per-refresh cap is 1 to 10 (default 3).
 
 The switch is per kind, not per repo: turning it on covers every source key that kind publishes, so every repo for the GitHub plugin, every mapped Linear team or project, and the Reminders plugin's Start project. Which item starts is still decided per suggestion by the second rule below.
 
@@ -44,10 +44,9 @@ AoE sweeps the kind as soon as you turn the switch on and again after each provi
 
 - are not stale or dismissed and have no Session linked yet,
 - resolve to exactly one Start project (a linked repo, a mapped Linear team or project, the Reminders plugin's Start project), need no hooks or MCP review, and use a preset with Yolo off and an agent that does not always run in Yolo mode (such as Pi),
-- land in a Project still under its in-flight limit: the Sessions auto start started there that are creating, starting or running (including one waiting on you) count, and so does one whose first prompt is still queued for delivery or was handed to its agent and has not finished; a claim whose create a crash left behind holds nothing, and otherwise a Session frees its slot once its first turn finishes or it is idle, stopped, snoozed, trashed or archived. A structured Session parked after repeated worker start failures keeps its slot while its first turn is still queued, until you retry the Session or stop, snooze, trash or archive it. A terminal first-turn claim that status polling cannot classify stops holding its slot after 60 seconds,
 - were never auto started before (each item is tried once, even if the start fails).
 
-Turning the switch on spends the current refresh's cap: a kind that has already started its cap since the last publish starts nothing more until the next one. Changing a cap of a kind that is already on does not sweep. A refresh does not raise the in-flight limit: a Project stays at its limit until one of those Sessions finishes, stops, is snoozed or trashed, or until you raise the limit. The next sweep reads the new count.
+Turning the switch on spends the current refresh's cap: a kind that has already started its cap since the last publish starts nothing more until the next one. Changing the cap of a kind that is already on does not sweep.
 
 Nothing starts for a provider that is switched off, and nothing starts when the daemon does not accept changes (a read-only Daemon). Items left alone show a "Not auto started: <reason>" note while the switch is on; turning it off clears it. A failed start keeps "Auto start failed: <reason>. Start it by hand." on the row until you turn the switch off, and is not retried.
 
@@ -109,7 +108,7 @@ Strict mode moves the letters by Home's rule: a bare letter takes Shift, and a S
 | `e` | `E` | Start with changes: opens the New session dialog prefilled from the kind's preset and the final prompt |
 | `N` | `Ctrl+N` | Another session for the item that does not take its link, so a started item can have more than one |
 | Space | Space | Mark or unmark the item. Enter then starts every marked item, up to four at once; a failure does not stop the rest, and one needing a hooks review stays on its row |
-| `a` | `A` | Turn auto start on or off for the item's kind. Turning it on asks first, and starts with the default caps (3 per refresh, 3 in flight per Project); change them with `PUT /api/suggestions/auto-start` |
+| `a` | `A` | Turn auto start on or off for the item's kind. Turning it on asks first, and starts with the default cap of 3 per refresh; change it with `PUT /api/suggestions/auto-start` |
 | `z` | `Z` | Dismiss until its trigger changes, or restore |
 | `X` | `Ctrl+F` | Dismiss forever, through later triggers. Press it, then Enter to confirm |
 | `d` | `D` | Show or hide dismissed items |
@@ -138,4 +137,4 @@ On a read-only Daemon (`aoe serve --read-only`) suggestions can be listed but no
 - **Setup checks failing.** Follow each failed check's fix text, then run the checks again (`POST /api/suggestions/checks/run`).
 - **A kind of suggestion is missing.** Its kind, or the whole source, may be off.
 - **Nothing starts.** Read-only or offline, see above.
-- **Auto start starts nothing.** It needs its Start project linked (a repo, a mapped Linear team or project, the Reminders plugin's Start project), no hooks or MCP review on it, a preset without Yolo and with an agent that does not always run in Yolo mode, a Project under its in-flight limit, and a provider that is switched on; while the switch is on, the row says which one is missing. Nothing starts before a suggestion is published, so refresh.
+- **Auto start starts nothing.** It needs its Start project linked (a repo, a mapped Linear team or project, the Reminders plugin's Start project), no hooks or MCP review on it, a preset without Yolo and with an agent that does not always run in Yolo mode, and a provider that is switched on; while the switch is on, the row says which one is missing. Nothing starts before a suggestion is published, so refresh.
