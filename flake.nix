@@ -35,7 +35,7 @@
             # src/acp/adapters.rs reads with include_bytes! (#3204), and
             # assets/session, the identity extension that lets supported agents
             # publish their own conversation id.
-            # bundled_sounds holds the built-in sounds src/sound embeds.
+            # bundled_sounds holds the sound pack src/sound embeds.
             # `scripts/check-nix-embedded-assets.py` fails CI if a new embedded
             # asset lands without being added here.
             src = pkgs.lib.fileset.toSource {

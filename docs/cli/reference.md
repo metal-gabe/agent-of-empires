@@ -88,6 +88,8 @@ This document contains the help content for the `aoe` command-line program.
 * [`aoe tmux`↴](#aoe-tmux)
 * [`aoe tmux status`↴](#aoe-tmux-status)
 * [`aoe sounds`↴](#aoe-sounds)
+* [`aoe sounds install`↴](#aoe-sounds-install)
+* [`aoe sounds list`↴](#aoe-sounds-list)
 * [`aoe sounds test`↴](#aoe-sounds-test)
 * [`aoe theme`↴](#aoe-theme)
 * [`aoe theme list`↴](#aoe-theme-list)
@@ -181,7 +183,7 @@ Run without arguments to launch the TUI.
 * `sandbox` — Clean up sandbox agent stores and log in sandboxed agents
 * `worktree` — Manage git worktrees for parallel development
 * `tmux` — tmux integration utilities
-* `sounds` — Test the built-in sound effects
+* `sounds` — Manage and test sound effects
 * `theme` — Manage color themes (list, export, customize)
 * `settings` — Inspect resolved settings and their provenance
 * `mcp` — Inspect the effective MCP server set (provenance, conflicts, drift)
@@ -1478,37 +1480,45 @@ Add this to your ~/.tmux.conf: set -g status-right "#(aoe tmux status)"
 
 ## `aoe sounds`
 
-Test the built-in sound effects
+Manage and test sound effects
 
 **Usage:** `aoe sounds <COMMAND>`
 
 ###### **Subcommands:**
 
-* `test` — Play a built-in sound on this machine to check that audio works
+* `install` — Write the bundled CC0 sound pack into the sounds folder, keeping existing files
+* `list` — List the custom sounds in the sounds folder
+* `test` — Play a sound on this machine to check that audio works
+
+
+
+## `aoe sounds install`
+
+Write the bundled CC0 sound pack into the sounds folder, keeping existing files
+
+**Usage:** `aoe sounds install`
+
+
+
+## `aoe sounds list`
+
+List the custom sounds in the sounds folder
+
+**Usage:** `aoe sounds list`
 
 
 
 ## `aoe sounds test`
 
-Play a built-in sound on this machine to check that audio works
+Play a sound on this machine to check that audio works
 
-**Usage:** `aoe sounds test [EVENT]`
+**Usage:** `aoe sounds test [NAME]`
 
 ###### **Arguments:**
 
-* `<EVENT>` — The sound to play
+* `<NAME>` — An event (start, running, waiting, idle, error, approval) for its built-in sound, or a file name from the sounds folder. An event name wins over a file of the same name
 
   Default value: `idle`
-
-  Possible values:
-  - `start`
-  - `running`
-  - `waiting`
-  - `idle`
-  - `error`
-  - `approval`:
-    A Structured view Session asks for permission or a question; browser only
-
 
 
 

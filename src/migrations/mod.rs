@@ -75,7 +75,6 @@ mod v060_terminal_handoff_outcome;
 mod v061_unpin_default_sandbox_image;
 mod v062_plugin_staging_evidence;
 mod v063_retire_color_labels;
-mod v064_builtin_sounds;
 mod v065_account_limit_estimate_rows;
 mod v066_retire_agent_update_fields;
 mod v067_retire_restart_wake;
@@ -352,7 +351,6 @@ const MIGRATIONS: &[Migration] = &[
         v062_plugin_staging_evidence::run,
     ),
     (63, "retire_color_labels", v063_retire_color_labels::run),
-    (64, "builtin_sounds", v064_builtin_sounds::run),
     (
         65,
         "account_limit_estimate_rows",

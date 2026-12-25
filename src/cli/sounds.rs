@@ -1,40 +1,93 @@
 //! `agent-of-empires sounds` subcommands implementation
 
-use anyhow::Result;
+use anyhow::{anyhow, bail, Result};
 use clap::Subcommand;
 
 use crate::sound::{self, SoundEvent};
 
 #[derive(Subcommand)]
 pub enum SoundsCommands {
-    /// Play a built-in sound on this machine to check that audio works
+    /// Write the bundled CC0 sound pack into the sounds folder, keeping existing files
+    Install,
+
+    /// List the custom sounds in the sounds folder
+    #[command(alias = "ls")]
+    List,
+
+    /// Play a sound on this machine to check that audio works
     Test {
-        /// The sound to play
-        #[arg(value_enum, default_value_t = SoundEvent::Idle)]
-        event: SoundEvent,
+        /// An event (start, running, waiting, idle, error, approval) for its built-in sound, or a file name from the sounds folder. An event name wins over a file of the same name
+        #[arg(default_value = "idle")]
+        name: String,
     },
 }
 
 #[tracing::instrument(target = "cli.session", skip_all)]
 pub async fn run(command: SoundsCommands) -> Result<()> {
     match command {
-        SoundsCommands::Test { event } => test_sound(event),
+        SoundsCommands::Install => install(),
+        SoundsCommands::List => list(),
+        SoundsCommands::Test { name } => test_sound(&name),
     }
 }
 
-fn test_sound(event: SoundEvent) -> Result<()> {
+fn sounds_dir() -> Result<std::path::PathBuf> {
+    sound::sounds_dir().ok_or_else(|| anyhow!("Could not determine the sounds folder"))
+}
+
+fn install() -> Result<()> {
+    let dir = sounds_dir()?;
+    let written = sound::install_pack(&dir)?;
+    if written.is_empty() {
+        println!("All bundled sounds are already in {}", dir.display());
+    } else {
+        println!("Wrote {} to {}", written.join(", "), dir.display());
+    }
+    Ok(())
+}
+
+fn list() -> Result<()> {
+    let dir = sounds_dir()?;
+    let sounds = sound::list_custom_sounds(&dir);
+    if sounds.is_empty() {
+        println!("No custom sounds. Add .wav or .ogg files, or run 'aoe sounds install'.");
+    } else {
+        for name in &sounds {
+            println!("{name}");
+        }
+    }
+    println!("Sounds folder: {}", dir.display());
+    Ok(())
+}
+
+fn test_sound(name: &str) -> Result<()> {
     let volume = crate::session::Config::load()
         .map(|c| c.sound.server_volume)
         .unwrap_or(1.0);
+    let announce = || -> Result<()> {
+        print!("🔊 Playing '{}' at volume {:.1}... ", name, volume);
+        std::io::Write::flush(&mut std::io::stdout())?;
+        Ok(())
+    };
 
-    print!(
-        "🔊 Playing '{}' at volume {:.1}... ",
-        event.as_str(),
-        volume
-    );
-    std::io::Write::flush(&mut std::io::stdout())?;
-
-    match sound::play_blocking(event, volume) {
+    let result = match SoundEvent::parse(name) {
+        Some(event) => {
+            announce()?;
+            sound::play_blocking(event, volume)
+        }
+        None => {
+            let dir = sounds_dir()?;
+            let Some(path) = sound::find_custom_sound(&dir, name) else {
+                bail!(
+                    "'{name}' is neither an event nor a readable sound in {}. Run 'aoe sounds list' to see the custom sounds.",
+                    dir.display()
+                );
+            };
+            announce()?;
+            sound::play_file_blocking(&path, volume)
+        }
+    };
+    match result {
         Ok(()) => {
             println!("✓");
             Ok(())

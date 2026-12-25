@@ -1,6 +1,6 @@
 //! Playback backend: picks afplay / paplay / aplay and runs them.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::config::is_default_volume;
 use super::SoundEvent;
@@ -86,8 +86,13 @@ fn sound_file(event: SoundEvent) -> std::io::Result<PathBuf> {
     Ok(path)
 }
 
+/// Plays the built-in sound for `event`.
 pub fn play_blocking(event: SoundEvent, volume: f64) -> Result<(), std::io::Error> {
-    let path_str = sound_file(event)?.to_string_lossy().to_string();
+    play_file_blocking(&sound_file(event)?, volume)
+}
+
+pub fn play_file_blocking(path: &Path, volume: f64) -> Result<(), std::io::Error> {
+    let path_str = path.to_string_lossy().to_string();
     let (cmd, args) = get_audio_command(&path_str, volume)?;
 
     let output = std::process::Command::new(cmd)
@@ -106,13 +111,18 @@ pub fn play_blocking(event: SoundEvent, volume: f64) -> Result<(), std::io::Erro
     }
 }
 
-/// Plays on a background thread. Only the first failure warns, since a host
-/// with no audio would otherwise log one on every status change.
-pub fn play(event: SoundEvent, volume: f64) {
+/// Plays `custom`, else the built-in sound, on a background thread. Only the
+/// first failure warns, since a host with no audio would otherwise log one on
+/// every status change.
+pub(super) fn play(event: SoundEvent, custom: Option<PathBuf>, volume: f64) {
     use std::sync::atomic::{AtomicBool, Ordering};
     static WARNED: AtomicBool = AtomicBool::new(false);
     std::thread::spawn(move || {
-        let Err(e) = play_blocking(event, volume) else {
+        let result = match &custom {
+            Some(path) => play_file_blocking(path, volume),
+            None => play_blocking(event, volume),
+        };
+        let Err(e) = result else {
             return;
         };
         if WARNED.swap(true, Ordering::Relaxed) {

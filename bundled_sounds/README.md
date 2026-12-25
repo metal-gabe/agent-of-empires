@@ -18,12 +18,12 @@ You are free to:
 
 ## Built-in Sounds
 
-aoe embeds these in its binary:
+aoe embeds every file here in its binary. These are the built-in sounds:
 
 - `start.wav`, `running.wav`, `waiting.wav`, `idle.wav`, `error.wav`: the matching Session status
 - `gem.wav`: the Structured view approval chime
 
-`spell.wav`, `coins.wav`, `metal.wav` and `chain.wav` are unused; older releases download the whole directory with `aoe sounds install`.
+`aoe sounds install` writes all ten files, `spell.wav`, `coins.wav`, `metal.wav` and `chain.wav` included, into the sounds folder for use as custom sounds. See [Sound effects](../docs/sounds.md).
 
 ## Credits
 

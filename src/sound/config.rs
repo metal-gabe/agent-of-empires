@@ -19,7 +19,7 @@ fn is_default_scope(s: &BrowserScope) -> bool {
 #[derive(Debug, Clone, Serialize, Deserialize, SettingsSection)]
 #[setting_section(name = "sound", category = "Sound")]
 pub struct SoundConfig {
-    /// Play built-in sounds when a Session changes status.
+    /// Play sounds when a Session changes status.
     #[serde(default)]
     #[setting(
         label = "Play sounds",
@@ -55,6 +55,61 @@ pub struct SoundConfig {
         summary = "From 0.1 to 1.5. Ignored on Linux when sound plays through aplay."
     )]
     pub server_volume: f64,
+
+    /// A `.wav` or `.ogg` file in the sounds folder, named without its
+    /// extension, that the Daemon plays instead of the built-in start sound.
+    /// Server playback only; unset, blank or missing plays the built-in sound.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[setting(
+        label = "Start sound file",
+        widget = "optional_text",
+        summary = "A file name from the sounds folder, without its extension. Empty plays the built-in sound."
+    )]
+    pub on_start: Option<String>,
+
+    /// A `.wav` or `.ogg` file in the sounds folder, named without its
+    /// extension, that the Daemon plays instead of the built-in running sound.
+    /// Server playback only; unset, blank or missing plays the built-in sound.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[setting(
+        label = "Running sound file",
+        widget = "optional_text",
+        summary = "A file name from the sounds folder, without its extension. Empty plays the built-in sound."
+    )]
+    pub on_running: Option<String>,
+
+    /// A `.wav` or `.ogg` file in the sounds folder, named without its
+    /// extension, that the Daemon plays instead of the built-in waiting sound.
+    /// Server playback only; unset, blank or missing plays the built-in sound.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[setting(
+        label = "Waiting sound file",
+        widget = "optional_text",
+        summary = "A file name from the sounds folder, without its extension. Empty plays the built-in sound."
+    )]
+    pub on_waiting: Option<String>,
+
+    /// A `.wav` or `.ogg` file in the sounds folder, named without its
+    /// extension, that the Daemon plays instead of the built-in idle sound.
+    /// Server playback only; unset, blank or missing plays the built-in sound.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[setting(
+        label = "Idle sound file",
+        widget = "optional_text",
+        summary = "A file name from the sounds folder, without its extension. Empty plays the built-in sound."
+    )]
+    pub on_idle: Option<String>,
+
+    /// A `.wav` or `.ogg` file in the sounds folder, named without its
+    /// extension, that the Daemon plays instead of the built-in error sound.
+    /// Server playback only; unset, blank or missing plays the built-in sound.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[setting(
+        label = "Error sound file",
+        widget = "optional_text",
+        summary = "A file name from the sounds folder, without its extension. Empty plays the built-in sound."
+    )]
+    pub on_error: Option<String>,
 
     /// Browser playback volume (0.1 = min, 1.0 = normal, 1.5 = max), step 0.1.
     #[serde(default = "default_volume", skip_serializing_if = "is_default_volume")]
@@ -130,6 +185,11 @@ impl Default for SoundConfig {
             server_enabled: true,
             browser_enabled: true,
             server_volume: default_volume(),
+            on_start: None,
+            on_running: None,
+            on_waiting: None,
+            on_idle: None,
+            on_error: None,
             browser_volume: default_volume(),
             browser_scope: BrowserScope::default(),
             server_start_enabled: true,
@@ -159,6 +219,20 @@ impl SoundConfig {
                 SoundEvent::Error => self.server_error_enabled,
                 SoundEvent::Approval => false,
             }
+    }
+
+    /// The `on_*` file name host playback uses for `event`, if one is set.
+    pub fn custom_name(&self, event: super::SoundEvent) -> Option<&str> {
+        use super::SoundEvent;
+        let name = match event {
+            SoundEvent::Start => &self.on_start,
+            SoundEvent::Running => &self.on_running,
+            SoundEvent::Waiting => &self.on_waiting,
+            SoundEvent::Idle => &self.on_idle,
+            SoundEvent::Error => &self.on_error,
+            SoundEvent::Approval => return None,
+        };
+        name.as_deref().map(str::trim).filter(|n| !n.is_empty())
     }
 }
 

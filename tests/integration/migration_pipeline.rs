@@ -255,12 +255,12 @@ fn frozen_v1_26_0_app_dir_upgrades_to_current_schema() -> Result<()> {
     assert_eq!(config["session"]["default_tool"], "codex");
     assert_eq!(config["session"]["confirm_before_quit"], false);
     assert_eq!(config["sound"]["enabled"], true);
+    assert_eq!(config["sound"]["on_start"], "ping.wav");
     assert_eq!(upgraded["work_config"]["session"]["default_tool"], "claude");
     let raw = fs::read_to_string(app.join("config.toml"))?;
     for retired in [
         "favorites_first",
         "restart_wake_message",
-        "on_start",
         "default_attach_mode",
         "new_session_mode",
         "click_action",

@@ -82,7 +82,7 @@ pub fn spawn_host_player(state: Arc<AppState>) {
 fn play_on_host(profile: &str, event: SoundEvent) {
     match crate::session::resolve_config(profile) {
         Ok(config) if config.sound.host_plays(event) => {
-            crate::sound::play(event, config.sound.server_volume)
+            crate::sound::play_on_host(event, &config.sound)
         }
         Ok(_) => {}
         Err(e) => {

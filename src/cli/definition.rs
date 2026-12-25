@@ -205,7 +205,7 @@ pub enum Commands {
         command: TmuxCommands,
     },
 
-    /// Test the built-in sound effects
+    /// Manage and test sound effects
     Sounds {
         #[command(subcommand)]
         command: SoundsCommands,
